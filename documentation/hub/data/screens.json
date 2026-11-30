@@ -1,0 +1,115 @@
+{
+  "updatedAt": "2026-11-30",
+  "items": [
+    {
+      "id": "sign-in",
+      "app": "Staff app",
+      "title": "Sign in",
+      "note": "Phone code sign-in and offline unlock",
+      "status": "planned",
+      "pr": "",
+      "task": "P1-1",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "households",
+      "app": "Staff app",
+      "title": "Households by lane",
+      "note": "Enter and find households",
+      "status": "planned",
+      "pr": "",
+      "task": "P1-2b",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "chanda",
+      "app": "Staff app",
+      "title": "Record chanda",
+      "note": "Record a payment and share a receipt",
+      "status": "planned",
+      "pr": "",
+      "task": "P1-3b",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "balances",
+      "app": "Staff app",
+      "title": "Funds and ledger",
+      "note": "Balances, entries and corrections",
+      "status": "planned",
+      "pr": "",
+      "task": "P1-3a",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "cash-count",
+      "app": "Staff app",
+      "title": "Cash count",
+      "note": "Denominations and two witnesses",
+      "status": "planned",
+      "pr": "",
+      "task": "P2-1",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "voucher",
+      "app": "Staff app",
+      "title": "New voucher",
+      "note": "Expense with bill photo",
+      "status": "planned",
+      "pr": "",
+      "task": "P2-4",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "approvals",
+      "app": "Staff app",
+      "title": "Approvals",
+      "note": "Vouchers waiting for approval",
+      "status": "planned",
+      "pr": "",
+      "task": "P2-4",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "sync",
+      "app": "Staff app",
+      "title": "Sync status",
+      "note": "What is waiting, synced or needs attention",
+      "status": "planned",
+      "pr": "",
+      "task": "P1-3b",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "report",
+      "app": "Staff app",
+      "title": "Monthly report",
+      "note": "Preview, approve and publish",
+      "status": "planned",
+      "pr": "",
+      "task": "P3-1",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "public-month",
+      "app": "Public page",
+      "title": "Published month",
+      "note": "Approved monthly totals",
+      "status": "planned",
+      "pr": "",
+      "task": "P3-3",
+      "images": {},
+      "device": "phone"
+    }
+  ]
+}

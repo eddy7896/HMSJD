@@ -1,0 +1,12 @@
+{
+  "name": "hamari-masjid",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:drift": "node tools/checks/drift-check.mjs",
+    "check:drift:strict": "node tools/checks/drift-check.mjs --strict",
+    "eval": "node --test evals/*.test.mjs",
+    "test:checks": "node --test tools/checks/*.test.mjs",
+    "check": "npm run check:drift && npm run eval && npm run test:checks"
+  }
+}

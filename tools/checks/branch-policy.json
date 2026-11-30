@@ -1,0 +1,4 @@
+{
+  "prod": "main",
+  "apps": { "api": ["apps/api/"], "mobile": ["apps/mobile/"], "public-web": ["apps/public-web/"] }
+}

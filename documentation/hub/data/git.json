@@ -1,0 +1,40 @@
+{
+  "readAt": "2026-11-30",
+  "status": [
+    {
+      "tone": "bad",
+      "text": "main has no commits. There are no pull requests."
+    },
+    {
+      "tone": "bad",
+      "text": "Branch protection is not set up yet (planned for Gate 5)."
+    },
+    {
+      "tone": "ok",
+      "text": "Repository is public, as the owner decided."
+    }
+  ],
+  "tree": [],
+  "branches": [
+    {
+      "name": "main",
+      "owner": "owner",
+      "purpose": "Releasable code (no commits yet)",
+      "ahead": "",
+      "behind": ""
+    }
+  ],
+  "ledger": [],
+  "rules": [
+    "feat, fix or chore branch, then a pull request into main.",
+    "Never push to main directly, except the first commit of the empty repository.",
+    "The owner merges and deploys.",
+    "Check files for secrets and personal data before pushing to the public repository."
+  ],
+  "ownerActions": [
+    "Start looking for a pilot mosque.",
+    "Make the brand guide.",
+    "Get a low-cost Android phone for the Phase 0 tests.",
+    "Before the pilot: lawyer review, AWS account, domain name, Firebase billing."
+  ]
+}

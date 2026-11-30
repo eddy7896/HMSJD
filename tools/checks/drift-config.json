@@ -1,0 +1,17 @@
+{
+  "plannedPaths": [
+    "apps",
+    "packages",
+    ".env.example",
+    "documentation/task_runs",
+    "documentation/phase0_gate.md",
+    "documentation/phase1_plan.md"
+  ],
+  "pathRoots": ["apps", "packages", "tools", "evals", "documentation"],
+  "ignorePathPatterns": ["^(feat|fix|chore|cross|hotfix)/", "^data/users"],
+  "pathCheckExemptDocs": ["documentation/templates", "documentation/task_runs"],
+  "bannedDependencies": ["firebase", "@firebase/firestore", "@google-cloud/firestore", "cloud_firestore", "firebase_database", "firebase_storage", "firebase_analytics", "mongoose", "posthog-js", "react-ga4"],
+  "staleTerms": [
+    { "term": "Push nothing until the repository is confirmed private", "reason": "ADR-0013 amendment: the repository stays public", "allowIn": ["documentation/decisions/ADR-0013-branching-release.md"] }
+  ]
+}
