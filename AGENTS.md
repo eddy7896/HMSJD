@@ -10,7 +10,7 @@ An Android staff app (Flutter) and a public web page (Next.js) that help a mosqu
 1. [Accepted ADRs](documentation/decisions/)
 2. [Guardrails](documentation/guardrails.md), [hallucination checks](documentation/hallucination_checks.md)
 3. [Architecture](documentation/system_architecture.md), [product rules](documentation/SSOT.md)
-4. ADR-0009 and ADR-0010 for language and design (no brand guide yet)
+4. ADR-0009 and ADR-0010 for language and design; the [design system](documentation/design-system/design-system.md) and its [guardrails](documentation/design-system/guardrails.md) (boards approved), with ADR-0017 still proposed (no brand guide yet)
 5. [Implementation plan](documentation/implementation_plan.md)
 6. Code
 
@@ -27,13 +27,16 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 | Empty public GitHub repository (stays public) | `packages/contracts`, `packages/permissions` |
 | Project Hub (private page; data in `documentation/hub`) | Product tests, local stack, server deployment |
 | Drift check, spec evals, golden set, CI, local push guard (`tools`, `evals`, `.github`) | |
+| [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
 
 ## Commands
 Need Node (20.20.2 used so far); nothing to install.
 - `npm run check:drift`: documents, plan, hub data and project rules agree (`npm run check:drift:strict` also fails on warnings)
 - `npm run eval`: spec evals and the golden-set grader on ideal answers
 - `npm run test:checks`: proves each check fails on bad input
-- `npm run check`: all three
+- `npm run check:design`: design tokens meet the design rules, generated files are current, and web code is scanned (`E-DS`; the scan does not read Dart)
+- `node tools/checks/design-check.mjs build`: regenerate token files after editing the tokens
+- `npm run check`: all four
 - `node tools/checks/history-scan.mjs`: scan every commit for keys, email addresses and mobile numbers
 - `git config core.hooksPath tools/hooks`: turn on the local push guard (once per clone)
 - Grade an agent's answers: `node evals/grade-answers.mjs evals/hallucination-golden.json <answers.json>`
@@ -60,7 +63,7 @@ What each rule has today is in `evals/rules-coverage.json`. **Several behaviour 
 feat|fix|chore/<api|mobile|public-web|shared>/<topic>  ->  pull request  ->  main
 hotfix/<name>  ->  pull request  ->  main
 ```
-Never push to `main`. The owner merges and deploys. Branch protection is an owner action ([Gate 5 report](documentation/gate5_report.md)); until it is on, rules are enforced by CI and habit, not by GitHub. **The repository is public:** check every file for secrets and personal data before pushing ([ADR-0013](documentation/decisions/ADR-0013-branching-release.md)).
+Never push to `main`. The owner merges and deploys. Branch protection is off by the owner's choice ([Gate 5 report](documentation/gate5_report.md)), so rules are enforced by CI and habit, not by GitHub. **The repository is public:** check every file for secrets and personal data before pushing ([ADR-0013](documentation/decisions/ADR-0013-branching-release.md)).
 
 ## Anti-hallucination protocol
 - Open, grep or run before citing a file, version, API, flag or setting; otherwise write "unverified".

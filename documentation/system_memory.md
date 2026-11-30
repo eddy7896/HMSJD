@@ -3,6 +3,8 @@
 Purpose: short record of decisions and lessons, newest first.
 Status: started 2026-11-30.
 
+- **2026-11-30, hub page:** moved to the kit's newer page for the Design tab. For the kit: it read database query results with `snap.forEach`; the documented result has `docs`.
+- **2026-11-30, design system:** the owner chose Masjid Green, light only (ADR-0017, proposed), and logo concept B. The owner approved the boards and the Urdu size fixes. The template's reverse logo tile needed a fix for a light-only system.
 - **2026-11-30, Gate 5 retrospective:** slowed by: the kit's branch policy assumes more branch tiers. Caught: no commit identity was set; it is now the GitHub no-reply address. For the kit: offer a single-branch policy and scan commit history for author addresses.
 - **2026-11-30, Gate 4 retrospective:** slowed by: nothing major. Caught: the kit's secret scan skipped uncommitted files, so it would have scanned nothing before a first push; one test changed the wrong line of an ADR. For the kit: scan untracked files; adapt the branch policy for the single-branch model.
 - **2026-11-30:** Gate 3 passed. The owner keeps the repository public (ADR-0013 amendment). Fund list and set-up rules decided (ADR-0007 amendment).

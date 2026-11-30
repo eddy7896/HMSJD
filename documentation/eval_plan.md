@@ -8,6 +8,7 @@ Status: 2026-11-30. Gate 4 checks run locally with `npm run check`. CI (`.github
 |---|---|---|
 | Drift: paths, banned dependencies, placeholders, secrets, workflow structure, entry file | E-DOC, E-SEC | `tools/checks/drift-check.mjs` |
 | Project rules: ADR integrity, cited IDs, glossary, replaced terms, hub data, client database libraries, Firebase data imports, floating point money, left and right layout, email addresses and Indian mobile numbers | E-DOC, E-SEC, parts of E-API, E-FIN, E-RTL | `tools/checks/project-rules.mjs` |
+| Design tokens: contrast, sizes, generated files current; pattern scan of CSS and web markup (not Dart) | E-DS | `tools/checks/design-check.mjs` |
 | Role matrix and fund rules as written, rule coverage, golden set | document parts of E-RBAC and E-FIN; E-DOC, E-HAL | `evals/spec.test.mjs` |
 | Branch names and targets, area ownership, local push guard | E-BRANCH | `tools/checks/branch-policy.mjs`, `tools/checks/pre-push.mjs` |
 | Every commit: authors, messages, added lines | E-SEC | `tools/checks/history-scan.mjs` |
@@ -41,7 +42,7 @@ Code rules scan `apps` and `packages`, which do not exist yet, so on the real re
 | E-API | Validation, error shape, rate limit, contract freshness | G5, G13 | Phase 0 |
 | E-FIN | Integer money, append-only, fund rules, no overdraft under concurrency | G6 | Phase 0 and 1 |
 | E-I18N, E-RTL | Same keys in both languages; no left/right layout | ADR-0009 | Phase 0 |
-| E-DS | Token contrast and sizes | ADR-0010 | Phase 0 |
+| E-DS | Token contrast and sizes; web code design scan | ADR-0010 | Tokens: Phase 0, local until it passes in CI; code: with each interface |
 | E-SYNC | Record once, nothing lost, conflicts | G9 | Phase 1 |
 | E-HH | Household fields and rules | G8 | Phase 1 |
 | E-PRIV | Restricted fields never reach a role; no personal data in logs | G4, G8 | Phase 1 |

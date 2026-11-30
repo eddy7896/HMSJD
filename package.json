@@ -7,6 +7,7 @@
     "check:drift:strict": "node tools/checks/drift-check.mjs --strict",
     "eval": "node --test evals/*.test.mjs",
     "test:checks": "node --test tools/checks/*.test.mjs",
-    "check": "npm run check:drift && npm run eval && npm run test:checks"
+    "check:design": "node tools/checks/design-check.mjs && node tools/checks/design-check.mjs scan --root .",
+    "check": "npm run check:drift && npm run check:design && npm run eval && npm run test:checks"
   }
 }

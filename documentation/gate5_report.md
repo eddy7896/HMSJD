@@ -1,7 +1,16 @@
 # Gate 5 report: repository workflow
 
-Purpose: what enforces the workflow, what the owner must switch on, and what is not proven.
-Status: 2026-11-30. [Pull request 1](https://github.com/eddy7896/HMSJD/pull/1) is open; merging and settings are the owner's.
+Purpose: what enforces the workflow, what the owner has decided, and what is not proven.
+Status: 2026-11-30. **Gate 5 is not passed.** The owner asked for changes first: merge the design work, update the Project Hub and fix this report.
+
+## What enforces the workflow
+| Control | State on 2026-11-30 |
+|---|---|
+| CI jobs `branch-policy` (pull requests), `checks`, `secret-scan` | Running. They report failures but cannot block a merge |
+| Branch protection on `main` | **Off**, by the owner's choice ([ADR-0013](decisions/ADR-0013-branching-release.md), amendment) |
+| Local push guard (`tools/hooks`) | On in the owner's current clone; it can be bypassed |
+| Secret scanning and push protection | Enabled, read from the GitHub API after the first merge |
+| Owner merges and deploys | Habit |
 
 ## What was run before the first push
 | What | Result |
@@ -12,17 +21,18 @@ Status: 2026-11-30. [Pull request 1](https://github.com/eddy7896/HMSJD/pull/1) i
 The kit's three-tier branch tests were replaced by tests for this project's single-branch model ([ADR-0013](decisions/ADR-0013-branching-release.md)).
 
 ## What ran on GitHub
-On the first push of the pull request branch, `branch-policy`, `checks` and `secret-scan` passed. A `GitGuardian Security Checks` entry also passed; it comes from an app on the GitHub side that this repository's files do not configure. When read on 2026-11-30, `main` had no branch protection.
+| What | Result |
+|---|---|
+| [Pull request 1](https://github.com/eddy7896/HMSJD/pull/1) | `branch-policy`, `checks` and `secret-scan` passed. A `GitGuardian Security Checks` entry also passed; it comes from an app that this repository's files do not configure |
+| Merge of pull request 1 by the owner (`9b7d9d5`) | The `ci` run on `main` passed |
+
+After that merge the owner reported protecting `main`, but the GitHub API showed no branch protection rule and no ruleset. The owner then chose to leave it off for now. Without it, a failing pull request can still be merged, and `main` can be pushed to directly or force-pushed.
 
 ## Owner actions (GitHub settings; the agent does not change these)
-In repository **Settings**:
-1. **Branches** (or **Rules**): protect `main`. Require a pull request, with 0 required approvals. Require the status checks `branch-policy`, `checks` and `secret-scan`, and require the branch to be up to date. Block force pushes and deletion. Do not allow bypassing, if offered.
-2. **Code security:** turn on secret scanning and push protection where offered.
-3. Your account's **Emails** settings: keep your email address private and block pushes that expose it, so merge commits pass `secret-scan`.
-
-Whether each setting is available is unverified until you see it. Until step 1 is on, the rules are enforced by CI and habit, not by GitHub.
+- **Later, if wanted:** in repository **Settings**, under **Branches** or **Rules**, protect `main`: require a pull request with 0 required approvals; require the status checks `branch-policy`, `checks` and `secret-scan` on an up-to-date branch; block force pushes, deletion and, if offered, bypassing.
+- **Recommended:** in your account's **Emails** settings, keep your email address private and block pushes that expose it, so merge commits keep passing `secret-scan`. Whether this is set is unverified.
 
 Environments, production secrets and dependency update alerts wait until there is code to deploy.
 
 ## Not proven
-Branch protection; the weekly job (it has not run); that the patterns catch every secret or personal detail.
+Branch protection (off); the weekly job (no run was listed on 2026-11-30); that the patterns catch every secret or personal detail.

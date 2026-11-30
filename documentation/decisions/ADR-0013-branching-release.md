@@ -49,3 +49,5 @@ Consequences: GitHub can enforce the rules. Attackers can read the design, so se
 2. CI jobs `branch-policy`, `checks` and `secret-scan` are the required checks. `secret-scan` reads every commit, including authors.
 3. With one person, the branch rule asks for a pull request but no approving review, because an author cannot approve their own pull request.
 
+## Amendment, 2026-11-30: no branch protection for now
+The owner decided to leave `main` unprotected for now. Decision 3's GitHub protection is deferred. The branch model still applies, enforced by CI and habit, not by GitHub, with the local hook where it is turned on.

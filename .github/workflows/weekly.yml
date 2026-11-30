@@ -17,6 +17,7 @@ jobs:
           node-version: '20.20.2'
           package-manager-cache: false
       - run: npm run check:drift:strict
+      - run: npm run check:design
       - run: npm run eval
       - run: npm run test:checks
       - run: node tools/checks/history-scan.mjs
