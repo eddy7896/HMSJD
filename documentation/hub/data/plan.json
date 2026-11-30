@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-30T17:00:00Z",
+  "updatedAt": "2026-11-30T18:00:00Z",
   "items": [
     {
       "id": "P0-1",
@@ -8,9 +8,9 @@
       "phaseName": "Foundation",
       "milestone": "",
       "order": 1,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 90,
+      "pr": "#3",
       "adr": "",
       "owner": ""
     },
