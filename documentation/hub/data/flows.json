@@ -42,7 +42,7 @@
     {
       "id": "branches",
       "title": "How work reaches main",
-      "note": "Planned at Gate 5. The owner merges and deploys by hand.",
+      "note": "The pull request and automated checks exist. Branch protection is not on. The owner merges and deploys.",
       "kind": "mermaid",
       "source": "flowchart LR\n  T[\"feat, fix, chore or hotfix branch\"]:::plan --> PR[\"Pull request\"]:::plan --> CI[\"Automated checks\"]:::plan --> MAIN[\"main\"]:::plan --> TAG[\"Release tag\"]:::plan --> DEP[\"Owner deploys\"]:::plan\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3"
     }

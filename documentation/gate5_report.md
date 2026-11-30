@@ -1,7 +1,7 @@
 # Gate 5 report: repository workflow
 
 Purpose: what enforces the workflow, what the owner must switch on, and what is not proven.
-Status: 2026-11-30, first pull request being opened.
+Status: 2026-11-30. [Pull request 1](https://github.com/eddy7896/HMSJD/pull/1) is open; merging and settings are the owner's.
 
 ## What was run before the first push
 | What | Result |
@@ -10,6 +10,9 @@ Status: 2026-11-30, first pull request being opened.
 | `npm run check` | drift 0 errors, 0 warnings; evals 13 passed, 10 todo; check tests 36 passed |
 
 The kit's three-tier branch tests were replaced by tests for this project's single-branch model ([ADR-0013](decisions/ADR-0013-branching-release.md)).
+
+## What ran on GitHub
+On the first push of the pull request branch, `branch-policy`, `checks` and `secret-scan` passed. A `GitGuardian Security Checks` entry also passed; it comes from an app on the GitHub side that this repository's files do not configure. When read on 2026-11-30, `main` had no branch protection.
 
 ## Owner actions (GitHub settings; the agent does not change these)
 In repository **Settings**:

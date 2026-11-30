@@ -3,6 +3,7 @@
 Purpose: short record of decisions and lessons, newest first.
 Status: started 2026-11-30.
 
+- **2026-11-30, Gate 5 retrospective:** slowed by: the kit's branch policy assumes more branch tiers. Caught: no commit identity was set; it is now the GitHub no-reply address. For the kit: offer a single-branch policy and scan commit history for author addresses.
 - **2026-11-30, Gate 4 retrospective:** slowed by: nothing major. Caught: the kit's secret scan skipped uncommitted files, so it would have scanned nothing before a first push; one test changed the wrong line of an ADR. For the kit: scan untracked files; adapt the branch policy for the single-branch model.
 - **2026-11-30:** Gate 3 passed. The owner keeps the repository public (ADR-0013 amendment). Fund list and set-up rules decided (ADR-0007 amendment).
 - **2026-11-30:** Gate 2 passed; ADR-0001 to ADR-0016 accepted. Welfare approval, paid-voucher timing, small-voucher approval, receipts, Hijri dates and storage choice answered (ADR-0003, ADR-0007, ADR-0015). Writing the documents exposed an undecided fund list (OD-7.5).

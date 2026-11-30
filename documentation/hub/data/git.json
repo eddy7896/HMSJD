@@ -3,15 +3,15 @@
   "status": [
     {
       "tone": "bad",
-      "text": "main has no commits. There are no pull requests."
+      "text": "Pull request 1 is waiting for the owner to merge."
     },
     {
       "tone": "bad",
-      "text": "Branch protection is not set up yet (planned for Gate 5)."
+      "text": "main had no branch protection when read."
     },
     {
       "tone": "ok",
-      "text": "Repository is public, as the owner decided."
+      "text": "The three required checks passed on pull request 1. Repository is public."
     }
   ],
   "tree": [],
@@ -19,12 +19,27 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (no commits yet)",
+      "purpose": "Releasable code (first commit only)",
       "ahead": "",
       "behind": ""
+    },
+    {
+      "name": "chore/shared/bootstrap",
+      "owner": "agent",
+      "purpose": "Documents, checks and workflow",
+      "ahead": "",
+      "behind": 0
     }
   ],
-  "ledger": [],
+  "ledger": [
+    {
+      "pr": "#1",
+      "title": "P0-4: Documented, checked repository with a pull request workflow",
+      "state": "open",
+      "branch": "chore/shared/bootstrap",
+      "task": "P0-4"
+    }
+  ],
   "rules": [
     "feat, fix or chore branch, then a pull request into main.",
     "Never push to main directly, except the first commit of the empty repository.",
@@ -32,9 +47,9 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Start looking for a pilot mosque.",
-    "Make the brand guide.",
-    "Get a low-cost Android phone for the Phase 0 tests.",
-    "Before the pilot: lawyer review, AWS account, domain name, Firebase billing."
+    "Merge pull request 1.",
+    "Protect main: require a pull request (0 approvals) and the checks branch-policy, checks and secret-scan.",
+    "Keep your GitHub email private so merge commits pass the history scan.",
+    "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
   ]
 }
