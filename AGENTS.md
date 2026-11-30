@@ -28,20 +28,24 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 | Project Hub (private page; data in `documentation/hub`) | Product tests, local stack, server deployment |
 | Drift check, spec evals, golden set, CI, local push guard (`tools`, `evals`, `.github`) | |
 | [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
+| pnpm workspace file, Biome format and lint, version check (ADR-0018) | |
 
 ## Commands
-Need Node (20.20.2 used so far); nothing to install.
+Need Node 26.13.1 (`nvm use` reads `.nvmrc`) and pnpm 12.18.0. Run `pnpm install` once.
 - `npm run check:drift`: documents, plan, hub data and project rules agree (`npm run check:drift:strict` also fails on warnings)
 - `npm run eval`: spec evals and the golden-set grader on ideal answers
 - `npm run test:checks`: proves each check fails on bad input
 - `npm run check:design`: design tokens meet the design rules, generated files are current, and web code is scanned (`E-DS`; the scan does not read Dart)
 - `node tools/checks/design-check.mjs build`: regenerate token files after editing the tokens
-- `npm run check`: all four
+- `npm run format`: format `apps` and `packages`; `npm run format:check` only reports
+- `npm run lint`: lint `apps` and `packages`
+- `npm run test`: evals and check tests (no product tests exist yet)
+- `npm run check`: drift, design, format check, lint and test
 - `node tools/checks/history-scan.mjs`: scan every commit for keys, email addresses and mobile numbers
 - `git config core.hooksPath tools/hooks`: turn on the local push guard (once per clone)
 - Grade an agent's answers: `node evals/grade-answers.mjs evals/hallucination-golden.json <answers.json>`
 
-`test`, `lint`, `build` and the local stack command are planned (tasks P0-1, P0-5).
+`build` and the local stack command are planned (task P0-5).
 
 ## Non-negotiable rules
 What each rule has today is in `evals/rules-coverage.json`. **Several behaviour rules have no check until their code exists, and CI runs only the checks that exist.** The [eval plan](documentation/eval_plan.md) lists the checks.

@@ -9,6 +9,7 @@ Status: written 2026-11-30. Urdu wording has had no native review.
 | API (gateway) | The single server app through which all data passes | "backend" for the database |
 | Auqaf | Waqf properties, or the body that administers them | |
 | Beneficiary | A person who receives welfare money | |
+| Biome | The tool that formats and lints the TypeScript and JavaScript code | |
 | *Boli* | An auction, for example of an orchard or land lease (later release) | |
 | Business date | The `Asia/Kolkata` date an event happened | sync date |
 | Cash count | A witnessed count of Jummah or *golak* money by denomination | |

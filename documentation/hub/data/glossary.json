@@ -147,6 +147,10 @@
     {
       "term": "Zakat",
       "definition": "Obligatory alms, held in its own restricted fund"
+    },
+    {
+      "term": "Biome",
+      "definition": "The tool that formats and lints the TypeScript and JavaScript code"
     }
   ]
 }

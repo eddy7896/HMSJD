@@ -1,17 +1,48 @@
 {
   "kitVersion": "0.6",
-  "phase": "4",
+  "phase": "complete",
   "gate": "5",
-  "gateStatus": "waiting-for-owner",
-  "passedGates": [{ "gate": "1", "by": "owner", "on": "2026-11-28" }, { "gate": "2", "by": "owner", "on": "2026-11-30" }, { "gate": "3", "by": "owner", "on": "2026-11-30" }, { "gate": "3b", "by": "owner", "on": "2026-11-30" }, { "gate": "4", "by": "owner", "on": "2026-11-30" }],
-  "nextStep": "Pull request 1 is merged. The owner left main unprotected for now (2026-11-30). The owner approved the Urdu fixes and asked for changes before passing Gate 5 (2026-11-30). The changes: merge the design pull request (branch chore/shared/design-system), update the online Project Hub, fix the Gate 5 report. Ask again after the owner merges. Then start Phase 0 build tasks in documentation/phase0_plan.md",
+  "gateStatus": "working",
+  "passedGates": [
+    {
+      "gate": "1",
+      "by": "owner",
+      "on": "2026-11-28"
+    },
+    {
+      "gate": "2",
+      "by": "owner",
+      "on": "2026-11-30"
+    },
+    {
+      "gate": "3",
+      "by": "owner",
+      "on": "2026-11-30"
+    },
+    {
+      "gate": "3b",
+      "by": "owner",
+      "on": "2026-11-30"
+    },
+    {
+      "gate": "4",
+      "by": "owner",
+      "on": "2026-11-30"
+    },
+    {
+      "gate": "5",
+      "by": "owner",
+      "on": "2026-11-30"
+    }
+  ],
+  "nextStep": "P0-1 is built on branch chore/shared/workspace, with the Gate 5 records; it waits for the owner to approve the pull request. The code rules document is still missing.",
   "interviewNotes": [],
   "openQuestions": [
-    "Repository stays public (owner, Gate 3): check files for secrets and personal data before any push; switch on branch protection at Gate 5.",
+    "Repository stays public (owner, Gate 3): check files for secrets and personal data before any push; branch protection is off by the owner's choice (ADR-0013 amendment).",
     "The original SYSTEM_CONTEXT.md is not saved in the repository; documentation/system_context.md holds a summary of its long-term direction.",
     "Later release: manual UTR entry is self-reported; should it stay unconfirmed until the treasurer matches it to the bank statement?",
     "Later release: may tips or fees ever be offered on Zakat or other restricted-fund donations?",
     "Needs counsel (all unverified): payment aggregator and split-settlement rules, platform fee handling, data protection duties for faith-linked and beneficiary data, current Waqf law and statutory portal, current tax section numbers."
   ],
-  "updatedAt": "2026-11-28T00:00:00Z"
+  "updatedAt": "2026-11-30T17:00:00Z"
 }

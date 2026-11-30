@@ -10,7 +10,7 @@ A repository that checks its own rules, and proof that the two riskiest technica
 | Fact | Evidence |
 |---|---|
 | No product code | At the start the repository held only `documentation/` (2026-11-30) |
-| Node 20.20.2, Flutter 3.47.5 | [environment.md](environment.md) |
+| At the start: Node 20.20.2, Flutter 3.47.5 | [environment.md](environment.md) |
 | GitHub repository empty and public; the owner keeps it public | `gh repo view`, 2026-11-30; [ADR-0013](decisions/ADR-0013-branching-release.md) |
 
 ## Order
@@ -19,7 +19,7 @@ Documents, checks and workflow first (Gates 3 to 5). Then the two spikes, becaus
 ## Tasks
 | ID | Task | Size | Acceptance | Depends on | Status |
 |---|---|---|---|---|---|
-| P0-1 | Node 26, workspace, formatter, linter, named scripts | M | Commands run and are listed in `AGENTS.md` | Gate 3 | todo |
+| P0-1 | Node 26, workspace, formatter, linter, named scripts | M | Commands run and are listed in `AGENTS.md` | Gate 3 | doing |
 | P0-2 | Documents and ADRs | M | Gate 3 approved | Gate 2 | done |
 | P0-3 | Drift check, evals, golden set | L | E-DOC, E-HAL, E-SEC; each shown failing first | P0-2 | done |
 | P0-4 | Branching, CI, pull request template, local hook | M | E-BRANCH, E-CI | P0-3 | done |

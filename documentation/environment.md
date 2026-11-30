@@ -6,8 +6,9 @@ Status: versions checked 2026-11-30. No local stack exists yet.
 ## Tools on the owner's machine (macOS)
 | Tool | Version found | Checked | Note |
 |---|---|---|---|
-| Node | 20.20.2 | 2026-11-30 | Design asks for Node 26; installing it is task P0-1 |
-| pnpm | 12.18.0 | 2026-11-30 | |
+| Node | 26.13.1 | 2026-11-30 | Installed with nvm; the shell default is still 20.20.2, so run `nvm use` |
+| pnpm | 12.18.0 | 2026-11-30 | Installed globally under Node 26.13.1; npm warned that it did not run pnpm's install scripts, and `pnpm install` worked |
+| Biome | 2.6.8 | 2026-11-30 | Development dependency, from the lockfile |
 | Flutter / Dart | 3.47.5 / 3.13.4 | 2026-11-28 | Paths rechecked 2026-11-30 |
 | Docker | 29.9.3 | 2026-11-28 | Whether the daemon runs: unverified |
 | Git | 2.54.0 | 2026-11-28 | |

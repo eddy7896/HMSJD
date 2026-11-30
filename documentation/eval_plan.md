@@ -13,6 +13,7 @@ Status: 2026-11-30. Gate 4 checks run locally with `npm run check`. CI (`.github
 | Branch names and targets, area ownership, local push guard | E-BRANCH | `tools/checks/branch-policy.mjs`, `tools/checks/pre-push.mjs` |
 | Every commit: authors, messages, added lines | E-SEC | `tools/checks/history-scan.mjs` |
 | Required CI jobs, commands, pinned actions | E-CI | `evals/ci.test.mjs` |
+| Node and pnpm versions agree, CI installs from the lockfile, format and lint fail on bad code | E-TOOL | `tools/checks/toolchain.test.mjs` |
 | Tests that each check fails on bad input | all of the above that are scripts | `tools/checks` and `evals` test files |
 
 Code rules scan `apps` and `packages`, which do not exist yet, so on the real repository they currently check nothing. They are pattern matches and can miss things. Not built: tenant-scope, version-pin, generated-file freshness, hard-coded colour, analytics beyond the banned list, storage-credential and translation checks. They come with the code they check. Which rules have no running check: `evals/rules-coverage.json`.
@@ -35,6 +36,7 @@ Code rules scan `apps` and `packages`, which do not exist yet, so on the real re
 | E-SEC | No secrets committed; secret files ignored | G8 | Gate 4 |
 | E-BRANCH | Branch policy | G14 | Gate 5 |
 | E-CI | CI runs every required job | G14 | Gate 5 |
+| E-TOOL | Pinned tools agree; format and lint can fail | G14 | Phase 0 |
 | E-TEN | Mosque isolation, per route, real database | G1 | Phase 0 |
 | E-AUTH | Token checks; test tokens rejected in production | G2 | Phase 0 |
 | E-RBAC | Role matrix, deny by default | G2 | Phase 0 |

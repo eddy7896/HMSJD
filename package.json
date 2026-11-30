@@ -2,12 +2,23 @@
   "name": "hamari-masjid",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=26.13.1 <27"
+  },
   "scripts": {
     "check:drift": "node tools/checks/drift-check.mjs",
     "check:drift:strict": "node tools/checks/drift-check.mjs --strict",
     "eval": "node --test evals/*.test.mjs",
     "test:checks": "node --test tools/checks/*.test.mjs",
     "check:design": "node tools/checks/design-check.mjs && node tools/checks/design-check.mjs scan --root .",
-    "check": "npm run check:drift && npm run check:design && npm run eval && npm run test:checks"
+    "check": "npm run check:drift && npm run check:design && npm run format:check && npm run lint && npm run test",
+    "format": "biome format --write --no-errors-on-unmatched",
+    "format:check": "biome format --no-errors-on-unmatched",
+    "lint": "biome lint --no-errors-on-unmatched",
+    "test": "npm run eval && npm run test:checks"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8"
   }
 }

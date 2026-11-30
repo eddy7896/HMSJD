@@ -1,7 +1,7 @@
 # Gate 5 report: repository workflow
 
 Purpose: what enforces the workflow, what the owner has decided, and what is not proven.
-Status: 2026-11-30. **Gate 5 is not passed.** The owner asked for changes first: merge the design work, update the Project Hub and fix this report.
+Status: 2026-11-30. **Gate 5 passed:** the owner approved it on 2026-11-30, with `main` unprotected.
 
 ## What enforces the workflow
 | Control | State on 2026-11-30 |
@@ -25,6 +25,8 @@ The kit's three-tier branch tests were replaced by tests for this project's sing
 |---|---|
 | [Pull request 1](https://github.com/eddy7896/HMSJD/pull/1) | `branch-policy`, `checks` and `secret-scan` passed. A `GitGuardian Security Checks` entry also passed; it comes from an app that this repository's files do not configure |
 | Merge of pull request 1 by the owner (`9b7d9d5`) | The `ci` run on `main` passed |
+| [Pull request 2](https://github.com/eddy7896/HMSJD/pull/2) | The same four entries passed before the merge |
+| Merge of pull request 2 by the owner (`b8164f8`) | The `ci` run on `main` passed |
 
 After that merge the owner reported protecting `main`, but the GitHub API showed no branch protection rule and no ruleset. The owner then chose to leave it off for now. Without it, a failing pull request can still be merged, and `main` can be pushed to directly or force-pushed.
 

@@ -3,19 +3,19 @@
   "status": [
     {
       "tone": "ok",
-      "text": "Pull request 1 is merged and the checks passed on main."
+      "text": "Pull requests 1 and 2 are merged, and the checks passed on main."
     },
     {
       "tone": "bad",
-      "text": "Pull request 2 (design system) is waiting for the owner to merge. Its checks passed when first opened."
-    },
-    {
-      "tone": "bad",
-      "text": "main is unprotected: the owner chose to leave it off for now. Gate 5 is not passed."
+      "text": "main is unprotected: the owner chose to leave it off for now."
     },
     {
       "tone": "ok",
-      "text": "Secret scanning and push protection were on when read. The repository is public."
+      "text": "Gate 5 passed on 2026-11-30. The setup stage is complete."
+    },
+    {
+      "tone": "ok",
+      "text": "The repository is public. Secret scanning and push protection were on when read after the first merge."
     }
   ],
   "tree": [],
@@ -23,16 +23,16 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull request 1)",
+      "purpose": "Releasable code (includes pull requests 1 and 2)",
       "ahead": "",
       "behind": ""
     },
     {
       "name": "chore/shared/design-system",
       "owner": "agent",
-      "purpose": "Design system, hub page, Gate 5 report",
+      "purpose": "Merged in pull request 2",
       "ahead": "",
-      "behind": 0
+      "behind": ""
     },
     {
       "name": "chore/shared/bootstrap",
@@ -53,7 +53,7 @@
     {
       "pr": "#2",
       "title": "P0-6: Approved design system and its token check",
-      "state": "open",
+      "state": "merged",
       "branch": "chore/shared/design-system",
       "task": "P0-6"
     }
@@ -65,7 +65,6 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge pull request 2.",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."

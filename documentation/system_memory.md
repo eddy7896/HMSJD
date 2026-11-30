@@ -3,6 +3,8 @@
 Purpose: short record of decisions and lessons, newest first.
 Status: started 2026-11-30.
 
+- **2026-11-30, P0-1:** the owner chose Biome (ADR-0018). Node 26 shows test results with `ℹ` lines instead of `#` lines. Missing: the code rules document that the bootstrap should have written; write it before app code.
+- **2026-11-30:** Gate 5 passed with `main` unprotected, by the owner's choice. The bootstrap is complete.
 - **2026-11-30, hub page:** moved to the kit's newer page for the Design tab. For the kit: it read database query results with `snap.forEach`; the documented result has `docs`.
 - **2026-11-30, design system:** the owner chose Masjid Green, light only (ADR-0017, proposed), and logo concept B. The owner approved the boards and the Urdu size fixes. The template's reverse logo tile needed a fix for a light-only system.
 - **2026-11-30, Gate 5 retrospective:** slowed by: the kit's branch policy assumes more branch tiers. Caught: no commit identity was set; it is now the GitHub no-reply address. For the kit: offer a single-branch policy and scan commit history for author addresses.
