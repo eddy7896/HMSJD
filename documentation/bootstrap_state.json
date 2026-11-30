@@ -35,7 +35,7 @@
       "on": "2026-11-30"
     }
   ],
-  "nextStep": "P0-1 is built on branch chore/shared/workspace, with the Gate 5 records; it waits for the owner to approve the pull request. The code rules document is still missing.",
+  "nextStep": "Pull request 3 (P0-1) waits for the owner to merge. After it, mark P0-1 done and pick the next Phase 0 task. The code rules document is still missing.",
   "interviewNotes": [],
   "openQuestions": [
     "Repository stays public (owner, Gate 3): check files for secrets and personal data before any push; branch protection is off by the owner's choice (ADR-0013 amendment).",
