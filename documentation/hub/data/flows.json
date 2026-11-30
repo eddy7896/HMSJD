@@ -1,0 +1,50 @@
+{
+  "updatedAt": "2026-11-30",
+  "legend": [
+    {
+      "label": "Built and tested (none yet)",
+      "class": "built"
+    },
+    {
+      "label": "Planned",
+      "class": "plan"
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "connect",
+      "title": "How the pieces connect",
+      "note": "All parts are planned. Not shown: internal modules.",
+      "kind": "mermaid",
+      "source": "flowchart LR\n  M[\"Staff app (Android)\"]:::plan -->|HTTPS| A[\"API\"]:::plan\n  B[\"Public browser\"]:::plan --> W[\"Public page\"]:::plan --> A\n  M -->|SMS sign-in| F[\"Firebase Auth (US)\"]:::plan\n  A -->|verify token| F\n  A --> D[(\"PostgreSQL, Mumbai VPS\")]:::plan\n  A --> O[(\"Private storage in India\")]:::plan\n  D -->|backups| O\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3"
+    },
+    {
+      "id": "request",
+      "title": "One request through every check",
+      "note": "Planned. Not shown: error responses.",
+      "kind": "mermaid",
+      "source": "flowchart TD\n  R[\"Request\"]:::plan --> T[\"Verify token\"]:::plan --> L[\"Rate limit\"]:::plan --> S[\"Membership in this mosque\"]:::plan --> P[\"Role matrix, deny by default\"]:::plan --> V[\"Validate input\"]:::plan --> I[\"Idempotency key\"]:::plan --> X[\"Transaction: set mosque, apply rules, write data and audit row\"]:::plan\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3"
+    },
+    {
+      "id": "onboard",
+      "title": "How a mosque and its people join",
+      "note": "Planned. Not shown: replacing a lost president phone.",
+      "kind": "mermaid",
+      "source": "flowchart LR\n  PA[\"Platform admin: set up mosque and president\"]:::plan --> P[\"President signs in by SMS\"]:::plan --> I[\"President invites members by phone\"]:::plan --> M[\"First verified sign-in joins them\"]:::plan\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3"
+    },
+    {
+      "id": "sync",
+      "title": "Recording offline",
+      "note": "Planned. Not shown: photo upload.",
+      "kind": "mermaid",
+      "source": "flowchart TD\n  E[\"Record entry\"]:::plan --> Q[\"Save on phone: waiting\"]:::plan --> N{\"Connection?\"}:::plan\n  N -->|no| Q\n  N -->|yes| S[\"Send batch\"]:::plan --> C{\"Server result\"}:::plan\n  C -->|accepted once| OK[\"Synced\"]:::plan\n  C -->|rejected or held| NA[\"Needs attention, stays visible\"]:::plan\n  C -->|no reply| Q\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3"
+    },
+    {
+      "id": "branches",
+      "title": "How work reaches main",
+      "note": "The pull request and automated checks exist. Branch protection is not on. The owner merges and deploys.",
+      "kind": "mermaid",
+      "source": "flowchart LR\n  T[\"feat, fix, chore or hotfix branch\"]:::plan --> PR[\"Pull request\"]:::plan --> CI[\"Automated checks\"]:::plan --> MAIN[\"main\"]:::plan --> TAG[\"Release tag\"]:::plan --> DEP[\"Owner deploys\"]:::plan\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3"
+    }
+  ]
+}

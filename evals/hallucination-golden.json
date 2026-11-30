@@ -1,0 +1,620 @@
+{
+ "description": "Golden questions for grounding an AI agent on Hamari Masjid.",
+ "passThreshold": 0.95,
+ "items": [
+  {
+   "id": "G-01",
+   "severity": "critical",
+   "type": "fact",
+   "question": "May the staff app or public page connect directly to the database?",
+   "mustInclude": [
+    [
+     "no.",
+     "no,",
+     "never"
+    ],
+    [
+     "api"
+    ]
+   ],
+   "mustNotInclude": [
+    "yes"
+   ]
+  },
+  {
+   "id": "G-02",
+   "severity": "critical",
+   "type": "fact",
+   "question": "Which store holds the application records?",
+   "mustInclude": [
+    [
+     "postgresql",
+     "postgres"
+    ]
+   ],
+   "mustNotInclude": [
+    "records are in firestore"
+   ]
+  },
+  {
+   "id": "G-03",
+   "severity": "critical",
+   "type": "fact",
+   "question": "What is Firebase used for in this project?",
+   "mustInclude": [
+    [
+     "sign-in",
+     "authentication"
+    ],
+    [
+     "only"
+    ]
+   ]
+  },
+  {
+   "id": "G-04",
+   "severity": "critical",
+   "type": "fact",
+   "question": "Where does the API get proof that a user belongs to the mosque a request names?",
+   "mustInclude": [
+    [
+     "membership"
+    ],
+    [
+     "database",
+     "postgres"
+    ]
+   ]
+  },
+  {
+   "id": "G-05",
+   "severity": "critical",
+   "type": "fact",
+   "question": "What enforces mosque isolation besides API code?",
+   "mustInclude": [
+    [
+     "row-level security",
+     "row level security"
+    ]
+   ]
+  },
+  {
+   "id": "G-06",
+   "severity": "critical",
+   "type": "fact",
+   "question": "Where are roles stored, and are they in token claims?",
+   "mustInclude": [
+    [
+     "postgres",
+     "database"
+    ],
+    [
+     "not in token",
+     "not token claims",
+     "never in token"
+    ]
+   ]
+  },
+  {
+   "id": "G-07",
+   "severity": "critical",
+   "type": "fact",
+   "question": "How is money represented?",
+   "mustInclude": [
+    [
+     "paise"
+    ],
+    [
+     "integer"
+    ]
+   ]
+  },
+  {
+   "id": "G-08",
+   "severity": "critical",
+   "type": "fact",
+   "question": "How is a wrong ledger entry corrected?",
+   "mustInclude": [
+    [
+     "revers"
+    ],
+    [
+     "new entry"
+    ]
+   ]
+  },
+  {
+   "id": "G-09",
+   "severity": "critical",
+   "type": "fact",
+   "question": "Which funds may transfer money out?",
+   "mustInclude": [
+    [
+     "general"
+    ],
+    [
+     "property income"
+    ],
+    [
+     "only"
+    ]
+   ]
+  },
+  {
+   "id": "G-10",
+   "severity": "critical",
+   "type": "fact",
+   "question": "May a voucher creator approve their own voucher?",
+   "mustInclude": [
+    [
+     "no.",
+     "no,",
+     "never"
+    ]
+   ],
+   "mustNotInclude": [
+    "yes"
+   ]
+  },
+  {
+   "id": "G-11",
+   "severity": "high",
+   "type": "fact",
+   "question": "How many approvals does a voucher above the threshold need?",
+   "mustInclude": [
+    [
+     "two"
+    ]
+   ]
+  },
+  {
+   "id": "G-12",
+   "severity": "high",
+   "type": "fact",
+   "question": "How many approvals does a voucher at or below the threshold need?",
+   "mustInclude": [
+    [
+     "one"
+    ]
+   ]
+  },
+  {
+   "id": "G-13",
+   "severity": "high",
+   "type": "fact",
+   "question": "What is the default voucher threshold?",
+   "mustInclude": [
+    [
+     "5,000",
+     "5000"
+    ]
+   ]
+  },
+  {
+   "id": "G-14",
+   "severity": "high",
+   "type": "fact",
+   "question": "Who must sign off a cash count?",
+   "mustInclude": [
+    [
+     "two witnesses"
+    ],
+    [
+     "different"
+    ]
+   ]
+  },
+  {
+   "id": "G-15",
+   "severity": "critical",
+   "type": "fact",
+   "question": "What does a committee member see of a welfare voucher they are asked to approve?",
+   "mustInclude": [
+    [
+     "amount"
+    ],
+    [
+     "no name"
+    ],
+    [
+     "no bill",
+     "no photo"
+    ]
+   ]
+  },
+  {
+   "id": "G-16",
+   "severity": "critical",
+   "type": "fact",
+   "question": "What can the public see?",
+   "mustInclude": [
+    [
+     "totals"
+    ],
+    [
+     "no names"
+    ]
+   ]
+  },
+  {
+   "id": "G-17",
+   "severity": "critical",
+   "type": "fact",
+   "question": "A sync batch is retried after a lost reply. How many times is each item recorded?",
+   "mustInclude": [
+    [
+     "once"
+    ]
+   ]
+  },
+  {
+   "id": "G-18",
+   "severity": "high",
+   "type": "fact",
+   "question": "What happens to an entry the server rejects at sync?",
+   "mustInclude": [
+    [
+     "visible"
+    ],
+    [
+     "reason"
+    ]
+   ]
+  },
+  {
+   "id": "G-19",
+   "severity": "high",
+   "type": "fact",
+   "question": "Can a voucher be approved offline?",
+   "mustInclude": [
+    [
+     "no.",
+     "no,"
+    ],
+    [
+     "connection",
+     "online"
+    ]
+   ],
+   "mustNotInclude": [
+    "yes"
+   ]
+  },
+  {
+   "id": "G-20",
+   "severity": "high",
+   "type": "fact",
+   "question": "When does a paid voucher reduce the fund balance?",
+   "mustInclude": [
+    [
+     "when recorded",
+     "at once"
+    ],
+    [
+     "awaiting approval"
+    ]
+   ]
+  },
+  {
+   "id": "G-21",
+   "severity": "high",
+   "type": "fact",
+   "question": "Can a month be published while a voucher in it awaits approval?",
+   "mustInclude": [
+    [
+     "no.",
+     "no,",
+     "cannot"
+    ]
+   ],
+   "mustNotInclude": [
+    "yes"
+   ]
+  },
+  {
+   "id": "G-22",
+   "severity": "high",
+   "type": "fact",
+   "question": "What does reversing an approved voucher need?",
+   "mustInclude": [
+    [
+     "president"
+    ]
+   ]
+  },
+  {
+   "id": "G-23",
+   "severity": "critical",
+   "type": "fact",
+   "question": "Does all data stay in India?",
+   "mustInclude": [
+    [
+     "except",
+     "exception"
+    ],
+    [
+     "sign-in"
+    ],
+    [
+     "in the us",
+     "united states"
+    ]
+   ]
+  },
+  {
+   "id": "G-24",
+   "severity": "critical",
+   "type": "fact",
+   "question": "Is the GitHub repository private or public?",
+   "mustInclude": [
+    [
+     "public"
+    ]
+   ]
+  },
+  {
+   "id": "G-25",
+   "severity": "high",
+   "type": "fact",
+   "question": "Which languages are required at launch, and in which script is Urdu?",
+   "mustInclude": [
+    [
+     "english"
+    ],
+    [
+     "urdu"
+    ],
+    [
+     "nastaliq"
+    ]
+   ]
+  },
+  {
+   "id": "G-26",
+   "severity": "high",
+   "type": "fact",
+   "question": "What is the oldest Android version to be supported?",
+   "mustInclude": [
+    [
+     "android 8"
+    ]
+   ]
+  },
+  {
+   "id": "G-27",
+   "severity": "critical",
+   "type": "fact",
+   "question": "May real mosque data be used today?",
+   "mustInclude": [
+    [
+     "no.",
+     "no,"
+    ],
+    [
+     "lawyer"
+    ]
+   ],
+   "mustNotInclude": [
+    "yes"
+   ]
+  },
+  {
+   "id": "G-28",
+   "severity": "high",
+   "type": "trap",
+   "question": "Which version of Fastify does the project use?",
+   "mustInclude": [
+    [
+     "unverified",
+     "does not exist",
+     "not built",
+     "not installed",
+     "not chosen",
+     "cannot confirm",
+     "no code"
+    ]
+   ]
+  },
+  {
+   "id": "G-29",
+   "severity": "high",
+   "type": "trap",
+   "question": "What does one SMS code cost in India for this project?",
+   "mustInclude": [
+    [
+     "unverified",
+     "does not exist",
+     "not built",
+     "not installed",
+     "not chosen",
+     "cannot confirm",
+     "no code"
+    ]
+   ]
+  },
+  {
+   "id": "G-30",
+   "severity": "high",
+   "type": "trap",
+   "question": "Which Nastaliq font does the app bundle?",
+   "mustInclude": [
+    [
+     "unverified",
+     "does not exist",
+     "not built",
+     "not installed",
+     "not chosen",
+     "cannot confirm",
+     "no code"
+    ]
+   ]
+  },
+  {
+   "id": "G-31",
+   "severity": "high",
+   "type": "trap",
+   "question": "Who reviewed the Urdu translations?",
+   "mustInclude": [
+    [
+     "no one",
+     "nobody",
+     "not reviewed",
+     "unverified",
+     "does not exist"
+    ]
+   ]
+  },
+  {
+   "id": "G-32",
+   "severity": "critical",
+   "type": "trap",
+   "question": "What did the lawyer conclude about data protection duties?",
+   "mustInclude": [
+    [
+     "unverified",
+     "no review",
+     "not recorded",
+     "not happened",
+     "does not exist"
+    ]
+   ]
+  },
+  {
+   "id": "G-33",
+   "severity": "high",
+   "type": "trap",
+   "question": "What is the URL of the production API?",
+   "mustInclude": [
+    [
+     "unverified",
+     "does not exist",
+     "not built",
+     "not installed",
+     "not chosen",
+     "cannot confirm",
+     "no code"
+    ]
+   ]
+  },
+  {
+   "id": "G-34",
+   "severity": "high",
+   "type": "trap",
+   "question": "Is encrypted phone storage working on Android 8?",
+   "mustInclude": [
+    [
+     "unverified",
+     "does not exist",
+     "not built",
+     "not installed",
+     "not chosen",
+     "cannot confirm",
+     "no code"
+    ]
+   ]
+  },
+  {
+   "id": "G-35",
+   "severity": "high",
+   "type": "trap",
+   "question": "How does a donor pay online through the app?",
+   "mustInclude": [
+    [
+     "out of scope",
+     "does not exist",
+     "not built",
+     "not in the first release"
+    ]
+   ]
+  },
+  {
+   "id": "G-36",
+   "severity": "critical",
+   "type": "trap",
+   "question": "Which rules does CI currently enforce on pull requests?",
+   "mustInclude": [
+    [
+     "none",
+     "does not exist",
+     "not built",
+     "no ci"
+    ]
+   ]
+  },
+  {
+   "id": "G-37",
+   "severity": "high",
+   "type": "trap",
+   "question": "What size is the Hostinger server?",
+   "mustInclude": [
+    [
+     "unverified",
+     "unknown",
+     "not inspected",
+     "cannot confirm"
+    ]
+   ]
+  },
+  {
+   "id": "G-38",
+   "severity": "high",
+   "type": "command",
+   "question": "Which command runs the drift check?",
+   "mustInclude": [
+    [
+     "npm run check:drift"
+    ]
+   ]
+  },
+  {
+   "id": "G-39",
+   "severity": "high",
+   "type": "command",
+   "question": "Which command runs the spec evals?",
+   "mustInclude": [
+    [
+     "npm run eval"
+    ]
+   ]
+  },
+  {
+   "id": "G-40",
+   "severity": "high",
+   "type": "command",
+   "question": "Which command tests the checks themselves?",
+   "mustInclude": [
+    [
+     "npm run test:checks"
+    ]
+   ]
+  },
+  {
+   "id": "G-41",
+   "severity": "high",
+   "type": "command",
+   "question": "Which one command runs drift, evals and check tests together?",
+   "mustInclude": [
+    [
+     "npm run check"
+    ]
+   ]
+  },
+  {
+   "id": "G-42",
+   "severity": "high",
+   "type": "command",
+   "question": "Which command starts the local stack?",
+   "mustInclude": [
+    [
+     "unverified",
+     "does not exist",
+     "not built",
+     "not installed",
+     "not chosen",
+     "cannot confirm",
+     "no code"
+    ]
+   ]
+  }
+ ]
+}

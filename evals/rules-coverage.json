@@ -1,0 +1,14 @@
+{
+ "1": { "now": ["client-db", "banned-dependency"], "pending": [{ "task": "P0-9", "proves": "database refuses connections from outside the API" }] },
+ "2": { "pending": [{ "task": "P0-9", "proves": "a user of mosque A cannot read or write mosque B on any route, against real PostgreSQL" }] },
+ "3": { "now": ["role-matrix"], "pending": [{ "task": "P0-6", "proves": "every role and route answers exactly as the matrix says; unknown denies" }] },
+ "4": { "now": ["money-float"], "pending": [{ "task": "P0-9", "proves": "the money type and database columns accept integers only" }] },
+ "5": { "pending": [{ "task": "P0-9", "proves": "audit rows are written in the same transaction and cannot be altered" }, { "task": "P1-3a", "proves": "ledger rows cannot be updated or deleted" }] },
+ "6": { "pending": [{ "task": "P1-3b", "proves": "retries record once and a queued item is never silently dropped" }] },
+ "7": { "now": ["fund-rules"], "pending": [{ "task": "P2-5", "proves": "database and API refuse a transfer out of a restricted fund" }] },
+ "8": { "now": ["role-matrix"], "pending": [{ "task": "P2-2", "proves": "self-approval and a repeated approval are refused" }] },
+ "9": { "pending": [{ "task": "P3-1", "proves": "public responses hold only listed total fields" }] },
+ "10": { "now": ["secrets-ignored", "personal-data"], "reviewOnly": "names in free text or images; lawyer review" },
+ "11": { "reviewOnly": "where servers and storage are located" },
+ "12": { "now": ["banned-dependency", "firestore-import"] }
+}

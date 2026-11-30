@@ -1,0 +1,152 @@
+{
+  "items": [
+    {
+      "term": "ADR",
+      "definition": "A record of one decision and its reasons"
+    },
+    {
+      "term": "API (gateway)",
+      "definition": "The single server app through which all data passes"
+    },
+    {
+      "term": "Auqaf",
+      "definition": "Waqf properties, or the body that administers them"
+    },
+    {
+      "term": "Beneficiary",
+      "definition": "A person who receives welfare money"
+    },
+    {
+      "term": "Boli",
+      "definition": "An auction, for example of an orchard or land lease (later release)"
+    },
+    {
+      "term": "Business date",
+      "definition": "The `Asia/Kolkata` date an event happened"
+    },
+    {
+      "term": "Cash count",
+      "definition": "A witnessed count of Jummah or golak money by denomination"
+    },
+    {
+      "term": "Chanda",
+      "definition": "A contribution, often monthly from a household"
+    },
+    {
+      "term": "Committee member",
+      "definition": "A staff member with ledger access and, if granted, approval"
+    },
+    {
+      "term": "Drift check",
+      "definition": "A script that finds disagreement between documents and code"
+    },
+    {
+      "term": "Fitr",
+      "definition": "Fitr contributions, held in their own restricted fund"
+    },
+    {
+      "term": "Fund",
+      "definition": "A separately balanced pool of money"
+    },
+    {
+      "term": "Golden set",
+      "definition": "Questions used to test an AI agent's grounding"
+    },
+    {
+      "term": "Golak",
+      "definition": "A collection box"
+    },
+    {
+      "term": "Hamam",
+      "definition": "A heated bathing area; its firewood is a winter expense"
+    },
+    {
+      "term": "Household",
+      "definition": "A family recorded by lane and house"
+    },
+    {
+      "term": "Imdad",
+      "definition": "Aid contributions, held in their own restricted fund"
+    },
+    {
+      "term": "Institution",
+      "definition": "The system's name for one mosque; the unit of isolation"
+    },
+    {
+      "term": "Jummah",
+      "definition": "Friday congregational prayer"
+    },
+    {
+      "term": "Khata",
+      "definition": "The paper account register"
+    },
+    {
+      "term": "Khazanchi",
+      "definition": "Cashier or treasurer"
+    },
+    {
+      "term": "Ledger entry",
+      "definition": "One unalterable record of money movement"
+    },
+    {
+      "term": "Musalli",
+      "definition": "A congregant"
+    },
+    {
+      "term": "Mutawalli",
+      "definition": "Manager or custodian of a mosque or Waqf; uses the president role here"
+    },
+    {
+      "term": "Nastaliq",
+      "definition": "The script style used for Urdu"
+    },
+    {
+      "term": "Opening balance",
+      "definition": "A fund's balance when the mosque starts using the system"
+    },
+    {
+      "term": "Platform admin",
+      "definition": "The operator who sets up mosques"
+    },
+    {
+      "term": "President (Sadr)",
+      "definition": "The committee head"
+    },
+    {
+      "term": "Restricted fund",
+      "definition": "A fund whose money never transfers to another fund"
+    },
+    {
+      "term": "Reversal",
+      "definition": "A linked entry that cancels an earlier one"
+    },
+    {
+      "term": "Sadaqat",
+      "definition": "Charitable giving, held in its own restricted fund"
+    },
+    {
+      "term": "Tameerati",
+      "definition": "Capital and construction"
+    },
+    {
+      "term": "Treasurer",
+      "definition": "The staff member who records money"
+    },
+    {
+      "term": "UTR",
+      "definition": "A bank transfer reference number (later release)"
+    },
+    {
+      "term": "Voucher",
+      "definition": "A record of an expense with its bill photo and approvals"
+    },
+    {
+      "term": "Waqf",
+      "definition": "An Islamic charitable endowment"
+    },
+    {
+      "term": "Zakat",
+      "definition": "Obligatory alms, held in its own restricted fund"
+    }
+  ]
+}

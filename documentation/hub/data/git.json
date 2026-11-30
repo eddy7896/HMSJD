@@ -1,0 +1,55 @@
+{
+  "readAt": "2026-11-30",
+  "status": [
+    {
+      "tone": "bad",
+      "text": "Pull request 1 is waiting for the owner to merge."
+    },
+    {
+      "tone": "bad",
+      "text": "main had no branch protection when read."
+    },
+    {
+      "tone": "ok",
+      "text": "The three required checks passed on pull request 1. Repository is public."
+    }
+  ],
+  "tree": [],
+  "branches": [
+    {
+      "name": "main",
+      "owner": "owner",
+      "purpose": "Releasable code (first commit only)",
+      "ahead": "",
+      "behind": ""
+    },
+    {
+      "name": "chore/shared/bootstrap",
+      "owner": "agent",
+      "purpose": "Documents, checks and workflow",
+      "ahead": "",
+      "behind": 0
+    }
+  ],
+  "ledger": [
+    {
+      "pr": "#1",
+      "title": "P0-4: Documented, checked repository with a pull request workflow",
+      "state": "open",
+      "branch": "chore/shared/bootstrap",
+      "task": "P0-4"
+    }
+  ],
+  "rules": [
+    "feat, fix or chore branch, then a pull request into main.",
+    "Never push to main directly, except the first commit of the empty repository.",
+    "The owner merges and deploys.",
+    "Check files for secrets and personal data before pushing to the public repository."
+  ],
+  "ownerActions": [
+    "Merge pull request 1.",
+    "Protect main: require a pull request (0 approvals) and the checks branch-policy, checks and secret-scan.",
+    "Keep your GitHub email private so merge commits pass the history scan.",
+    "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
+  ]
+}
