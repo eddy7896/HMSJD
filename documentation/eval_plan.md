@@ -42,7 +42,7 @@ Code rules scan `apps` and `packages`, which do not exist yet, so on the real re
 | E-API | Validation, error shape, rate limit, contract freshness | G5, G13 | Phase 0 |
 | E-FIN | Integer money, append-only, fund rules, no overdraft under concurrency | G6 | Phase 0 and 1 |
 | E-I18N, E-RTL | Same keys in both languages; no left/right layout | ADR-0009 | Phase 0 |
-| E-DS | Token contrast and sizes; web code design scan | ADR-0010 | Tokens: Phase 0, local until it passes in CI; code: with each interface |
+| E-DS | Token contrast and sizes; web code design scan | ADR-0010 | Tokens: Phase 0, in `npm run check`; code: with each interface |
 | E-SYNC | Record once, nothing lost, conflicts | G9 | Phase 1 |
 | E-HH | Household fields and rules | G8 | Phase 1 |
 | E-PRIV | Restricted fields never reach a role; no personal data in logs | G4, G8 | Phase 1 |
