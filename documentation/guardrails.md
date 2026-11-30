@@ -97,7 +97,7 @@ Not applicable in the first release: the app sends no messages itself. SMS codes
 ## G14. Agent safety
 - **Guardrail (ADR-0013, ADR-0014):** An agent never pushes to `main`, merges, deploys, changes a security rule without an ADR, weakens a check, edits the owner's brand guide, or pushes to the public repository without checking the files for secrets and personal data.
 - **Why:** irreversible or visible harm.
-- **Enforced by:** local hook (planned, bypassable), GitHub branch protection (planned, Gate 5) and habit.
+- **Enforced by:** local hook (planned, bypassable), habit. GitHub branch protection is off by the owner's choice (ADR-0013 amendment).
 - **Verification:** review checklist.
 - **Exceptions:** the one initial `main` commit of the empty repository (ADR-0013).
 

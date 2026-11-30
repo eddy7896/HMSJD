@@ -1,0 +1,7 @@
+{ "updatedAt": "2026-11-30", "path": "design/artboards/index.html", "version": "0.1.1", "status": "approved",
+  "guardrails": "documentation/design-system/guardrails.md",
+  "boards": [
+    { "id": "brand", "title": "Brand" }, { "id": "colour", "title": "Colour" }, { "id": "type", "title": "Typography" },
+    { "id": "layout", "title": "Layout" }, { "id": "components", "title": "Components" }, { "id": "logo", "title": "Logo" },
+    { "id": "screen", "title": "Sample screen" }
+  ] }

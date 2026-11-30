@@ -20,9 +20,9 @@ Documents, checks and workflow first (Gates 3 to 5). Then the two spikes, becaus
 | ID | Task | Size | Acceptance | Depends on | Status |
 |---|---|---|---|---|---|
 | P0-1 | Node 26, workspace, formatter, linter, named scripts | M | Commands run and are listed in `AGENTS.md` | Gate 3 | todo |
-| P0-2 | Documents and ADRs | M | Gate 3 approved | Gate 2 | doing |
-| P0-3 | Drift check, evals, golden set | L | E-DOC, E-HAL, E-SEC; each shown failing first | P0-2 | doing |
-| P0-4 | Branching, CI, pull request template, local hook | M | E-BRANCH, E-CI | P0-3 | doing |
+| P0-2 | Documents and ADRs | M | Gate 3 approved | Gate 2 | done |
+| P0-3 | Drift check, evals, golden set | L | E-DOC, E-HAL, E-SEC; each shown failing first | P0-2 | done |
+| P0-4 | Branching, CI, pull request template, local hook | M | E-BRANCH, E-CI | P0-3 | done |
 | P0-7 | Spike: Nastaliq in app and PDF on a low-cost phone | M | Written result with screenshots and a printed page | Gate 5, test phone | todo |
 | P0-8 | Spike: encrypted local storage on Android 8 | M | Written result; database unreadable without key | Gate 5 | todo |
 | P0-5 | Skeletons of API, app and page; local stack; `.env.example` | L | Each builds and tests; one command starts the stack | P0-7, P0-8 | todo |
@@ -38,7 +38,7 @@ None open. OD-7.5 was answered on 2026-11-30 ([ADR-0007](decisions/ADR-0007-mone
 | Nastaliq fails on phones or in PDF | P0-7 before screens |
 | Encrypted storage fails on old phones | P0-8 before the app skeleton |
 | A secret or personal data reaches the public repository | Check before the first push and in CI |
-| GitHub rules not yet switched on | Switch on branch protection (public repository); local hook |
+| `main` is unprotected by the owner's choice ([ADR-0013](decisions/ADR-0013-branching-release.md)) | CI and local hook; owner can switch protection on later |
 | No pilot mosque | Owner starts looking now |
 
 ## Gate

@@ -2,16 +2,20 @@
   "readAt": "2026-11-30",
   "status": [
     {
-      "tone": "bad",
-      "text": "Pull request 1 is waiting for the owner to merge."
+      "tone": "ok",
+      "text": "Pull request 1 is merged and the checks passed on main."
     },
     {
       "tone": "bad",
-      "text": "main had no branch protection when read."
+      "text": "Pull request 2 (design system) is waiting for the owner to merge. Its checks passed when first opened."
+    },
+    {
+      "tone": "bad",
+      "text": "main is unprotected: the owner chose to leave it off for now. Gate 5 is not passed."
     },
     {
       "tone": "ok",
-      "text": "The three required checks passed on pull request 1. Repository is public."
+      "text": "Secret scanning and push protection were on when read. The repository is public."
     }
   ],
   "tree": [],
@@ -19,25 +23,39 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (first commit only)",
+      "purpose": "Releasable code (includes pull request 1)",
       "ahead": "",
       "behind": ""
     },
     {
-      "name": "chore/shared/bootstrap",
+      "name": "chore/shared/design-system",
       "owner": "agent",
-      "purpose": "Documents, checks and workflow",
+      "purpose": "Design system, hub page, Gate 5 report",
       "ahead": "",
       "behind": 0
+    },
+    {
+      "name": "chore/shared/bootstrap",
+      "owner": "agent",
+      "purpose": "Merged in pull request 1",
+      "ahead": "",
+      "behind": ""
     }
   ],
   "ledger": [
     {
       "pr": "#1",
       "title": "P0-4: Documented, checked repository with a pull request workflow",
-      "state": "open",
+      "state": "merged",
       "branch": "chore/shared/bootstrap",
       "task": "P0-4"
+    },
+    {
+      "pr": "#2",
+      "title": "P0-6: Approved design system and its token check",
+      "state": "open",
+      "branch": "chore/shared/design-system",
+      "task": "P0-6"
     }
   ],
   "rules": [
@@ -47,8 +65,8 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Merge pull request 1.",
-    "Protect main: require a pull request (0 approvals) and the checks branch-policy, checks and secret-scan.",
+    "Review and merge pull request 2.",
+    "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
   ]

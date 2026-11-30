@@ -46,4 +46,4 @@ Tasks are in [phase0_plan.md](phase0_plan.md).
 | P4-7 | Device, accessibility and security checks | M | Gate document | all | todo |
 
 ## Owner tasks outside the code
-Switch on branch protection at Gate 5; find a pilot mosque; brand guide; low-cost Android test phone (Phase 0).
+Branch protection, if wanted later (off by choice, ADR-0013); find a pilot mosque; brand guide; low-cost Android test phone (Phase 0).
