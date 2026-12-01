@@ -12,6 +12,7 @@ Status: written 2026-11-30. The Project Hub is published.
 | [system_memory.md](system_memory.md) | Agent | Decision, lesson, gate |
 | [modules](modules/README.md) | Agent | Module status change |
 | [Design system](design-system/design-system.md) and its hub copy | Agent proposes, owner approves | Design change |
+| [Code rules](code_rules.md) | Agent proposes, owner approves | Rule, tool or check change |
 | ADRs | Agent after the owner decides | Decision change (amendment or new ADR) |
 | Project Hub (private claude.ai page; data in `documentation/hub/data`) | Agent | End of every task |
 

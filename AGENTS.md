@@ -11,7 +11,7 @@ An Android staff app (Flutter) and a public web page (Next.js) that help a mosqu
 2. [Guardrails](documentation/guardrails.md), [hallucination checks](documentation/hallucination_checks.md)
 3. [Architecture](documentation/system_architecture.md), [product rules](documentation/SSOT.md)
 4. ADR-0009 and ADR-0010 for language and design; the [design system](documentation/design-system/design-system.md) and its [guardrails](documentation/design-system/guardrails.md) (boards approved), with ADR-0017 still proposed (no brand guide yet)
-5. [Implementation plan](documentation/implementation_plan.md)
+5. [Code rules](documentation/code_rules.md), then the [implementation plan](documentation/implementation_plan.md)
 6. Code
 
 If two disagree, stop and flag it. Rules tagged `[DESIGN]` in the product rules still need the owner's review.
@@ -48,6 +48,8 @@ Need Node 26.13.1 (`nvm use` reads `.nvmrc`) and pnpm 12.18.0. Run `pnpm install
 `build` and the local stack command are planned (task P0-5).
 
 ## Non-negotiable rules
+All code also follows the [code rules](documentation/code_rules.md) (approved by the owner, 2026-12-01).
+
 What each rule has today is in `evals/rules-coverage.json`. **Several behaviour rules have no check until their code exists, and CI runs only the checks that exist.** The [eval plan](documentation/eval_plan.md) lists the checks.
 1. Clients never reach the database; only the API does. (E-API, drift)
 2. No access across mosques. (E-TEN)
