@@ -7,6 +7,10 @@
     },
     {
       "tone": "bad",
+      "text": "Pull request 4 (code rules and decisions) is waiting for the owner to merge."
+    },
+    {
+      "tone": "bad",
       "text": "main is unprotected: the owner chose to leave it off for now."
     },
     {
@@ -22,6 +26,13 @@
       "purpose": "Releasable code (includes pull requests 1 to 3)",
       "ahead": "",
       "behind": ""
+    },
+    {
+      "name": "chore/shared/hub-refresh",
+      "owner": "agent",
+      "purpose": "Code rules, decisions and Hub data",
+      "ahead": "",
+      "behind": 0
     },
     {
       "name": "chore/shared/workspace",
@@ -66,6 +77,13 @@
       "state": "merged",
       "branch": "chore/shared/workspace",
       "task": "P0-1"
+    },
+    {
+      "pr": "#4",
+      "title": "P0: Approved code rules and API decisions are on record",
+      "state": "open",
+      "branch": "chore/shared/hub-refresh",
+      "task": ""
     }
   ],
   "rules": [
@@ -75,6 +93,7 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
+    "Review and merge pull request 4.",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
