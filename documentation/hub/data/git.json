@@ -1,13 +1,9 @@
 {
-  "readAt": "2026-11-30",
+  "readAt": "2026-12-01",
   "status": [
     {
       "tone": "ok",
-      "text": "Pull requests 1 and 2 are merged. Gate 5 passed on 2026-11-30."
-    },
-    {
-      "tone": "bad",
-      "text": "Pull request 3 (P0-1) is waiting for the owner to merge. Its checks passed when first opened."
+      "text": "Pull requests 1, 2 and 3 are merged. The checks passed on main after pull request 3."
     },
     {
       "tone": "bad",
@@ -15,7 +11,7 @@
     },
     {
       "tone": "ok",
-      "text": "The repository is public. Secret scanning and push protection were on when read after the first merge."
+      "text": "Gate 5 passed on 2026-11-30. The repository is public."
     }
   ],
   "tree": [],
@@ -23,16 +19,16 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests 1 and 2)",
+      "purpose": "Releasable code (includes pull requests 1 to 3)",
       "ahead": "",
       "behind": ""
     },
     {
       "name": "chore/shared/workspace",
       "owner": "agent",
-      "purpose": "P0-1: Node 26, workspace, format and lint",
+      "purpose": "Merged in pull request 3",
       "ahead": "",
-      "behind": 0
+      "behind": ""
     },
     {
       "name": "chore/shared/design-system",
@@ -67,7 +63,7 @@
     {
       "pr": "#3",
       "title": "P0-1: The project runs on Node 26 with format and lint checks",
-      "state": "open",
+      "state": "merged",
       "branch": "chore/shared/workspace",
       "task": "P0-1"
     }
@@ -79,7 +75,6 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge pull request 3.",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
