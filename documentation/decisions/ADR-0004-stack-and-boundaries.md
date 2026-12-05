@@ -90,3 +90,14 @@ None.
 
 ## Status of the work
 Not built. No code exists.
+
+## Amendment (2026-12-01): test PDF making on the phone first
+Decided by the owner. The decision above (the API makes PDFs) stays in force until the trial is done. Task P0-7 first tries printing a web page to PDF with Android's WebView on a low-cost phone.
+
+The trial passes only if all of these hold (proposed by the assistant with the question):
+1. A person who reads Urdu confirms the Urdu is correct.
+2. The A4 layout works across more than one page, including on paper.
+3. Staff can save and share the file easily.
+4. The owner accepts having no page numbers.
+
+If it passes, a further amendment moves PDF making to the phone, with totals still taken from the server's approved report. If it fails, the API makes the PDF. [Android's guide](https://developer.android.com/training/printing/html-docs), read 2026-12-01, lists no headers, footers, page numbers or page ranges, and no CSS landscape setting. It does not describe saving straight to a file.

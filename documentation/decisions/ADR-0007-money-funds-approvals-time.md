@@ -62,3 +62,10 @@ Decided by the owner at Gate 3.
 
 Enforcement: E-FIN (items 1 to 3), E-VCH (item 4), E-REP (item 5), E-HH (item 6), scope review (item 7).
 
+
+## Amendment (2026-12-01): currency code in the API
+Decided by the owner (code rules question CR-3, over the assistant's recommendation of no currency field).
+
+Every money amount sent through the API carries the currency code `INR` beside its integer paise. INR is still the only currency. Whether the database also stores the code is not decided here.
+
+Enforcement: E-FIN and E-API, added with the contract (task P0-6) and the money type (task P0-9).

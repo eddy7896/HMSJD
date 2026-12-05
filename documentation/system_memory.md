@@ -3,6 +3,7 @@
 Purpose: short record of decisions and lessons, newest first.
 Status: started 2026-11-30.
 
+- **2026-12-01:** code rules written and approved by the owner; where PDFs are made (CR-2) is open until P0-7 tries the phone first (ADR-0004 amendment). The owner chose API layers with one permission check (ADR-0019) and a currency code on API amounts (ADR-0007 amendment). The kit's pattern scanner for them is not added yet.
 - **2026-11-30, P0-1:** the owner chose Biome (ADR-0018). Node 26 shows test results with `ℹ` lines instead of `#` lines. Missing: the code rules document that the bootstrap should have written; write it before app code.
 - **2026-11-30:** Gate 5 passed with `main` unprotected, by the owner's choice. The bootstrap is complete.
 - **2026-11-30, hub page:** moved to the kit's newer page for the Design tab. For the kit: it read database query results with `snap.forEach`; the documented result has `docs`.
