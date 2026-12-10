@@ -16,7 +16,7 @@ Hamari Masjid (ہماری مسجد, a working name) helps a mosque move from pap
 ## Apps, services and packages (proposed, tested at Gate 2)
 | Name | Kind | Purpose | Used by |
 |---|---|---|---|
-| Staff app | Flutter, Android | Daily mosque work, encrypted offline storage | Staff |
+| Staff app | Installable web app (PWA) first ([ADR-0020](decisions/ADR-0020-staff-web-first.md)); Flutter, Android later | Daily mosque work, offline storage | Staff |
 | API | TypeScript, Fastify, one modular app | The only route to data | Staff app, public page |
 | Database | PostgreSQL | All records, separated by mosque | API |
 | Bill photo storage | Private object storage | Bill photos, backed up | API |
@@ -74,7 +74,7 @@ INR only. No online payments, tips or fees in the first release.
 - The owner will write a brand guide in Claude Design.
 
 ## Out of scope for now
-Online payments and tips, OCR, QR self-registration, project cards, auctions and leases, levels above one mosque, payroll, full accounting or tax filing, government exports, non-cash donations, other faiths or custom branding, iPhone app, staff web app.
+Online payments and tips, OCR, QR self-registration, project cards, auctions and leases, levels above one mosque, payroll, full accounting or tax filing, government exports, non-cash donations, other faiths or custom branding, iPhone app; Flutter Android app is deferred until after the staff web proof of concept ([ADR-0020](decisions/ADR-0020-staff-web-first.md)).
 
 ## Biggest fears (first guardrails)
 1. Wrong, missing or duplicated money records destroy a mosque's trust.

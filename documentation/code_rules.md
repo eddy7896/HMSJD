@@ -55,12 +55,12 @@ Status: 2026-12-01, **approved** by the owner. CR-2 is open. No app code exists,
 | CODE-9 | Failure tests first | Adopted | Empty and boundary input, timeouts, retries, lost replies, concurrency. Database rules run on real PostgreSQL ([ADR-0014](decisions/ADR-0014-testing-evidence.md)) | Review of the test list |
 | CODE-10 | No dead code | Adopted | No unused exports, commented-out code or orphan files. Generated files are exempt. Tool not chosen | At P0-5: lint; review |
 
-## Interface (`apps/mobile`, `apps/public-web`, planned)
-The app is Flutter, so web tools named by the kit are replaced there. The design scan **does not read Dart**.
+## Interface (`apps/staff-web`, `apps/public-web`, planned; `apps/mobile` deferred)
+The staff proof of concept is a React/Vite web app (`apps/staff-web`), so web tools apply to both `apps/staff-web` and `apps/public-web`. When `apps/mobile` (Flutter) is built later, web tools named by the kit are replaced there and the design scan **does not read Dart**.
 
 | ID | Rule | Decision | In this project | Check |
 |---|---|---|---|---|
-| UI-1 | Values come from design tokens | Adopted | [Tokens](design-system/tokens.json) for the web; a Flutter theme built from the same file | **Now:** token check, and a web-code scan with no product code to read; it does not catch every raw value. At P0-6: theme and Dart check |
+| UI-1 | Values come from design tokens | Adopted | [Tokens](design-system/tokens.json) for the web (`apps/staff-web`, `apps/public-web`); a Flutter theme built from the same file later | **Now:** token check, and a web-code scan with no product code to read; it does not catch every raw value. At P0-6: token wiring; Flutter theme and Dart check later |
 | UI-2 | Every loading, empty, error and sending state is designed | Adopted | Also offline, waiting, synced and needs attention | Review; screen captures with each screen |
 | UI-3 | Meaningful controls | Adapted | Web: semantic HTML. Flutter: standard controls with correct semantics, not bare tap areas | At each screen: lint where supported; review |
 | UI-4 | Keyboard and focus work | Adapted | Web: as stated. Flutter: focus order and screen-reader order; dialogs return focus | At each screen: test; review |

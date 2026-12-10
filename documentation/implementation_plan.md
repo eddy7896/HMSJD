@@ -1,7 +1,7 @@
 # Implementation plan
 
 Purpose: phases, tasks and their status.
-Status: written 2026-11-30. Phase 0 under way (documents only). Phases follow [ADR-0016](decisions/ADR-0016-delivery-phases.md).
+Status: updated 2026-12-10. Phase 0 / Milestone M1 under way (documents only). Phases follow [ADR-0016](decisions/ADR-0016-delivery-phases.md) and [ADR-0020](decisions/ADR-0020-staff-web-first.md) (first release built as `apps/staff-web` in milestones M1–M5 before Flutter and Phase 4).
 
 Sizes: S up to 1 day, M up to 3, L up to 1 week. Status: todo, doing, done, blocked.
 

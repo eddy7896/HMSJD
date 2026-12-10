@@ -38,3 +38,6 @@ None.
 
 ## Status of the work
 Not started.
+
+## Amendment (2026-12-10): proof-of-concept milestones M1–M5 ([ADR-0020](ADR-0020-staff-web-first.md))
+For the `apps/staff-web` proof of concept, delivery proceeds in milestones M1 (Foundation and two browser trials), M2 (*Chanda*), M3 (Cash and spending), M4 (Reports and public page), and M5 (Online try-out with made-up data and written review). Phase 4 (pilot readiness and real mosque data) waits until after the Flutter decision.

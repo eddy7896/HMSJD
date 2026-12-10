@@ -23,10 +23,10 @@ Documents, checks and workflow first (Gates 3 to 5). Then the two spikes, becaus
 | P0-2 | Documents and ADRs | M | Gate 3 approved | Gate 2 | done |
 | P0-3 | Drift check, evals, golden set | L | E-DOC, E-HAL, E-SEC; each shown failing first | P0-2 | done |
 | P0-4 | Branching, CI, pull request template, local hook | M | E-BRANCH, E-CI | P0-3 | done |
-| P0-7 | Spike: Nastaliq in app and PDF on a low-cost phone | M | Phone-made PDF tried first against the [ADR-0004](decisions/ADR-0004-stack-and-boundaries.md) amendment; written result with screenshots and a printed page | Gate 5, test phone | todo |
-| P0-8 | Spike: encrypted local storage on Android 8 | M | Written result; database unreadable without key | Gate 5 | todo |
-| P0-5 | Skeletons of API, app and page; local stack; `.env.example` | L | Each builds and tests; one command starts the stack | P0-7, P0-8 | todo |
-| P0-6 | Permissions, contracts, translations, tokens | L | E-RBAC, E-API, E-I18N, E-RTL, E-DS | P0-5 | todo |
+| P0-7 | Trial (M1): Nastaliq in staff web app and browser-to-PDF A4 print | M | Urdu and two-page A4 print confirmed against the [ADR-0004](decisions/ADR-0004-stack-and-boundaries.md) and [ADR-0020](decisions/ADR-0020-staff-web-first.md) conditions; written result with screenshots and a printed page | Gate 5 | todo |
+| P0-8 | Trial (M1): persistent browser storage and PIN-unlocked encryption | M | Written result on desktop and low-cost Android Chrome; unsent records survive restart and stay encrypted without PIN | Gate 5 | todo |
+| P0-5 | Skeletons of API, staff web app (`apps/staff-web`) and public page; local stack; `.env.example` | L | Each builds and tests; one command starts the stack | P0-7, P0-8 | todo |
+| P0-6 | Permissions, contracts, translations, tokens (Dart client deferred) | L | E-RBAC, E-API, E-I18N, E-RTL, E-DS | P0-5 | todo |
 | P0-9 | Tenancy, identity, audit, money type | L | E-TEN, E-AUTH, E-AUD, E-FIN base | P0-6 | todo |
 
 ## Owner decisions needed

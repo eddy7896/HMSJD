@@ -35,7 +35,7 @@
       "on": "2026-11-30"
     }
   ],
-  "nextStep": "Code rules approved (2026-12-01). CR-2 waits for P0-7, which tries making the PDF on the phone first. The pull request from chore/shared/hub-refresh waits for the owner to merge; then pick the next Phase 0 task.",
+  "nextStep": "Staff PWA proof-of-concept direction approved (2026-12-10, ADR-0020). Start M1 Foundation: run the two browser trials (P0-7 Urdu/print, P0-8 browser storage) or start P0-5 skeletons for apps/api, apps/staff-web, and apps/public-web.",
   "interviewNotes": [],
   "openQuestions": [
     "Repository stays public (owner, Gate 3): check files for secrets and personal data before any push; branch protection is off by the owner's choice (ADR-0013 amendment).",
@@ -44,5 +44,5 @@
     "Later release: may tips or fees ever be offered on Zakat or other restricted-fund donations?",
     "Needs counsel (all unverified): payment aggregator and split-settlement rules, platform fee handling, data protection duties for faith-linked and beneficiary data, current Waqf law and statutory portal, current tax section numbers."
   ],
-  "updatedAt": "2026-11-30T17:00:00Z"
+  "updatedAt": "2026-12-10T17:30:00Z"
 }

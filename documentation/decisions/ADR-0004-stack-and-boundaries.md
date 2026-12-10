@@ -98,6 +98,9 @@ The trial passes only if all of these hold (proposed by the assistant with the q
 1. A person who reads Urdu confirms the Urdu is correct.
 2. The A4 layout works across more than one page, including on paper.
 3. Staff can save and share the file easily.
+
+## Amendment (2026-12-10): staff web app first ([ADR-0020](ADR-0020-staff-web-first.md))
+Decided by the owner. `apps/staff-web` (React, built with Vite, installable PWA) is added for the first-release proof of concept, and `apps/mobile` (Flutter) is deferred until after M5. `apps/staff-web` obeys all client boundaries (`no database SDK`, calls only `/api/v1`, separate from `apps/public-web`). The PDF trial runs in the browser first; if it fails, the API makes the PDF.
 4. The owner accepts having no page numbers.
 
 If it passes, a further amendment moves PDF making to the phone, with totals still taken from the server's approved report. If it fails, the API makes the PDF. [Android's guide](https://developer.android.com/training/printing/html-docs), read 2026-12-01, lists no headers, footers, page numbers or page ranges, and no CSS landscape setting. It does not describe saving straight to a file.

@@ -1,10 +1,11 @@
 # AGENTS.md: Hamari Masjid
 
 Purpose: the entry point for every AI session.
-Status: 2026-11-30. Documents, checks and the hub page; **no product code exists**.
+Status: 2026-12-10. Documents, checks and the hub page; **no product code exists**.
+Approved direction: build the first release as an installable staff web app (`apps/staff-web`, PWA) before moving to Flutter (`apps/mobile`, deferred) ([ADR-0020](documentation/decisions/ADR-0020-staff-web-first.md)).
 
 ## What this is
-An Android staff app (Flutter) and a public web page (Next.js) that help a mosque keep separate, trustworthy fund accounts, offline-capable, and publish monthly totals. All rules and data access live in one API (Fastify) over PostgreSQL. Firebase is used for sign-in only. The owner builds alone with AI help and has the final say.
+A staff web app proof of concept (`apps/staff-web`, React + Vite PWA; later an Android Flutter app) and a public web page (Next.js) that help a mosque keep separate, trustworthy fund accounts, offline-capable, and publish monthly totals. All rules and data access live in one API (Fastify) over PostgreSQL. Firebase is used for sign-in only. The owner builds alone with AI help and has the final say.
 
 ## Read order (highest wins)
 1. [Accepted ADRs](documentation/decisions/)
@@ -23,8 +24,8 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 ## Current reality
 | Exists | Planned (do not assume it exists) |
 |---|---|
-| Project documents and ADRs | `apps/api`, `apps/mobile`, `apps/public-web` |
-| Empty public GitHub repository (stays public) | `packages/contracts`, `packages/permissions` |
+| Project documents and ADRs | `apps/api`, `apps/staff-web`, `apps/public-web`, `apps/mobile` (deferred) |
+| Public GitHub repository (stays public) | `packages/contracts`, `packages/permissions` |
 | Project Hub (private page; data in `documentation/hub`) | Product tests, local stack, server deployment |
 | Drift check, spec evals, golden set, CI, local push guard (`tools`, `evals`, `.github`) | |
 | [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
@@ -66,7 +67,7 @@ What each rule has today is in `evals/rules-coverage.json`. **Several behaviour 
 
 ## Branching
 ```
-feat|fix|chore/<api|mobile|public-web|shared>/<topic>  ->  pull request  ->  main
+feat|fix|chore/<api|staff-web|mobile|public-web|shared>/<topic>  ->  pull request  ->  main
 hotfix/<name>  ->  pull request  ->  main
 ```
 Never push to `main`. The owner merges and deploys. Branch protection is off by the owner's choice ([Gate 5 report](documentation/gate5_report.md)), so rules are enforced by CI and habit, not by GitHub. **The repository is public:** check every file for secrets and personal data before pushing ([ADR-0013](documentation/decisions/ADR-0013-branching-release.md)).

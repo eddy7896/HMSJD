@@ -39,3 +39,6 @@ None.
 
 ## Status of the work
 Not built.
+
+## Amendment (2026-12-10): proof-of-concept sign-in ([ADR-0020](ADR-0020-staff-web-first.md))
+During M1–M4 on the owner's machine, staff sign in with test codes via the local Firebase emulator (no real SMS). For the M5 online test copy, the site sits behind an extra password and uses test numbers without real SMS (Firebase support unverified). Screen-lock unlock (item 7) waits for Flutter; `apps/staff-web` uses an app PIN only.
