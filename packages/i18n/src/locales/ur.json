@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "locale": "ur",
+    "direction": "rtl",
+    "reviewed": false
+  },
+  "strings": {
+    "app.title": "ہماری مسجد",
+    "app.staffTitle": "ہماری مسجد — عملہ",
+    "app.publicTitle": "ہماری مسجد — ماہانہ عوامی خلاصہ",
+    "sync.waiting": "انتظار میں",
+    "sync.synced": "ہم آہنگ",
+    "sync.needsAttention": "توجہ درکار ہے",
+    "lang.english": "English",
+    "lang.urdu": "اردو"
+  }
+}

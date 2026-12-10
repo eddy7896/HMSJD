@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "locale": "en",
+    "direction": "ltr",
+    "reviewed": true
+  },
+  "strings": {
+    "app.title": "Hamari Masjid",
+    "app.staffTitle": "Hamari Masjid — Staff",
+    "app.publicTitle": "Hamari Masjid — Public Monthly Summary",
+    "sync.waiting": "Waiting",
+    "sync.synced": "Synced",
+    "sync.needsAttention": "Needs attention",
+    "lang.english": "English",
+    "lang.urdu": "اردو"
+  }
+}
