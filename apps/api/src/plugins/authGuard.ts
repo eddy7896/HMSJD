@@ -17,6 +17,7 @@ export interface RoutePolicyConfig {
   public?: boolean;
   right?: Right;
   readOnly?: boolean;
+  skipInstitutionCheck?: boolean;
 }
 
 export interface AuthGuardOptions {
@@ -30,6 +31,10 @@ const PUBLIC_ROUTE_ALLOWLIST = new Set(['GET /api/v1/health']);
 
 declare module 'fastify' {
   interface FastifyRequest {
+    verifiedIdentity?: {
+      uid: string;
+      phoneNumber?: string;
+    };
     authContext?: {
       firebaseUid: string;
       membership: MembershipRecord;
@@ -58,6 +63,12 @@ export function registerAuthGuard(app: FastifyInstance, options: AuthGuardOption
 
     if (!identity) {
       return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
+    }
+
+    request.verifiedIdentity = identity;
+
+    if (policy.skipInstitutionCheck && routeKey === 'POST /api/v1/auth/claim-invites') {
+      return;
     }
 
     if (!policy.right) {
