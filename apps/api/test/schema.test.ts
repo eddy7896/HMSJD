@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+
+test('E-TEN / E-AUD: 0001_init.sql enforces forced RLS and append-only audit_event', () => {
+  const sql = readFileSync(resolve('migrations/0001_init.sql'), 'utf8');
+
+  assert.match(sql, /CREATE ROLE hmsjd_api NOLOGIN NOSUPERUSER/);
+  assert.match(sql, /ALTER TABLE membership ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /ALTER TABLE membership FORCE ROW LEVEL SECURITY/);
+  assert.match(sql, /ALTER TABLE audit_event ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /ALTER TABLE audit_event FORCE ROW LEVEL SECURITY/);
+  assert.match(sql, /BEFORE UPDATE OR DELETE ON audit_event/);
+  assert.match(sql, /REVOKE UPDATE, DELETE ON audit_event FROM hmsjd_api/);
+});
