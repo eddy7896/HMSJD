@@ -222,6 +222,12 @@ importers:
 
   apps/staff-web:
     dependencies:
+      '@hmsjd/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@hmsjd/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       react:
         specifier: ^19.1.0
         version: 19.3.1
