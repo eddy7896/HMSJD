@@ -17,4 +17,8 @@ test('E-TEN / E-AUD: 0001_init.sql enforces forced RLS and append-only audit_eve
   const invitesSql = readFileSync(resolve('migrations/0002_invites.sql'), 'utf8');
   assert.match(invitesSql, /ALTER TABLE member_invite ENABLE ROW LEVEL SECURITY/);
   assert.match(invitesSql, /ALTER TABLE member_invite FORCE ROW LEVEL SECURITY/);
+
+  const householdsSql = readFileSync(resolve('migrations/0003_households.sql'), 'utf8');
+  assert.match(householdsSql, /ALTER TABLE household ENABLE ROW LEVEL SECURITY/);
+  assert.match(householdsSql, /ALTER TABLE household FORCE ROW LEVEL SECURITY/);
 });
