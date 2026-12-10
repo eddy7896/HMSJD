@@ -40,3 +40,6 @@ None.
 
 ## Status of the work
 Not built.
+
+## Amendment (2026-12-10): browser storage for the proof of concept ([ADR-0020](ADR-0020-staff-web-first.md))
+For `apps/staff-web`, offline records and bill photos are stored in the browser's database (requesting persistent storage) and encrypted with a key unlocked by an app PIN. All queue, batch, conflict, and visibility rules (items 1 and 3–11) remain unchanged; SQLCipher and Android keystore unlock wait for `apps/mobile` (Flutter).

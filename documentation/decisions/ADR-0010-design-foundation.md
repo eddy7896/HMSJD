@@ -34,3 +34,6 @@ None.
 
 ## Status of the work
 Not built.
+
+## Amendment (2026-12-10): web proof of concept ([ADR-0020](ADR-0020-staff-web-first.md))
+Touch target (48 by 48 CSS px/dp), contrast, status-text, and screen-reader requirements apply to `apps/staff-web` as well as `apps/public-web` and the later `apps/mobile`.

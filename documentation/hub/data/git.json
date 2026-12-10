@@ -1,13 +1,9 @@
 {
-  "readAt": "2026-12-01",
+  "readAt": "2026-12-10",
   "status": [
     {
       "tone": "ok",
-      "text": "Pull requests 1, 2 and 3 are merged. The checks passed on main after pull request 3."
-    },
-    {
-      "tone": "bad",
-      "text": "Pull request 4 (code rules and decisions) is waiting for the owner to merge."
+      "text": "Pull requests 1 to 4 are merged. The checks passed on main after pull request 4."
     },
     {
       "tone": "bad",
@@ -23,16 +19,16 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests 1 to 3)",
+      "purpose": "Releasable code (includes pull requests 1 to 4)",
       "ahead": "",
       "behind": ""
     },
     {
       "name": "chore/shared/hub-refresh",
       "owner": "agent",
-      "purpose": "Code rules, decisions and Hub data",
+      "purpose": "Merged in pull request 4",
       "ahead": "",
-      "behind": 0
+      "behind": ""
     },
     {
       "name": "chore/shared/workspace",
@@ -81,7 +77,7 @@
     {
       "pr": "#4",
       "title": "P0: Approved code rules and API decisions are on record",
-      "state": "open",
+      "state": "merged",
       "branch": "chore/shared/hub-refresh",
       "task": ""
     }
@@ -93,7 +89,6 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge pull request 4.",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."

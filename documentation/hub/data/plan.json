@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T00:00:00Z",
+  "updatedAt": "2026-12-10T17:30:00Z",
   "items": [
     {
       "id": "P0-1",
@@ -59,7 +59,7 @@
     },
     {
       "id": "P0-7",
-      "name": "Spike: Nastaliq in app and PDF on a low-cost phone",
+      "name": "Trial (M1): Nastaliq in staff web app and browser-to-PDF A4 print",
       "phase": 0,
       "phaseName": "Foundation",
       "milestone": "",
@@ -72,7 +72,7 @@
     },
     {
       "id": "P0-8",
-      "name": "Spike: encrypted local storage on Android 8",
+      "name": "Trial (M1): persistent browser storage and PIN-unlocked encryption",
       "phase": 0,
       "phaseName": "Foundation",
       "milestone": "",
@@ -85,7 +85,7 @@
     },
     {
       "id": "P0-5",
-      "name": "Skeletons of API, app and page; local stack; `.env.example`",
+      "name": "Skeletons of API, staff web app (`apps/staff-web`) and public page; local stack; `.env.example`",
       "phase": 0,
       "phaseName": "Foundation",
       "milestone": "",
@@ -98,7 +98,7 @@
     },
     {
       "id": "P0-6",
-      "name": "Permissions, contracts, translations, tokens",
+      "name": "Permissions, contracts, translations, tokens (Dart client deferred)",
       "phase": 0,
       "phaseName": "Foundation",
       "milestone": "",

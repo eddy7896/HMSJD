@@ -11,7 +11,7 @@ Tags: `[ADR-nnnn]` decided; `[GUARD]` guardrail; `[DESIGN]` the assistant's prop
 - **A-3** The platform admin sets up a mosque and its first president with a command-line tool. [ADR-0003]
 - **A-4** Rights follow the role matrix; anything not listed is denied. [ADR-0003] [GUARD]
 - **A-5** One user may belong to more than one mosque and sees one at a time. [ADR-0001]
-- **A-6** After sign-in the app unlocks offline with the screen lock or an app PIN. [ADR-0002]
+- **A-6** After sign-in the app unlocks offline with an app PIN in the `apps/staff-web` proof of concept, or with the screen lock or an app PIN in Flutter. [ADR-0002, ADR-0020]
 
 ## Households and *chanda*
 - **H-1** A household has head of family, lane, house or landmark, and optional phone, pledge and welfare flag. No ID numbers. [ADR-0011] [GUARD]
@@ -65,4 +65,4 @@ Tags: `[ADR-nnnn]` decided; `[GUARD]` guardrail; `[DESIGN]` the assistant's prop
 ## Languages, dates and access
 - **L-1** English and Urdu, chosen by each user; Urdu right to left in Nastaliq. [ADR-0009]
 - **L-2** Hijri dates show beside standard dates; accounts use calendar months and an April to March year. The Hijri method is not chosen. [ADR-0007]
-- **L-3** Android 8 or newer; accessibility floor as in [ADR-0010](decisions/ADR-0010-design-foundation.md). [ADR-0010]
+- **L-3** Android Chrome for the `apps/staff-web` proof of concept (Android 8 or newer for the later Flutter app); accessibility floor as in [ADR-0010](decisions/ADR-0010-design-foundation.md). [ADR-0010, ADR-0020]
