@@ -236,6 +236,33 @@ importers:
         specifier: ^6.3.5
         version: 6.4.6(@types/node@22.20.7)
 
+  packages/contracts:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  packages/i18n:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  packages/permissions:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
 packages:
 
   '@babel/code-frame@7.29.17':
