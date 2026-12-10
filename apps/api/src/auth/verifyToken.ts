@@ -4,6 +4,7 @@
 
 export interface VerifiedIdentity {
   uid: string;
+  phoneNumber?: string;
 }
 
 export type TokenVerifier = (token: string) => Promise<VerifiedIdentity>;
@@ -16,6 +17,7 @@ export interface VerifyOptions {
 
 /**
  * Extracts and verifies a Bearer token. Test tokens are always rejected in production.
+ * In non-production with allowTestTokens, accepts `test:<uid>` or `test:<uid>|<phoneE164>`.
  */
 export async function verifyBearerHeader(
   authorizationHeader: string | undefined,
@@ -34,8 +36,17 @@ export async function verifyBearerHeader(
     if (options.nodeEnv === 'production' || !options.allowTestTokens) {
       return null;
     }
-    const uid = token.slice('test:'.length).trim();
-    return uid ? { uid } : null;
+    const raw = token.slice('test:'.length).trim();
+    if (!raw) {
+      return null;
+    }
+    const [uidPart, phonePart] = raw.split('|');
+    const uid = uidPart?.trim();
+    const phoneNumber = phonePart?.trim();
+    if (!uid) {
+      return null;
+    }
+    return phoneNumber ? { uid, phoneNumber } : { uid };
   }
 
   if (!options.verifier) {
