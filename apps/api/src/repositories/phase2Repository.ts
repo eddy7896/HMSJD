@@ -92,6 +92,7 @@ export interface Phase2Store {
   ): Promise<VoucherApprovalRecord[]>;
   insertVoucherApproval(input: Omit<VoucherApprovalRecord, 'id'>): Promise<VoucherApprovalRecord>;
   insertTransfer(input: Omit<FundTransferRecord, 'id'>): Promise<FundTransferRecord>;
+  listTransfers(institutionId: string): Promise<FundTransferRecord[]>;
   findTransferById(institutionId: string, transferId: string): Promise<FundTransferRecord | null>;
   updateTransfer(
     institutionId: string,
@@ -188,6 +189,10 @@ export class InMemoryPhase2Store implements Phase2Store {
     const rec: FundTransferRecord = { ...input, id: randomUUID() };
     this.transfers.set(rec.id, rec);
     return { ...rec };
+  }
+
+  async listTransfers(institutionId: string): Promise<FundTransferRecord[]> {
+    return [...this.transfers.values()].filter((t) => t.institutionId === institutionId).map((t) => ({ ...t }));
   }
 
   async findTransferById(institutionId: string, transferId: string): Promise<FundTransferRecord | null> {

@@ -8,6 +8,7 @@ import {
   createVoucher,
   decideFundTransfer,
   decideVoucher,
+  listTransfersForInstitution,
   listVouchersForRole,
   recordCashCount,
 } from '../services/phase2Service.ts';
@@ -143,6 +144,13 @@ export async function registerPhase2Routes(
       }
     },
   );
+
+  app.get('/api/v1/transfers', { config: { right: 'see_ledger' } }, async (request) => {
+    const transfers = await listTransfersForInstitution(phase2Store, {
+      institutionId: request.authContext?.membership.institutionId ?? '',
+    });
+    return { transfers };
+  });
 
   app.post<{
     Body: {
