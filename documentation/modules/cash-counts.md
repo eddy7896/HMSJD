@@ -1,7 +1,7 @@
 # Module: Cash counts
 
 Purpose: the plan for cash counts.
-Status: plan, nothing built (2026-11-30).
+Status: server in PR #15; staff-web entry screen built on branch feat/staff-web/p2-1-cash-count-screens, not merged (2026-12-11). Witness signing and history screens not built.
 
 ## What the owner asked for
 Record Jummah and golak cash with two witnesses.
