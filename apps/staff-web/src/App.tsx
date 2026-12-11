@@ -1,6 +1,8 @@
 import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
 import { useEffect, useState } from 'react';
+import { A4ReportPrintView, type PrintableFundRow } from './components/A4ReportPrintView.tsx';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
+import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
 import { OfflineQueue, type QueueItem } from './offline/syncQueue.ts';
 
@@ -8,13 +10,17 @@ const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
 const DEMO_ACCOUNT_UID = 'local-staff-user';
 const DEMO_INSTITUTION_ID = '11111111-1111-4111-8111-111111111111';
 
+type ActiveTab = 'chanda' | 'vouchers' | 'report';
+
 export function App() {
   const [locale, setLocale] = useState<Locale>('en');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('chanda');
   const [pin, setPin] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [pinError, setPinError] = useState('');
   const [queue, setQueue] = useState<OfflineQueue>(() => new OfflineQueue());
   const [items, setItems] = useState<QueueItem[]>([]);
+  const [receiptPreview, setReceiptPreview] = useState('');
 
   // Household form state
   const [lane, setLane] = useState('');
@@ -25,7 +31,13 @@ export function App() {
   const [fundCode, setFundCode] = useState('general');
   const [rupeesInput, setRupeesInput] = useState('');
 
+  // Voucher form state (P2-4)
+  const [voucherPurpose, setVoucherPurpose] = useState('');
+  const [voucherRupees, setVoucherRupees] = useState('');
+  const [voucherPaid, setVoucherPaid] = useState(false);
+
   const direction = getDirection(locale);
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -92,18 +104,45 @@ export function App() {
         fundCode,
         entryKind: 'chanda',
         amountPaise: paise,
-        businessDate: new Date().toISOString().slice(0, 10),
+        businessDate: todayIso,
       },
     });
     await persistQueue(queue, pin);
+    setReceiptPreview(
+      buildShareableReceiptText({
+        mosqueName: 'Masjid Noor (Demo)',
+        householdHead: headName.trim() || 'Household',
+        amountPaise: paise,
+        fundCode,
+        businessDate: todayIso,
+        receiptNumber: null,
+        locale,
+      }),
+    );
     setRupeesInput('');
   }
 
   const unsent = queue.getUnsentSummary(DEMO_ACCOUNT_UID, DEMO_INSTITUTION_ID);
+  const sampleReportRows: PrintableFundRow[] = [
+    {
+      fundCode: 'general',
+      openingPaise: 1_000_000,
+      totalInPaise: 500_000,
+      totalOutPaise: 200_000,
+      closingPaise: 1_300_000,
+    },
+    {
+      fundCode: 'zakat',
+      openingPaise: 2_500_000,
+      totalInPaise: 1_000_000,
+      totalOutPaise: 600_000,
+      closingPaise: 2_900_000,
+    },
+  ];
 
   return (
     <main className="app-shell" dir={direction}>
-      <header className="app-header">
+      <header className="app-header no-print">
         <h1>{t(locale, 'app.staffTitle')}</h1>
         <button type="button" className="btn" onClick={() => setLocale((prev) => (prev === 'en' ? 'ur' : 'en'))}>
           {locale === 'en' ? t('ur', 'lang.urdu') : t('en', 'lang.english')}
@@ -131,83 +170,163 @@ export function App() {
         </section>
       ) : (
         <>
-          <section className="card">
-            <h2>Sync queue</h2>
-            <p>Unsent items: {unsent.count}</p>
-            <ul className="queue-list">
-              {items.map((item) => (
-                <li key={item.id} className="queue-item">
-                  <span>
-                    {item.kind === 'chanda_record'
-                      ? `Chanda ${formatInrPaise(Number(item.payload.amountPaise))}`
-                      : `Household: ${String(item.payload.headName)}`}
-                  </span>
-                  <span className="status-pill">
-                    {item.status === 'waiting'
-                      ? t(locale, 'sync.waiting')
-                      : item.status === 'synced'
-                        ? t(locale, 'sync.synced')
-                        : t(locale, 'sync.needsAttention')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <nav className="tab-bar no-print" aria-label="Staff sections">
+            <button
+              type="button"
+              className={activeTab === 'chanda' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('chanda')}
+            >
+              {locale === 'ur' ? 'گھرانے اور چندہ' : 'Households & Chanda'}
+            </button>
+            <button
+              type="button"
+              className={activeTab === 'vouchers' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('vouchers')}
+            >
+              {locale === 'ur' ? 'واؤچرز' : 'Vouchers'}
+            </button>
+            <button
+              type="button"
+              className={activeTab === 'report' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('report')}
+            >
+              {locale === 'ur' ? 'A4 رپورٹ' : 'A4 Report'}
+            </button>
+          </nav>
 
-          <section className="card">
-            <h2>Add household</h2>
-            <form onSubmit={handleAddHousehold} className="field-group">
-              <label htmlFor="lane-input">Lane</label>
-              <input id="lane-input" className="field-input" value={lane} onChange={(e) => setLane(e.target.value)} />
-              <label htmlFor="head-input">Head of family</label>
-              <input
-                id="head-input"
-                className="field-input"
-                value={headName}
-                onChange={(e) => setHeadName(e.target.value)}
-              />
-              <label htmlFor="house-input">House or landmark</label>
-              <input
-                id="house-input"
-                className="field-input"
-                value={houseOrLandmark}
-                onChange={(e) => setHouseOrLandmark(e.target.value)}
-              />
-              <button type="submit" className="btn btn-primary">
-                Save offline
-              </button>
-            </form>
-          </section>
+          {activeTab === 'chanda' && (
+            <>
+              <section className="card">
+                <h2>Sync queue</h2>
+                <p>Unsent items: {unsent.count}</p>
+                <ul className="queue-list">
+                  {items.map((item) => (
+                    <li key={item.id} className="queue-item">
+                      <span>
+                        {item.kind === 'chanda_record'
+                          ? `Chanda ${formatInrPaise(Number(item.payload.amountPaise))}`
+                          : `Household: ${String(item.payload.headName)}`}
+                      </span>
+                      <span className="status-pill">
+                        {item.status === 'waiting'
+                          ? t(locale, 'sync.waiting')
+                          : item.status === 'synced'
+                            ? t(locale, 'sync.synced')
+                            : t(locale, 'sync.needsAttention')}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
 
-          <section className="card">
-            <h2>Record chanda</h2>
-            <form onSubmit={handleRecordChanda} className="field-group">
-              <label htmlFor="fund-select">Fund</label>
-              <select
-                id="fund-select"
-                className="field-input"
-                value={fundCode}
-                onChange={(e) => setFundCode(e.target.value)}
+              <section className="card">
+                <h2>Add household</h2>
+                <form onSubmit={handleAddHousehold} className="field-group">
+                  <label htmlFor="lane-input">Lane</label>
+                  <input
+                    id="lane-input"
+                    className="field-input"
+                    value={lane}
+                    onChange={(e) => setLane(e.target.value)}
+                  />
+                  <label htmlFor="head-input">Head of family</label>
+                  <input
+                    id="head-input"
+                    className="field-input"
+                    value={headName}
+                    onChange={(e) => setHeadName(e.target.value)}
+                  />
+                  <label htmlFor="house-input">House or landmark</label>
+                  <input
+                    id="house-input"
+                    className="field-input"
+                    value={houseOrLandmark}
+                    onChange={(e) => setHouseOrLandmark(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary">
+                    Save offline
+                  </button>
+                </form>
+              </section>
+
+              <section className="card">
+                <h2>Record chanda</h2>
+                <form onSubmit={handleRecordChanda} className="field-group">
+                  <label htmlFor="fund-select">Fund</label>
+                  <select
+                    id="fund-select"
+                    className="field-input"
+                    value={fundCode}
+                    onChange={(e) => setFundCode(e.target.value)}
+                  >
+                    <option value="general">General</option>
+                    <option value="zakat">Zakat</option>
+                    <option value="sadaqat">Sadaqat</option>
+                    <option value="fitr">Fitr</option>
+                    <option value="imdad">Imdad</option>
+                  </select>
+                  <label htmlFor="amount-input">Amount (INR)</label>
+                  <input
+                    id="amount-input"
+                    inputMode="decimal"
+                    className="field-input"
+                    value={rupeesInput}
+                    onChange={(e) => setRupeesInput(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary">
+                    Save chanda offline
+                  </button>
+                </form>
+                {receiptPreview && <pre className="receipt-preview">{receiptPreview}</pre>}
+              </section>
+            </>
+          )}
+
+          {activeTab === 'vouchers' && (
+            <section className="card">
+              <h2>New voucher (P2-4)</h2>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                }}
+                className="field-group"
               >
-                <option value="general">General</option>
-                <option value="zakat">Zakat</option>
-                <option value="sadaqat">Sadaqat</option>
-                <option value="fitr">Fitr</option>
-                <option value="imdad">Imdad</option>
-              </select>
-              <label htmlFor="amount-input">Amount (INR)</label>
-              <input
-                id="amount-input"
-                inputMode="decimal"
-                className="field-input"
-                value={rupeesInput}
-                onChange={(e) => setRupeesInput(e.target.value)}
-              />
-              <button type="submit" className="btn btn-primary">
-                Save chanda offline
-              </button>
-            </form>
-          </section>
+                <label htmlFor="voucher-purpose">Purpose</label>
+                <input
+                  id="voucher-purpose"
+                  className="field-input"
+                  value={voucherPurpose}
+                  onChange={(e) => setVoucherPurpose(e.target.value)}
+                />
+                <label htmlFor="voucher-amount">Amount (INR)</label>
+                <input
+                  id="voucher-amount"
+                  inputMode="decimal"
+                  className="field-input"
+                  value={voucherRupees}
+                  onChange={(e) => setVoucherRupees(e.target.value)}
+                />
+                <label>
+                  <input type="checkbox" checked={voucherPaid} onChange={(e) => setVoucherPaid(e.target.checked)} />{' '}
+                  Already paid
+                </label>
+                <button type="submit" className="btn btn-primary">
+                  Save voucher draft
+                </button>
+              </form>
+            </section>
+          )}
+
+          {activeTab === 'report' && (
+            <A4ReportPrintView
+              locale={locale}
+              mosqueName={locale === 'ur' ? 'مسجد نور (ڈیمو)' : 'Masjid Noor (Demo)'}
+              yearMonth={todayIso.slice(0, 7)}
+              revision={1}
+              generatedDate={todayIso}
+              rows={sampleReportRows}
+            />
+          )}
         </>
       )}
     </main>
