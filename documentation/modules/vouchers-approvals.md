@@ -1,7 +1,7 @@
 # Module: Vouchers and approvals
 
 Purpose: the plan for vouchers and approvals.
-Status: server (PR #15) and bill photo storage, upload and access (P2-3 server) merged; staff-web voucher entry (offline) and approve/reject screens built, photo capture in the app is a later PR (2026-12-11). Real private object storage (AWS S3 Mumbai, ADR-0015) is chosen in P4-1. Fund transfer screens and a voucher detail view are separate tasks.
+Status: server (PR #15), bill photo storage, upload and access (PR #28) and voucher screens (PR #25) merged; photo capture, encrypted phone storage and upload on send merged with this change (2026-12-11). Real private object storage (AWS S3 Mumbai, ADR-0015) is chosen in P4-1.
 
 ## What the owner asked for
 Record expenses with bill photos and approvals.
@@ -31,4 +31,4 @@ Project links, paying through the app
 Funds and ledger; private storage
 
 ## Open decisions
-None open. Storage access method (task P2-3), proposed 2026-12-11, owner to confirm: the API streams photo bytes itself (`GET /api/v1/bill-photos/:ref`); clients never receive a storage address or a signed link. Reading needs the right to read beneficiary names, upload needs the right to create vouchers, every lookup is scoped to one mosque, and a retry with the same idempotency key returns the same reference. Limit 5 MB, JPEG/PNG/WebP only, type checked from the file's first bytes. The real private store (AWS S3 Mumbai, ADR-0015) is chosen after the AWS check in P4-1.
+Storage access method (task P2-3)

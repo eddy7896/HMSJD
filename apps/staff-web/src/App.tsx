@@ -1,7 +1,8 @@
 import { hasRight } from '@hmsjd/permissions';
 import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { A4ReportPrintView, type PrintableFundRow } from './components/A4ReportPrintView.tsx';
+import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
 import { buildCashCountPayload, type CashSourceKind, DENOMINATIONS_PAISE, totalPaise } from './offline/cashCount.ts';
 import { API_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
@@ -25,6 +26,7 @@ import {
   canDecideVouchers,
   decideVoucher,
   decisionMessage,
+  fetchBillPhoto,
   listVouchers,
   statusLabel,
   type VoucherView,
@@ -57,10 +59,15 @@ function loadSession(): Session | null {
   }
 }
 
+const PHOTO_ERRORS = {
+  UNSUPPORTED_MEDIA_TYPE: 'Choose a JPEG, PNG or WebP photo.',
+  FILE_TOO_LARGE: 'The photo is too large (5 MB at most). Take it again at lower quality.',
+} as const;
+
 const VOUCHER_ERRORS = {
   INVALID_MONEY: 'Enter the amount in rupees, for example 1200 or 1200.50.',
   PURPOSE_REQUIRED: 'Enter what the money is for.',
-  BILL_PHOTO_REQUIRED: 'A bill photo reference is required.',
+  BILL_PHOTO_REQUIRED: 'Take a photo of the bill, or enter its number.',
   INVALID_WELFARE_PURPOSE: 'Welfare vouchers must use one of the listed purposes.',
 } as const;
 
@@ -101,6 +108,10 @@ export function App() {
   const [voucherError, setVoucherError] = useState('');
   const [vouchers, setVouchers] = useState<VoucherView[]>([]);
   const [voucherListMessage, setVoucherListMessage] = useState('');
+  const [voucherPhotoId, setVoucherPhotoId] = useState('');
+  const [voucherPhotoName, setVoucherPhotoName] = useState('');
+  const [billImageUrl, setBillImageUrl] = useState('');
+  const photoVault = useMemo(() => createIndexedDbVault(), []);
 
   // Fund transfer state (P2-5)
   const [transferFrom, setTransferFrom] = useState('general');
@@ -261,6 +272,36 @@ export function App() {
     setWitness2Name('');
   }
 
+  async function handlePickPhoto(file: File | undefined) {
+    if (!file) return;
+    const check = validatePhoto(file.type, file.size);
+    if (!check.ok) {
+      setVoucherError(PHOTO_ERRORS[check.code]);
+      return;
+    }
+    try {
+      const id = globalThis.crypto.randomUUID();
+      await photoVault.put(id, pin, new Uint8Array(await file.arrayBuffer()), file.type);
+      if (voucherPhotoId) await photoVault.remove(voucherPhotoId);
+      setVoucherPhotoId(id);
+      setVoucherPhotoName(file.name);
+      setVoucherError('');
+    } catch {
+      setVoucherError('Could not keep the photo on this phone. Check free space and try again.');
+    }
+  }
+
+  async function handleViewBill(ref: string) {
+    if (!session) return;
+    const r = await fetchBillPhoto(API_BASE_URL, session, ref);
+    if (!r.ok) {
+      setVoucherListMessage(decisionMessage(r.reason));
+      return;
+    }
+    if (billImageUrl) URL.revokeObjectURL(billImageUrl);
+    setBillImageUrl(URL.createObjectURL(r.blob));
+  }
+
   async function handleSaveVoucher(event: React.FormEvent) {
     event.preventDefault();
     const result = buildVoucherPayload({
@@ -270,6 +311,7 @@ export function App() {
       isWelfare: voucherWelfare,
       beneficiaryName: voucherBeneficiary,
       billPhotoRef: voucherBillRef,
+      billPhotoLocalId: voucherPhotoId,
       paid: voucherPaid,
       businessDate: todayIso,
     });
@@ -286,6 +328,8 @@ export function App() {
     setVoucherWelfare(false);
     setVoucherBeneficiary('');
     setVoucherBillRef('');
+    setVoucherPhotoId('');
+    setVoucherPhotoName('');
   }
 
   async function handleRefreshVouchers() {
@@ -373,7 +417,12 @@ export function App() {
     const result = await queue.syncPending(
       accountUid,
       institutionId,
-      createApiSender({ baseUrl: API_BASE_URL, getToken: async () => session?.token ?? null }),
+      createApiSender({
+        baseUrl: API_BASE_URL,
+        getToken: async () => session?.token ?? null,
+        vault: photoVault,
+        getPin: () => pin,
+      }),
     );
     await persistQueue(queue, pin);
     const left = result.filter((i) => i.status !== 'synced').length;
@@ -724,14 +773,23 @@ export function App() {
                     value={voucherBeneficiary}
                     onChange={(e) => setVoucherBeneficiary(e.target.value)}
                   />
-                  <label htmlFor="voucher-bill">Bill photo reference</label>
+                  <label htmlFor="voucher-photo">Bill photo</label>
+                  <input
+                    id="voucher-photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    className="field-input"
+                    onChange={(e) => handlePickPhoto(e.target.files?.[0])}
+                  />
+                  {voucherPhotoName && <p className="hint">Photo kept on this phone: {voucherPhotoName}</p>}
+                  <label htmlFor="voucher-bill">Or bill number</label>
                   <input
                     id="voucher-bill"
                     className="field-input"
                     value={voucherBillRef}
                     onChange={(e) => setVoucherBillRef(e.target.value)}
                   />
-                  <p className="hint">Photo upload is not built yet (P2-3). Enter the bill number for now.</p>
                   <label>
                     <input type="checkbox" checked={voucherPaid} onChange={(e) => setVoucherPaid(e.target.checked)} />{' '}
                     Already paid
@@ -749,6 +807,7 @@ export function App() {
                   Refresh from server
                 </button>
                 {voucherListMessage && <p role="status">{voucherListMessage}</p>}
+                {billImageUrl && <img src={billImageUrl} alt="Bill" className="bill-image" />}
                 <ul className="queue-list">
                   {vouchers.map((v) => (
                     <li key={v.id} className="queue-item">
@@ -758,6 +817,11 @@ export function App() {
                         {v.status === 'awaiting_approval' ? ` · needs ${v.requiredApprovals} approval(s)` : ''}
                       </span>
                       <span className="status-pill">{statusLabel(v.status)}</span>
+                      {v.billPhotoRef && hasRight(session?.role ?? '', 'read_beneficiary_names') && (
+                        <button type="button" className="btn" onClick={() => handleViewBill(v.billPhotoRef as string)}>
+                          View bill
+                        </button>
+                      )}
                       {v.status === 'awaiting_approval' &&
                         canDecideVouchers(session?.role, session?.canApproveVouchers) && (
                           <span>
