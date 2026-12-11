@@ -7,7 +7,7 @@
     },
     {
       "tone": "warn",
-      "text": "Ten pull requests are open for owner review: #15 (Phase 2 server), #16 (hub refresh), #17 (monthly reports API), #18 (public report page), #19 (npm run dev/build), #20 (A4 print, receipt/Hijri, voucher draft tab), #21 (cash count screen), #22 (CORS and my memberships, API), #23 (sync sender), #24 (dev sign-in). #21, #23 and #24 are stacked on each other and on #20."
+      "text": "Eleven pull requests are open for owner review: #15 to #25. #21, #23, #24 and #25 are stacked on each other and on #20; #22 is independent."
     },
     {
       "tone": "bad",
@@ -92,9 +92,23 @@
       "purpose": "Open pull request 24 (stacked on #23)",
       "ahead": 2,
       "behind": 0
+    },
+    {
+      "name": "feat/staff-web/p2-4-voucher-screens",
+      "owner": "agent",
+      "purpose": "Open pull request 25 (stacked on #24)",
+      "ahead": 1,
+      "behind": 0
     }
   ],
   "ledger": [
+    {
+      "pr": "#25",
+      "title": "feat(staff-web): P2-4 voucher entry and approve/reject screens",
+      "state": "open",
+      "branch": "feat/staff-web/p2-4-voucher-screens",
+      "task": "P2-4"
+    },
     {
       "pr": "#24",
       "title": "feat(staff-web): dev sign-in session and returning-member sign-in",
@@ -271,7 +285,7 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge open pull requests 15 to 24. Order for the stack: #20, then #21, then #23, then #24; after each merge retarget the next PR to main. #22 is independent and can merge any time.",
+    "Review and merge open pull requests 15 to 25. Order for the stack: #20, then #21, then #23, then #24, then #25; after each merge retarget the next PR to main. #22 is independent and can merge any time.",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
