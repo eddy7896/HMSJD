@@ -15,6 +15,7 @@ const ROUTES: Record<QueueKind, string> = {
   household_create: '/api/v1/households',
   chanda_record: '/api/v1/ledger/entries',
   cash_count: '/api/v1/cash-counts',
+  voucher_create: '/api/v1/vouchers',
 };
 
 export function createApiSender(options: ApiSenderOptions): SyncSender {

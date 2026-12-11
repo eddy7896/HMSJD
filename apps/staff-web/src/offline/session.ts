@@ -7,6 +7,8 @@ export interface Session {
   uid: string;
   token: string;
   institutionId: string | null;
+  role?: string;
+  canApproveVouchers?: boolean;
 }
 
 export function createDevSession(input: { uid: string; phoneE164: string; isDev: boolean }): Session {
@@ -14,7 +16,9 @@ export function createDevSession(input: { uid: string; phoneE164: string; isDev:
   return { uid: input.uid, token: `test:${input.uid}|${input.phoneE164}`, institutionId: null };
 }
 
-export type ClaimResult = { ok: true; institutionId: string; role: string } | { ok: false; reason: string };
+export type ClaimResult =
+  | { ok: true; institutionId: string; role: string; canApproveVouchers?: boolean }
+  | { ok: false; reason: string };
 
 async function callApi(
   url: string,
@@ -38,10 +42,17 @@ async function callApi(
 }
 
 function firstMembership(body: Record<string, unknown>): ClaimResult {
-  const list = body.memberships as Array<{ institutionId?: unknown; role?: unknown }> | undefined;
+  const list = body.memberships as
+    | Array<{ institutionId?: unknown; role?: unknown; canApproveVouchers?: unknown }>
+    | undefined;
   const first = list?.[0];
   if (!first || typeof first.institutionId !== 'string') return { ok: false, reason: 'NO_INVITE' };
-  return { ok: true, institutionId: first.institutionId, role: String(first.role ?? '') };
+  return {
+    ok: true,
+    institutionId: first.institutionId,
+    role: String(first.role ?? ''),
+    canApproveVouchers: first.canApproveVouchers === true,
+  };
 }
 
 /** The caller's own active memberships (for a returning member whose invite is already claimed). */
