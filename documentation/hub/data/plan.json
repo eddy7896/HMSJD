@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T06:35:00Z",
+  "updatedAt": "2026-12-11T16:00:00Z",
   "items": [
     {
       "id": "P0-1",
@@ -202,9 +202,9 @@
       "phaseName": "Chanda",
       "milestone": "",
       "order": 15,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 50,
+      "pr": "#20",
       "adr": "",
       "owner": ""
     },
@@ -216,8 +216,8 @@
       "milestone": "",
       "order": 16,
       "status": "doing",
-      "pct": 50,
-      "pr": "#15",
+      "pct": 75,
+      "pr": "#15, #21",
       "adr": "",
       "owner": ""
     },
@@ -242,8 +242,8 @@
       "milestone": "",
       "order": 18,
       "status": "doing",
-      "pct": 40,
-      "pr": "pending",
+      "pct": 75,
+      "pr": "#28, #29",
       "adr": "",
       "owner": ""
     },
@@ -254,9 +254,9 @@
       "phaseName": "Cash and spending",
       "milestone": "",
       "order": 19,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 70,
+      "pr": "#20, #25",
       "adr": "",
       "owner": ""
     },
@@ -268,8 +268,8 @@
       "milestone": "",
       "order": 20,
       "status": "doing",
-      "pct": 50,
-      "pr": "#15",
+      "pct": 75,
+      "pr": "#15, #26, #27",
       "adr": "",
       "owner": ""
     },
@@ -280,9 +280,9 @@
       "phaseName": "Transparency",
       "milestone": "",
       "order": 21,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 50,
+      "pr": "#17",
       "adr": "",
       "owner": ""
     },
@@ -293,9 +293,9 @@
       "phaseName": "Transparency",
       "milestone": "",
       "order": 22,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 50,
+      "pr": "#20",
       "adr": "",
       "owner": ""
     },
@@ -306,9 +306,9 @@
       "phaseName": "Transparency",
       "milestone": "",
       "order": 23,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 50,
+      "pr": "#18",
       "adr": "",
       "owner": ""
     },
@@ -347,7 +347,7 @@
       "order": 26,
       "status": "doing",
       "pct": 20,
-      "pr": "pending",
+      "pr": "#30",
       "adr": "",
       "owner": ""
     },
