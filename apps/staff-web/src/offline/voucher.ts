@@ -119,7 +119,7 @@ export function decisionMessage(code: string): string {
 
 export type VoucherCallResult<T> = ({ ok: true } & T) | { ok: false; reason: string };
 
-async function call(
+export async function authedCall(
   baseUrl: string,
   session: Session,
   path: string,
@@ -156,7 +156,7 @@ export async function listVouchers(
   session: Session,
   fetchImpl: typeof fetch = fetch,
 ): Promise<VoucherCallResult<{ vouchers: VoucherView[] }>> {
-  const r = await call(baseUrl, session, '/api/v1/vouchers', { method: 'GET' }, fetchImpl);
+  const r = await authedCall(baseUrl, session, '/api/v1/vouchers', { method: 'GET' }, fetchImpl);
   return r.ok ? { ok: true, vouchers: (r.body.vouchers as VoucherView[]) ?? [] } : r;
 }
 
@@ -169,7 +169,7 @@ export async function decideVoucher(
   reason: string | undefined,
   fetchImpl: typeof fetch = fetch,
 ): Promise<VoucherCallResult<{ voucher: VoucherView }>> {
-  const r = await call(
+  const r = await authedCall(
     baseUrl,
     session,
     `/api/v1/vouchers/${encodeURIComponent(voucherId)}/decide`,
