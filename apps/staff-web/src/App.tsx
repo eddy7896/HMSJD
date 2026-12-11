@@ -1,6 +1,7 @@
 import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
 import { useEffect, useState } from 'react';
 import { A4ReportPrintView, type PrintableFundRow } from './components/A4ReportPrintView.tsx';
+import { buildCashCountPayload, type CashSourceKind, DENOMINATIONS_PAISE, totalPaise } from './offline/cashCount.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
@@ -10,7 +11,14 @@ const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
 const DEMO_ACCOUNT_UID = 'local-staff-user';
 const DEMO_INSTITUTION_ID = '11111111-1111-4111-8111-111111111111';
 
-type ActiveTab = 'chanda' | 'vouchers' | 'report';
+type ActiveTab = 'chanda' | 'cash' | 'vouchers' | 'report';
+
+const CASH_ERRORS = {
+  WITNESSES_REQUIRED: 'Enter the recorder and both witnesses.',
+  WITNESSES_NOT_DISTINCT: 'Recorder and the two witnesses must be three different people.',
+  INVALID_COUNT: 'Counts must be whole numbers, zero or more.',
+  NO_CASH: 'Enter at least one note or coin count.',
+} as const;
 
 export function App() {
   const [locale, setLocale] = useState<Locale>('en');
@@ -35,6 +43,15 @@ export function App() {
   const [voucherPurpose, setVoucherPurpose] = useState('');
   const [voucherRupees, setVoucherRupees] = useState('');
   const [voucherPaid, setVoucherPaid] = useState(false);
+
+  // Cash count form state (P2-1)
+  const [cashSource, setCashSource] = useState<CashSourceKind>('jummah');
+  const [cashFund, setCashFund] = useState('general');
+  const [cashCounts, setCashCounts] = useState<Record<number, number>>({});
+  const [recorderName, setRecorderName] = useState('');
+  const [witness1Name, setWitness1Name] = useState('');
+  const [witness2Name, setWitness2Name] = useState('');
+  const [cashError, setCashError] = useState('');
 
   const direction = getDirection(locale);
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -122,6 +139,35 @@ export function App() {
     setRupeesInput('');
   }
 
+  async function handleSaveCashCount(event: React.FormEvent) {
+    event.preventDefault();
+    const result = buildCashCountPayload({
+      fundCode: cashFund,
+      sourceKind: cashSource,
+      recorderName,
+      witness1Name,
+      witness2Name,
+      businessDate: todayIso,
+      counts: cashCounts,
+    });
+    if (!result.ok) {
+      setCashError(CASH_ERRORS[result.code]);
+      return;
+    }
+    setCashError('');
+    queue.enqueue({
+      accountUid: DEMO_ACCOUNT_UID,
+      institutionId: DEMO_INSTITUTION_ID,
+      kind: 'cash_count',
+      payload: result.payload,
+    });
+    await persistQueue(queue, pin);
+    setCashCounts({});
+    setRecorderName('');
+    setWitness1Name('');
+    setWitness2Name('');
+  }
+
   const unsent = queue.getUnsentSummary(DEMO_ACCOUNT_UID, DEMO_INSTITUTION_ID);
   const sampleReportRows: PrintableFundRow[] = [
     {
@@ -180,6 +226,13 @@ export function App() {
             </button>
             <button
               type="button"
+              className={activeTab === 'cash' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('cash')}
+            >
+              {locale === 'ur' ? 'نقد گنتی' : 'Cash count'}
+            </button>
+            <button
+              type="button"
               className={activeTab === 'vouchers' ? 'btn btn-primary' : 'btn'}
               onClick={() => setActiveTab('vouchers')}
             >
@@ -205,7 +258,9 @@ export function App() {
                       <span>
                         {item.kind === 'chanda_record'
                           ? `Chanda ${formatInrPaise(Number(item.payload.amountPaise))}`
-                          : `Household: ${String(item.payload.headName)}`}
+                          : item.kind === 'cash_count'
+                            ? `Cash count (${String(item.payload.sourceKind)})`
+                            : `Household: ${String(item.payload.headName)}`}
                       </span>
                       <span className="status-pill">
                         {item.status === 'waiting'
@@ -280,6 +335,80 @@ export function App() {
                 {receiptPreview && <pre className="receipt-preview">{receiptPreview}</pre>}
               </section>
             </>
+          )}
+
+          {activeTab === 'cash' && (
+            <section className="card">
+              <h2>{locale === 'ur' ? 'نقد گنتی' : 'Cash count'}</h2>
+              <form onSubmit={handleSaveCashCount} className="field-group">
+                <label htmlFor="cash-source">Source</label>
+                <select
+                  id="cash-source"
+                  className="field-input"
+                  value={cashSource}
+                  onChange={(e) => setCashSource(e.target.value as CashSourceKind)}
+                >
+                  <option value="jummah">Jummah</option>
+                  <option value="golak">Golak</option>
+                </select>
+                <label htmlFor="cash-fund">Fund</label>
+                <select
+                  id="cash-fund"
+                  className="field-input"
+                  value={cashFund}
+                  onChange={(e) => setCashFund(e.target.value)}
+                >
+                  <option value="general">General</option>
+                  <option value="zakat">Zakat</option>
+                  <option value="sadaqat">Sadaqat</option>
+                  <option value="fitr">Fitr</option>
+                  <option value="imdad">Imdad</option>
+                </select>
+                {DENOMINATIONS_PAISE.map((denom) => (
+                  <div key={denom} className="denomination-row">
+                    <label htmlFor={`denom-${denom}`}>{formatInrPaise(denom)} ×</label>
+                    <input
+                      id={`denom-${denom}`}
+                      inputMode="numeric"
+                      className="field-input"
+                      value={cashCounts[denom] ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        setCashCounts((prev) => ({ ...prev, [denom]: raw === '' ? 0 : Number(raw) }));
+                      }}
+                    />
+                  </div>
+                ))}
+                <p>
+                  <strong>Total: {formatInrPaise(totalPaise(cashCounts))}</strong>
+                </p>
+                <label htmlFor="cash-recorder">Recorder</label>
+                <input
+                  id="cash-recorder"
+                  className="field-input"
+                  value={recorderName}
+                  onChange={(e) => setRecorderName(e.target.value)}
+                />
+                <label htmlFor="cash-w1">Witness 1</label>
+                <input
+                  id="cash-w1"
+                  className="field-input"
+                  value={witness1Name}
+                  onChange={(e) => setWitness1Name(e.target.value)}
+                />
+                <label htmlFor="cash-w2">Witness 2</label>
+                <input
+                  id="cash-w2"
+                  className="field-input"
+                  value={witness2Name}
+                  onChange={(e) => setWitness2Name(e.target.value)}
+                />
+                {cashError && <p role="alert">{cashError}</p>}
+                <button type="submit" className="btn btn-primary">
+                  Save cash count offline
+                </button>
+              </form>
+            </section>
           )}
 
           {activeTab === 'vouchers' && (

@@ -147,3 +147,10 @@ body {
     padding: 0;
   }
 }
+
+.denomination-row {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
