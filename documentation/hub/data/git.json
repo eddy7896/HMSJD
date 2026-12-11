@@ -7,7 +7,7 @@
     },
     {
       "tone": "warn",
-      "text": "Fourteen pull requests are open for owner review: #15 to #28. Staff-web PRs #21, #23, #24, #25 and #27 are stacked on each other and on #20; API PRs #26 and #28 are stacked on #15; #22 is independent."
+      "text": "Fifteen pull requests are open for owner review: #15 to #29. Staff-web PRs #21, #23, #24, #25, #27 and #29 are stacked on each other and on #20; API PRs #26 and #28 are stacked on #15; #22 is independent. #29 also needs #28."
     },
     {
       "tone": "bad",
@@ -120,9 +120,23 @@
       "purpose": "Open pull request 28 (stacked on #15)",
       "ahead": 1,
       "behind": 0
+    },
+    {
+      "name": "feat/staff-web/p2-3-bill-photo-capture",
+      "owner": "agent",
+      "purpose": "Open pull request 29 (stacked on #27)",
+      "ahead": 1,
+      "behind": 0
     }
   ],
   "ledger": [
+    {
+      "pr": "#29",
+      "title": "feat(staff-web): P2-3 bill photo capture, encrypted phone storage and upload on send",
+      "state": "open",
+      "branch": "feat/staff-web/p2-3-bill-photo-capture",
+      "task": "P2-3"
+    },
     {
       "pr": "#28",
       "title": "feat(api): P2-3 private bill photo upload and access",
@@ -327,7 +341,7 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge open pull requests 15 to 28. Staff-web stack: #20, then #21, then #23, then #24, then #25, then #27; after each merge retarget the next PR to main. API: #15 first, then #26 and #28. #22 is independent and can merge any time.",
+    "Review and merge open pull requests 15 to 29. Staff-web stack: #20, then #21, then #23, then #24, then #25, then #27, then #29; after each merge retarget the next PR to main. API: #15 first, then #26 and #28 (#29 needs #28). #22 is independent and can merge any time.",
     "Confirm the proposed bill photo storage access method (API streams the photo; see the vouchers module document).",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
