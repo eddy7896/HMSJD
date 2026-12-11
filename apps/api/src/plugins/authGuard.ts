@@ -27,7 +27,7 @@ export interface AuthGuardOptions {
   lookupMembership: MembershipLookup;
 }
 
-const PUBLIC_ROUTE_ALLOWLIST = new Set(['GET /api/v1/health']);
+const PUBLIC_ROUTE_ALLOWLIST = new Set(['GET /api/v1/health', 'GET /api/v1/public/reports/:institutionId/:yearMonth']);
 
 declare module 'fastify' {
   interface FastifyRequest {
