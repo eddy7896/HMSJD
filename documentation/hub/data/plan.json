@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10T17:30:00Z",
+  "updatedAt": "2026-12-11T06:35:00Z",
   "items": [
     {
       "id": "P0-1",
@@ -90,11 +90,12 @@
       "phaseName": "Foundation",
       "milestone": "",
       "order": 7,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "done",
+      "pct": 100,
+      "pr": "#6, #7, #8",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-10"
     },
     {
       "id": "P0-6",
@@ -103,11 +104,12 @@
       "phaseName": "Foundation",
       "milestone": "",
       "order": 8,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "done",
+      "pct": 100,
+      "pr": "#9",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-10"
     },
     {
       "id": "P0-9",
@@ -116,11 +118,12 @@
       "phaseName": "Foundation",
       "milestone": "",
       "order": 9,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "done",
+      "pct": 100,
+      "pr": "#10",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-10"
     },
     {
       "id": "P1-1",
@@ -129,11 +132,12 @@
       "phaseName": "Chanda",
       "milestone": "",
       "order": 10,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "done",
+      "pct": 100,
+      "pr": "#11",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-10"
     },
     {
       "id": "P1-2a",
@@ -142,11 +146,12 @@
       "phaseName": "Chanda",
       "milestone": "",
       "order": 11,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "done",
+      "pct": 100,
+      "pr": "#12",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-10"
     },
     {
       "id": "P1-2b",
@@ -155,11 +160,12 @@
       "phaseName": "Chanda",
       "milestone": "",
       "order": 12,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "done",
+      "pct": 100,
+      "pr": "#14",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-11"
     },
     {
       "id": "P1-3a",
@@ -168,11 +174,12 @@
       "phaseName": "Chanda",
       "milestone": "",
       "order": 13,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "done",
+      "pct": 100,
+      "pr": "#13",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-10"
     },
     {
       "id": "P1-3b",
@@ -181,11 +188,12 @@
       "phaseName": "Chanda",
       "milestone": "",
       "order": 14,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "done",
+      "pct": 100,
+      "pr": "#14",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-11"
     },
     {
       "id": "P1-3c",
@@ -207,9 +215,9 @@
       "phaseName": "Cash and spending",
       "milestone": "",
       "order": 16,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 50,
+      "pr": "#15",
       "adr": "",
       "owner": ""
     },
@@ -220,9 +228,9 @@
       "phaseName": "Cash and spending",
       "milestone": "",
       "order": 17,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 50,
+      "pr": "#15",
       "adr": "",
       "owner": ""
     },
@@ -259,9 +267,9 @@
       "phaseName": "Cash and spending",
       "milestone": "",
       "order": 20,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 50,
+      "pr": "#15",
       "adr": "",
       "owner": ""
     },

@@ -32,4 +32,8 @@ test('E-TEN / E-AUD: 0001_init.sql enforces forced RLS and append-only audit_eve
   assert.match(repSql, /ALTER TABLE published_report FORCE ROW LEVEL SECURITY/);
   assert.match(repSql, /BEFORE UPDATE OR DELETE ON published_report/);
   assert.match(repSql, /GRANT SELECT ON published_report TO hmsjd_public/);
+  const p2Sql = readFileSync(resolve('migrations/0005_cash_vouchers_transfers.sql'), 'utf8');
+  assert.match(p2Sql, /ALTER TABLE cash_count FORCE ROW LEVEL SECURITY/);
+  assert.match(p2Sql, /ALTER TABLE voucher FORCE ROW LEVEL SECURITY/);
+  assert.match(p2Sql, /ALTER TABLE fund_transfer FORCE ROW LEVEL SECURITY/);
 });

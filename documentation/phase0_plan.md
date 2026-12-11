@@ -25,9 +25,9 @@ Documents, checks and workflow first (Gates 3 to 5). Then the two spikes, becaus
 | P0-4 | Branching, CI, pull request template, local hook | M | E-BRANCH, E-CI | P0-3 | done |
 | P0-7 | Trial (M1): Nastaliq in staff web app and browser-to-PDF A4 print | M | Urdu and two-page A4 print confirmed against the [ADR-0004](decisions/ADR-0004-stack-and-boundaries.md) and [ADR-0020](decisions/ADR-0020-staff-web-first.md) conditions; written result with screenshots and a printed page | Gate 5 | todo |
 | P0-8 | Trial (M1): persistent browser storage and PIN-unlocked encryption | M | Written result on desktop and low-cost Android Chrome; unsent records survive restart and stay encrypted without PIN | Gate 5 | todo |
-| P0-5 | Skeletons of API, staff web app (`apps/staff-web`) and public page; local stack; `.env.example` | L | Each builds and tests; one command starts the stack | P0-7, P0-8 | todo |
-| P0-6 | Permissions, contracts, translations, tokens (Dart client deferred) | L | E-RBAC, E-API, E-I18N, E-RTL, E-DS | P0-5 | todo |
-| P0-9 | Tenancy, identity, audit, money type | L | E-TEN, E-AUTH, E-AUD, E-FIN base | P0-6 | todo |
+| P0-5 | Skeletons of API, staff web app (`apps/staff-web`) and public page; local stack; `.env.example` | L | Each builds and tests; one command starts the stack | P0-7, P0-8 | done |
+| P0-6 | Permissions, contracts, translations, tokens (Dart client deferred) | L | E-RBAC, E-API, E-I18N, E-RTL, E-DS | P0-5 | done |
+| P0-9 | Tenancy, identity, audit, money type | L | E-TEN, E-AUTH, E-AUD, E-FIN base | P0-6 | done |
 
 ## Owner decisions needed
 None open. OD-7.5 was answered on 2026-11-30 ([ADR-0007](decisions/ADR-0007-money-funds-approvals-time.md)).
