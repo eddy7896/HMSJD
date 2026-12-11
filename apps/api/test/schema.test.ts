@@ -27,4 +27,9 @@ test('E-TEN / E-AUD: 0001_init.sql enforces forced RLS and append-only audit_eve
   assert.match(ledgerSql, /ALTER TABLE ledger_entry FORCE ROW LEVEL SECURITY/);
   assert.match(ledgerSql, /BEFORE UPDATE OR DELETE ON ledger_entry/);
   assert.match(ledgerSql, /REVOKE UPDATE, DELETE ON ledger_entry FROM hmsjd_api/);
+
+  const p2Sql = readFileSync(resolve('migrations/0005_cash_vouchers_transfers.sql'), 'utf8');
+  assert.match(p2Sql, /ALTER TABLE cash_count FORCE ROW LEVEL SECURITY/);
+  assert.match(p2Sql, /ALTER TABLE voucher FORCE ROW LEVEL SECURITY/);
+  assert.match(p2Sql, /ALTER TABLE fund_transfer FORCE ROW LEVEL SECURITY/);
 });
