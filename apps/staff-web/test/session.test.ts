@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claimInvites, createDevSession, type Session } from '../src/offline/session.ts';
+import { claimInvites, createDevSession, listMyMemberships, type Session } from '../src/offline/session.ts';
 
 const IID = '11111111-1111-4111-8111-111111111111';
 
@@ -43,4 +43,29 @@ test('P1-1: no pending invite and server errors are reported, not guessed', asyn
     throw new TypeError('offline');
   }) as unknown as typeof fetch);
   assert.deepEqual(net, { ok: false, reason: 'NETWORK' });
+});
+
+test('P1-1: returning member with no pending invite falls back to /me/memberships', async () => {
+  const session: Session = { uid: 'u1', token: 't', institutionId: null };
+  const urls: string[] = [];
+  const impl = (async (url: string) => {
+    urls.push(url);
+    if (url.endsWith('/claim-invites')) return new Response(JSON.stringify({ memberships: [] }), { status: 200 });
+    return new Response(
+      JSON.stringify({ memberships: [{ institutionId: IID, institutionName: 'Masjid A', role: 'president' }] }),
+      { status: 200 },
+    );
+  }) as unknown as typeof fetch;
+  assert.deepEqual(await claimInvites('https://api.test', session, impl), {
+    ok: true,
+    institutionId: IID,
+    role: 'president',
+  });
+  assert.deepEqual(urls, ['https://api.test/api/v1/auth/claim-invites', 'https://api.test/api/v1/me/memberships']);
+});
+
+test('P1-1: listMyMemberships reports errors by code', async () => {
+  const session: Session = { uid: 'u1', token: 't', institutionId: null };
+  const r = await listMyMemberships('https://api.test', session, fakeFetch(401, { code: 'AUTH_REQUIRED' }).impl);
+  assert.deepEqual(r, { ok: false, reason: 'AUTH_REQUIRED' });
 });

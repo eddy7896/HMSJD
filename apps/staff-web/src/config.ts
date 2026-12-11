@@ -8,4 +8,4 @@ export function getAppTitle(): string {
 }
 
 /** API address; set VITE_API_BASE_URL in the environment. Local default matches the local stack. */
-export const API_BASE_URL: string = import.meta.env?.VITE_API_BASE_URL ?? 'http://127.0.0.1:3000';
+export const API_BASE_URL: string = import.meta.env?.VITE_API_BASE_URL ?? 'http://127.0.0.1:3001';

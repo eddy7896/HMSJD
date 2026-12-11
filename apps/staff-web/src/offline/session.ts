@@ -16,30 +16,64 @@ export function createDevSession(input: { uid: string; phoneE164: string; isDev:
 
 export type ClaimResult = { ok: true; institutionId: string; role: string } | { ok: false; reason: string };
 
-/** Binds any pending invite to this sign-in and returns the institution to work in. */
+async function callApi(
+  url: string,
+  init: RequestInit,
+  fetchImpl: typeof fetch,
+): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; reason: string }> {
+  let response: Response;
+  try {
+    response = await fetchImpl(url, init);
+  } catch {
+    return { ok: false, reason: 'NETWORK' };
+  }
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await response.json()) as Record<string, unknown>;
+  } catch {
+    // keep empty body
+  }
+  if (!response.ok) return { ok: false, reason: typeof body.code === 'string' ? body.code : `HTTP_${response.status}` };
+  return { ok: true, body };
+}
+
+function firstMembership(body: Record<string, unknown>): ClaimResult {
+  const list = body.memberships as Array<{ institutionId?: unknown; role?: unknown }> | undefined;
+  const first = list?.[0];
+  if (!first || typeof first.institutionId !== 'string') return { ok: false, reason: 'NO_INVITE' };
+  return { ok: true, institutionId: first.institutionId, role: String(first.role ?? '') };
+}
+
+/** The caller's own active memberships (for a returning member whose invite is already claimed). */
+export async function listMyMemberships(
+  baseUrl: string,
+  session: Session,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ClaimResult> {
+  const r = await callApi(
+    `${baseUrl}/api/v1/me/memberships`,
+    { method: 'GET', headers: { Authorization: `Bearer ${session.token}` } },
+    fetchImpl,
+  );
+  return r.ok ? firstMembership(r.body) : r;
+}
+
+/** Binds any pending invite to this sign-in; if none is pending, falls back to existing memberships. */
 export async function claimInvites(
   baseUrl: string,
   session: Session,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ClaimResult> {
-  let response: Response;
-  try {
-    response = await fetchImpl(`${baseUrl}/api/v1/auth/claim-invites`, {
+  const r = await callApi(
+    `${baseUrl}/api/v1/auth/claim-invites`,
+    {
       method: 'POST',
       headers: { 'content-type': 'application/json', Authorization: `Bearer ${session.token}` },
       body: '{}',
-    });
-  } catch {
-    return { ok: false, reason: 'NETWORK' };
-  }
-  let body: { code?: unknown; memberships?: Array<{ institutionId?: unknown; role?: unknown }> } = {};
-  try {
-    body = await response.json();
-  } catch {
-    // keep empty body
-  }
-  if (!response.ok) return { ok: false, reason: typeof body.code === 'string' ? body.code : `HTTP_${response.status}` };
-  const first = body.memberships?.[0];
-  if (!first || typeof first.institutionId !== 'string') return { ok: false, reason: 'NO_INVITE' };
-  return { ok: true, institutionId: first.institutionId, role: String(first.role ?? '') };
+    },
+    fetchImpl,
+  );
+  if (!r.ok) return r;
+  const claimed = firstMembership(r.body);
+  return claimed.ok ? claimed : listMyMemberships(baseUrl, session, fetchImpl);
 }
