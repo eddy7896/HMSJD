@@ -233,9 +233,9 @@
       "phaseName": "Cash and spending",
       "milestone": "",
       "order": 18,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 40,
+      "pr": "pending",
       "adr": "",
       "owner": ""
     },

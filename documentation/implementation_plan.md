@@ -23,7 +23,7 @@ Tasks are in [phase0_plan.md](phase0_plan.md).
 |---|---|---|---|---|---|
 | P2-1 | Cash counts with witnesses, offline | L | E-CASH, E-SYNC | P1-3b | todo |
 | P2-2 | Vouchers and approvals: server | L | E-VCH, E-FIN, E-RBAC | P1-3a | todo |
-| P2-3 | Bill photos: storage, upload, access | L | E-PRIV; interrupted upload recovers; storage access method recorded | P2-2 | todo |
+| P2-3 | Bill photos: storage, upload, access | L | E-PRIV; interrupted upload recovers; storage access method recorded | P2-2 | doing |
 | P2-4 | Voucher and approval screens | L | E-VCH, E-SYNC, E-PRIV | P2-2, P2-3 | todo |
 | P2-5 | Fund transfers | M | E-FIN | P2-2 | todo |
 
