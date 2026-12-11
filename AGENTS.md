@@ -28,6 +28,7 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 | `packages/contracts`, `packages/permissions`, `packages/i18n` | Server deployment, live Postgres drill |
 | Project Hub (private page; data in `documentation/hub`) | Product tests, local stack, server deployment |
 | Drift check, spec evals, golden set, CI, local push guard (`tools`, `evals`, `.github`) | |
+| API PostgreSQL stores, migration runner (`npm run migrate`), run on a local Postgres only (P5-1, this branch) | Postgres on a server; one transaction across a whole route (each store call is its own transaction today) |
 | [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
 | pnpm workspace file, Biome format and lint, version check (ADR-0018) | |
 
@@ -40,7 +41,8 @@ Need Node 26.13.1 (`nvm use` reads `.nvmrc`) and pnpm 12.18.0. Run `pnpm install
 - `node tools/checks/design-check.mjs build`: regenerate token files after editing the tokens
 - `npm run format`: format `apps` and `packages`; `npm run format:check` only reports
 - `npm run lint`: lint `apps` and `packages`
-- `npm run test`: evals and check tests (no product tests exist yet)
+- `npm run test`: evals and check tests (product tests run separately: `npm --prefix apps/api test`, `npm --prefix apps/staff-web test`)
+- `docker compose up -d postgres`, then `npm run migrate` and `npm run test:pg` (with `TEST_DATABASE_URL` set): API tests on real PostgreSQL
 - `npm run check`: drift, design, format check, lint and test
 - `node tools/checks/history-scan.mjs`: scan every commit for keys, email addresses and mobile numbers
 - `git config core.hooksPath tools/hooks`: turn on the local push guard (once per clone)

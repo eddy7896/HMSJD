@@ -18,7 +18,9 @@
     "format": "biome format --write --no-errors-on-unmatched",
     "format:check": "biome format --no-errors-on-unmatched",
     "lint": "biome lint --no-errors-on-unmatched",
-    "test": "npm run eval && npm run test:checks"
+    "test": "npm run eval && npm run test:checks",
+    "migrate": "npm --prefix apps/api run migrate",
+    "test:pg": "npm --prefix apps/api run test:pg"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8"

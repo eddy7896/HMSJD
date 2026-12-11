@@ -1,4 +1,6 @@
+import { createApiPool } from '../db/pool.ts';
 import { InMemoryMemberStore } from '../repositories/memberRepository.ts';
+import { PgMemberStore } from '../repositories/pg/pgMemberStore.ts';
 import { setupMosqueAndFirstPresident } from '../services/memberService.ts';
 
 /**
@@ -11,14 +13,19 @@ export async function runSetupCli(argv: string[]): Promise<void> {
     throw new Error('Usage: setupMosque <institutionName> <presidentPhoneE164>');
   }
 
-  const store = new InMemoryMemberStore();
+  // Without DATABASE_URL this only dry-runs against memory; nothing is saved.
+  const pool = process.env.DATABASE_URL ? createApiPool(process.env.DATABASE_URL, 2) : null;
+  const store = pool ? new PgMemberStore(pool) : new InMemoryMemberStore();
   const result = await setupMosqueAndFirstPresident(store, {
     institutionName,
     presidentPhoneE164,
     adminActorUid: process.env.PLATFORM_ADMIN_UID ?? 'platform-admin',
   });
 
-  console.log(JSON.stringify({ institutionId: result.institution.id, inviteId: result.invite.id }));
+  console.log(
+    JSON.stringify({ institutionId: result.institution.id, inviteId: result.invite.id, saved: pool !== null }),
+  );
+  await pool?.end();
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -1,0 +1,19 @@
+import type { Pool } from 'pg';
+import { PgBillPhotoStore } from './pgBillPhotoStore.ts';
+import { PgHouseholdStore } from './pgHouseholdStore.ts';
+import { PgLedgerStore } from './pgLedgerStore.ts';
+import { PgMemberStore } from './pgMemberStore.ts';
+import { PgPhase2Store } from './pgPhase2Store.ts';
+import { PgReportStore } from './pgReportStore.ts';
+
+/** All stores on one pool. Pass the result to buildApp to run the API on PostgreSQL. */
+export function createPgStores(pool: Pool) {
+  return {
+    memberStore: new PgMemberStore(pool),
+    householdStore: new PgHouseholdStore(pool),
+    ledgerStore: new PgLedgerStore(pool),
+    reportStore: new PgReportStore(pool),
+    phase2Store: new PgPhase2Store(pool),
+    billPhotoStore: new PgBillPhotoStore(pool),
+  };
+}
