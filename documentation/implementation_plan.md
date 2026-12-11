@@ -11,28 +11,28 @@ Tasks are in [phase0_plan.md](phase0_plan.md).
 ## Phase 1: *chanda*
 | ID | Task | Size | Acceptance | Depends on | Status |
 |---|---|---|---|---|---|
-| P1-1 | Mosque setup, invites, sign-in end to end | M | E-AUTH, E-TEN; a president invites a treasurer who signs in | P0-9 | todo |
-| P1-2a | Households: server | M | E-HH, E-AUD | P1-1 | todo |
-| P1-2b | Households: lane entry screens, offline | L | E-HH, E-I18N; entry works offline | P1-2a, P0-8 | todo |
-| P1-3a | Funds, opening balances, ledger, reversal: server | L | E-FIN | P1-1 | todo |
-| P1-3b | *Chanda* recording and sync queue | L | E-SYNC, E-FIN | P1-2b, P1-3a | todo |
-| P1-3c | Shareable receipt, Hijri date display | M | Receipt shows number after sync; Hijri method chosen first | P1-3b | todo |
+| P1-1 | Mosque setup, invites, sign-in end to end | M | E-AUTH, E-TEN; a president invites a treasurer who signs in | P0-9 | done |
+| P1-2a | Households: server | M | E-HH, E-AUD | P1-1 | done |
+| P1-2b | Households: lane entry screens, offline | L | E-HH, E-I18N; entry works offline | P1-2a, P0-8 | done |
+| P1-3a | Funds, opening balances, ledger, reversal: server | L | E-FIN | P1-1 | done |
+| P1-3b | *Chanda* recording and sync queue | L | E-SYNC, E-FIN | P1-2b, P1-3a | done |
+| P1-3c | Shareable receipt, Hijri date display | M | Receipt shows number after sync; Hijri method chosen first | P1-3b | doing |
 
 ## Phase 2: cash and spending
 | ID | Task | Size | Acceptance | Depends on | Status |
 |---|---|---|---|---|---|
-| P2-1 | Cash counts with witnesses, offline | L | E-CASH, E-SYNC | P1-3b | todo |
-| P2-2 | Vouchers and approvals: server | L | E-VCH, E-FIN, E-RBAC | P1-3a | todo |
+| P2-1 | Cash counts with witnesses, offline | L | E-CASH, E-SYNC | P1-3b | doing |
+| P2-2 | Vouchers and approvals: server | L | E-VCH, E-FIN, E-RBAC | P1-3a | doing |
 | P2-3 | Bill photos: storage, upload, access | L | E-PRIV; interrupted upload recovers; storage access method recorded | P2-2 | todo |
-| P2-4 | Voucher and approval screens | L | E-VCH, E-SYNC, E-PRIV | P2-2, P2-3 | todo |
-| P2-5 | Fund transfers | M | E-FIN | P2-2 | todo |
+| P2-4 | Voucher and approval screens | L | E-VCH, E-SYNC, E-PRIV | P2-2, P2-3 | doing |
+| P2-5 | Fund transfers | M | E-FIN | P2-2 | doing |
 
 ## Phase 3: transparency
 | ID | Task | Size | Acceptance | Depends on | Status |
 |---|---|---|---|---|---|
-| P3-1 | Monthly report, approval, revisions | L | E-REP | P2-4, P2-5 | todo |
-| P3-2 | A4 PDF in both languages | M | Printed pages checked | P3-1, P0-7 | todo |
-| P3-3 | Public monthly page with QR link | M | E-REP; works on a slow connection | P3-1 | todo |
+| P3-1 | Monthly report, approval, revisions | L | E-REP | P2-4, P2-5 | doing |
+| P3-2 | A4 PDF in both languages | M | Printed pages checked | P3-1, P0-7 | doing |
+| P3-3 | Public monthly page with QR link | M | E-REP; works on a slow connection | P3-1 | doing |
 
 ## Phase 4: pilot readiness
 | ID | Task | Size | Acceptance | Depends on | Status |

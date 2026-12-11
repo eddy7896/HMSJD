@@ -1,7 +1,7 @@
 # AGENTS.md: Hamari Masjid
 
 Purpose: the entry point for every AI session.
-Status: 2026-12-10. Documents, checks and the hub page; **no product code exists**.
+Status: 2026-12-11. Phases 0–1 are built; Phase 2 server and Phase 3 report, print and public page work are in open PRs #15–#20 (PRs #1–#14 merged).
 Approved direction: build the first release as an installable staff web app (`apps/staff-web`, PWA) before moving to Flutter (`apps/mobile`, deferred) ([ADR-0020](documentation/decisions/ADR-0020-staff-web-first.md)).
 
 ## What this is
@@ -24,8 +24,8 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 ## Current reality
 | Exists | Planned (do not assume it exists) |
 |---|---|
-| Project documents and ADRs | `apps/api`, `apps/staff-web`, `apps/public-web`, `apps/mobile` (deferred) |
-| Public GitHub repository (stays public) | `packages/contracts`, `packages/permissions` |
+| `apps/api`, `apps/staff-web`, `apps/public-web` | `apps/mobile` (deferred) |
+| `packages/contracts`, `packages/permissions`, `packages/i18n` | Server deployment, live Postgres drill |
 | Project Hub (private page; data in `documentation/hub`) | Product tests, local stack, server deployment |
 | Drift check, spec evals, golden set, CI, local push guard (`tools`, `evals`, `.github`) | |
 | [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
