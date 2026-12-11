@@ -1,9 +1,11 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerCors, resolveCorsOrigins } from './plugins/cors.ts';
 import { type MembershipLookup, registerAuthGuard } from './plugins/authGuard.ts';
 import { type HouseholdStore, InMemoryHouseholdStore } from './repositories/householdRepository.ts';
 import { type BillPhotoStore, InMemoryBillPhotoStore } from './repositories/billPhotoRepository.ts';
 import { InMemoryLedgerStore, type LedgerStore } from './repositories/ledgerRepository.ts';
 import { InMemoryMemberStore, type MemberStore } from './repositories/memberRepository.ts';
+import { InMemoryReportStore, type ReportStore } from './repositories/reportRepository.ts';
 import { InMemoryPhase2Store, type Phase2Store } from './repositories/phase2Repository.ts';
 import { registerBillPhotoRoutes } from './routes/billPhotos.ts';
 import { registerHealthRoutes } from './routes/health.ts';
@@ -11,6 +13,7 @@ import { registerHouseholdRoutes } from './routes/households.ts';
 import { registerLedgerRoutes } from './routes/ledger.ts';
 import { registerMeRoutes } from './routes/me.ts';
 import { registerMemberRoutes } from './routes/members.ts';
+import { registerReportRoutes } from './routes/reports.ts';
 import { registerPhase2Routes } from './routes/phase2.ts';
 import { DEFAULT_BILL_PHOTO_MAX_BYTES } from './services/billPhotoService.ts';
 import { type BlobStore, InMemoryBlobStore, LocalDiskBlobStore } from './storage/blobStore.ts';
@@ -18,9 +21,11 @@ import { type BlobStore, InMemoryBlobStore, LocalDiskBlobStore } from './storage
 export interface BuildAppOptions {
   nodeEnv?: string;
   allowTestTokens?: boolean;
+  corsAllowedOrigins?: string[];
   memberStore?: MemberStore;
   householdStore?: HouseholdStore;
   ledgerStore?: LedgerStore;
+  reportStore?: ReportStore;
   phase2Store?: Phase2Store;
   billPhotoStore?: BillPhotoStore;
   blobStore?: BlobStore;
@@ -38,6 +43,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const memberStore = options.memberStore ?? new InMemoryMemberStore();
   const householdStore = options.householdStore ?? new InMemoryHouseholdStore();
   const ledgerStore = options.ledgerStore ?? new InMemoryLedgerStore();
+  const reportStore = options.reportStore ?? new InMemoryReportStore();
   const phase2Store = options.phase2Store ?? new InMemoryPhase2Store();
   const billPhotoStore = options.billPhotoStore ?? new InMemoryBillPhotoStore();
   // Development only: BILL_PHOTO_DIR keeps photos on local disk; the real private store is chosen in P4-1.
@@ -53,6 +59,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     logger: nodeEnv !== 'test',
   });
 
+  registerCors(app, options.corsAllowedOrigins ?? resolveCorsOrigins(nodeEnv, process.env.CORS_ALLOWED_ORIGINS));
+
   registerAuthGuard(app, {
     nodeEnv,
     allowTestTokens,
@@ -60,10 +68,11 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   });
 
   await registerHealthRoutes(app);
-  await registerMeRoutes(app);
+  await registerMeRoutes(app, memberStore);
   await registerMemberRoutes(app, memberStore);
   await registerHouseholdRoutes(app, householdStore);
   await registerLedgerRoutes(app, ledgerStore);
+  await registerReportRoutes(app, reportStore, ledgerStore);
   await registerPhase2Routes(app, phase2Store, ledgerStore);
   await registerBillPhotoRoutes(app, {
     photos: billPhotoStore,

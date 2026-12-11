@@ -21,6 +21,18 @@ export const WELFARE_PURPOSES = [
   'emergency',
 ] as const;
 
+export interface TransferView {
+  id: string;
+  fromFundCode: FundCode;
+  toFundCode: FundCode;
+  amountPaise: Paise;
+  reason: string;
+  status: FundTransferRecord['status'];
+  requiredApprovals: 2;
+  approvedCount: number;
+  businessDate: string;
+}
+
 export interface RedactedVoucherView {
   id: string;
   institutionId: string;
@@ -499,4 +511,30 @@ export async function decideFundTransfer(
   });
 
   return updated;
+}
+
+/**
+ * Lists this mosque's fund transfers with approval progress; the creator is never exposed.
+ */
+export async function listTransfersForInstitution(
+  phase2Store: Phase2Store,
+  input: { institutionId: string },
+): Promise<TransferView[]> {
+  const rows = await phase2Store.listTransfers(input.institutionId);
+  const views: TransferView[] = [];
+  for (const t of rows) {
+    const approvals = await phase2Store.listTransferApprovals(input.institutionId, t.id);
+    views.push({
+      id: t.id,
+      fromFundCode: t.fromFundCode,
+      toFundCode: t.toFundCode,
+      amountPaise: t.amountPaise,
+      reason: t.reason,
+      status: t.status,
+      requiredApprovals: 2,
+      approvedCount: approvals.filter((a) => a.decision === 'approved').length,
+      businessDate: t.businessDate,
+    });
+  }
+  return views;
 }
