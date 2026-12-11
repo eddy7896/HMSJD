@@ -269,7 +269,7 @@
       "order": 20,
       "status": "doing",
       "pct": 75,
-      "pr": "#15, pending",
+      "pr": "#15, #26, #27",
       "adr": "",
       "owner": ""
     },
