@@ -39,7 +39,7 @@ Tasks are in [phase0_plan.md](phase0_plan.md).
 |---|---|---|---|---|---|
 | P4-1 | Check AWS storage; set up backups and alerts | L | E-OPS | Owner AWS account | todo |
 | P4-2 | Staging and production on the VPS | L | Deployed from a tag; database port closed | P4-1, domain | todo |
-| P4-3 | Restore drill and incident runbook | M | Restore within 1 day, at most 1 hour lost | P4-2 | todo |
+| P4-3 | Restore drill and incident runbook | M | Restore within 1 day, at most 1 hour lost | P4-2 | doing |
 | P4-4 | SMS billing, limits and registration check | S | Real code arrives; cost recorded | Owner | todo |
 | P4-5 | Lawyer review, retention (OD-11.1) | M | Review recorded; ADR-0011 updated | Owner | todo |
 | P4-6 | Urdu review | M | Strings marked reviewed by a named reader | Owner | todo |

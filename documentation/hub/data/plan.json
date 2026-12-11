@@ -337,9 +337,9 @@
       "phaseName": "Pilot readiness",
       "milestone": "",
       "order": 26,
-      "status": "todo",
-      "pct": 0,
-      "pr": "",
+      "status": "doing",
+      "pct": 20,
+      "pr": "pending",
       "adr": "",
       "owner": ""
     },
