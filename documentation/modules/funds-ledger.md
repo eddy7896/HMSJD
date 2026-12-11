@@ -1,7 +1,7 @@
 # Module: Funds and ledger
 
 Purpose: the plan for funds and ledger.
-Status: plan, nothing built (2026-11-30).
+Status: funds, opening balances, ledger and reversal server merged (PR #13); transfers server in PR #15, transfer list in branch feat/api/p2-5-list-transfers; transfer screens in branch feat/staff-web/p2-5-transfer-screens (2026-12-11). Ledger and balance screens not built.
 
 ## What the owner asked for
 Keep funds separate and corrections visible.

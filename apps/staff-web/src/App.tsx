@@ -1,9 +1,22 @@
+import { hasRight } from '@hmsjd/permissions';
 import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
 import { useEffect, useState } from 'react';
 import { A4ReportPrintView, type PrintableFundRow } from './components/A4ReportPrintView.tsx';
 import { buildCashCountPayload, type CashSourceKind, DENOMINATIONS_PAISE, totalPaise } from './offline/cashCount.ts';
 import { API_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
+import {
+  buildTransferPayload,
+  createTransfer,
+  decideTransfer,
+  DESTINATION_FUNDS,
+  FUND_OPTIONS,
+  listTransfers,
+  SOURCE_FUNDS,
+  type TransferView,
+  transferMessage,
+  transferStatusLabel,
+} from './offline/transfer.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
@@ -24,7 +37,7 @@ const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
 const DEMO_ACCOUNT_UID = 'local-staff-user';
 const DEMO_INSTITUTION_ID = '11111111-1111-4111-8111-111111111111';
 
-type ActiveTab = 'chanda' | 'cash' | 'vouchers' | 'report';
+type ActiveTab = 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'report';
 
 const CASH_ERRORS = {
   WITNESSES_REQUIRED: 'Enter the recorder and both witnesses.',
@@ -88,6 +101,14 @@ export function App() {
   const [voucherError, setVoucherError] = useState('');
   const [vouchers, setVouchers] = useState<VoucherView[]>([]);
   const [voucherListMessage, setVoucherListMessage] = useState('');
+
+  // Fund transfer state (P2-5)
+  const [transferFrom, setTransferFrom] = useState('general');
+  const [transferTo, setTransferTo] = useState('property_income');
+  const [transferRupees, setTransferRupees] = useState('');
+  const [transferReason, setTransferReason] = useState('');
+  const [transfers, setTransfers] = useState<TransferView[]>([]);
+  const [transferMsg, setTransferMsg] = useState('');
 
   // Cash count form state (P2-1)
   const [cashSource, setCashSource] = useState<CashSourceKind>('jummah');
@@ -292,6 +313,58 @@ export function App() {
     await handleRefreshVouchers();
   }
 
+  async function handleRefreshTransfers() {
+    if (!session) {
+      setTransferMsg(transferMessage('SIGNED_OUT'));
+      return;
+    }
+    const r = await listTransfers(API_BASE_URL, session);
+    if (!r.ok) {
+      setTransferMsg(transferMessage(r.reason));
+      return;
+    }
+    setTransfers(r.transfers);
+    setTransferMsg(r.transfers.length === 0 ? 'No transfers yet.' : '');
+  }
+
+  async function handleCreateTransfer(event: React.FormEvent) {
+    event.preventDefault();
+    const built = buildTransferPayload({
+      fromFundCode: transferFrom,
+      toFundCode: transferTo,
+      rupees: transferRupees,
+      reason: transferReason,
+      businessDate: todayIso,
+    });
+    if (!built.ok) {
+      setTransferMsg(transferMessage(built.code));
+      return;
+    }
+    if (!session) {
+      setTransferMsg(transferMessage('SIGNED_OUT'));
+      return;
+    }
+    const r = await createTransfer(API_BASE_URL, session, built.payload);
+    if (!r.ok) {
+      setTransferMsg(transferMessage(r.reason));
+      return;
+    }
+    setTransferRupees('');
+    setTransferReason('');
+    await handleRefreshTransfers();
+    setTransferMsg('Transfer created. It needs two approvals from other people.');
+  }
+
+  async function handleDecideTransfer(id: string, decision: 'approved' | 'rejected') {
+    if (!session) return;
+    const r = await decideTransfer(API_BASE_URL, session, id, decision);
+    if (!r.ok) {
+      setTransferMsg(transferMessage(r.reason));
+      return;
+    }
+    await handleRefreshTransfers();
+  }
+
   async function handleSyncNow() {
     if (!session?.institutionId) {
       setSyncMessage('Not signed in to a mosque yet: items stay saved on this phone and will send after sign-in.');
@@ -400,6 +473,13 @@ export function App() {
               onClick={() => setActiveTab('vouchers')}
             >
               {locale === 'ur' ? 'واؤچرز' : 'Vouchers'}
+            </button>
+            <button
+              type="button"
+              className={activeTab === 'transfers' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('transfers')}
+            >
+              {locale === 'ur' ? 'فنڈ منتقلی' : 'Transfers'}
             </button>
             <button
               type="button"
@@ -689,6 +769,105 @@ export function App() {
                               Approve
                             </button>{' '}
                             <button type="button" className="btn" onClick={() => handleDecide(v.id, 'rejected')}>
+                              Reject
+                            </button>
+                          </span>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          )}
+
+          {activeTab === 'transfers' && (
+            <>
+              {hasRight(session?.role ?? '', 'record_money_create_vouchers') && (
+                <section className="card">
+                  <h2>{locale === 'ur' ? 'فنڈ منتقلی' : 'Move money between funds'}</h2>
+                  <p className="hint">
+                    Needs two approvals from other people. Restricted funds (Zakat, Sadaqat, Fitr, Imdad, Capital)
+                    cannot send money out. Needs the internet.
+                  </p>
+                  <form onSubmit={handleCreateTransfer} className="field-group">
+                    <label htmlFor="transfer-from">From</label>
+                    <select
+                      id="transfer-from"
+                      className="field-input"
+                      value={transferFrom}
+                      onChange={(e) => setTransferFrom(e.target.value)}
+                    >
+                      {FUND_OPTIONS.filter((f) => SOURCE_FUNDS.includes(f.code)).map((f) => (
+                        <option key={f.code} value={f.code}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                    <label htmlFor="transfer-to">To</label>
+                    <select
+                      id="transfer-to"
+                      className="field-input"
+                      value={transferTo}
+                      onChange={(e) => setTransferTo(e.target.value)}
+                    >
+                      {FUND_OPTIONS.filter((f) => DESTINATION_FUNDS.includes(f.code)).map((f) => (
+                        <option key={f.code} value={f.code}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                    <label htmlFor="transfer-amount">Amount (INR)</label>
+                    <input
+                      id="transfer-amount"
+                      inputMode="decimal"
+                      className="field-input"
+                      value={transferRupees}
+                      onChange={(e) => setTransferRupees(e.target.value)}
+                    />
+                    <label htmlFor="transfer-reason">Reason</label>
+                    <input
+                      id="transfer-reason"
+                      className="field-input"
+                      value={transferReason}
+                      onChange={(e) => setTransferReason(e.target.value)}
+                    />
+                    <button type="submit" className="btn btn-primary">
+                      Create transfer
+                    </button>
+                  </form>
+                </section>
+              )}
+
+              <section className="card">
+                <h2>{locale === 'ur' ? 'منظوری' : 'Transfer approvals'}</h2>
+                <button type="button" className="btn" onClick={handleRefreshTransfers}>
+                  Refresh from server
+                </button>
+                {transferMsg && <p role="status">{transferMsg}</p>}
+                <ul className="queue-list">
+                  {transfers.map((t) => (
+                    <li key={t.id} className="queue-item">
+                      <span>
+                        {formatInrPaise(t.amountPaise)} · {t.fromFundCode} → {t.toFundCode} · {t.reason}
+                      </span>
+                      <span className="status-pill">
+                        {transferStatusLabel(t.status, t.approvedCount, t.requiredApprovals)}
+                      </span>
+                      {t.status === 'awaiting_approval' &&
+                        canDecideVouchers(session?.role, session?.canApproveVouchers) && (
+                          <span>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              onClick={() => handleDecideTransfer(t.id, 'approved')}
+                            >
+                              Approve
+                            </button>{' '}
+                            <button
+                              type="button"
+                              className="btn"
+                              onClick={() => handleDecideTransfer(t.id, 'rejected')}
+                            >
                               Reject
                             </button>
                           </span>
