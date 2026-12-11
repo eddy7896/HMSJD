@@ -1,7 +1,7 @@
 # AGENTS.md: Hamari Masjid
 
 Purpose: the entry point for every AI session.
-Status: 2026-12-11. Phase 0–1 foundations and Phase 2 server routes are built; PRs #1–#14 merged, PR #15 open.
+Status: 2026-12-11. Phase 0–1 foundations are built; Phase 2 and Phase 3 are partly built (API routes, staff-web screens, public page); PRs #1–#30 merged.
 Approved direction: build the first release as an installable staff web app (`apps/staff-web`, PWA) before moving to Flutter (`apps/mobile`, deferred) ([ADR-0020](documentation/decisions/ADR-0020-staff-web-first.md)).
 
 ## What this is
