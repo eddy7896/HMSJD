@@ -46,7 +46,8 @@ Need Node 26.13.1 (`nvm use` reads `.nvmrc`) and pnpm 12.18.0. Run `pnpm install
 - `git config core.hooksPath tools/hooks`: turn on the local push guard (once per clone)
 - Grade an agent's answers: `node evals/grade-answers.mjs evals/hallucination-golden.json <answers.json>`
 
-`build` and the local stack command are planned (task P0-5).
+- `npm run build`: build all workspace packages and apps (`pnpm -r build`)
+- `npm run dev`: start PostgreSQL (if Docker is running) and all apps (`api` on `:3001`, `staff-web` on `:5173`, `public-web` on `:3000`) via `tools/dev/run-all.mjs`
 
 ## Non-negotiable rules
 All code also follows the [code rules](documentation/code_rules.md) (approved by the owner, 2026-12-01).
