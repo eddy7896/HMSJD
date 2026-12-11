@@ -2,11 +2,12 @@ import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
 import { useEffect, useState } from 'react';
 import { A4ReportPrintView, type PrintableFundRow } from './components/A4ReportPrintView.tsx';
 import { buildCashCountPayload, type CashSourceKind, DENOMINATIONS_PAISE, totalPaise } from './offline/cashCount.ts';
-import { API_BASE_URL, getIdToken } from './config.ts';
+import { API_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
+import { claimInvites, createDevSession, type Session } from './offline/session.ts';
 import { OfflineQueue, type QueueItem } from './offline/syncQueue.ts';
 
 const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
@@ -22,7 +23,25 @@ const CASH_ERRORS = {
   NO_CASH: 'Enter at least one note or coin count.',
 } as const;
 
+const SESSION_KEY = 'hmsjd_staff_session_v1';
+
+function loadSession(): Session | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as Session) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function App() {
+  const [session, setSession] = useState<Session | null>(loadSession);
+  const [devPhone, setDevPhone] = useState('');
+  const [signInMessage, setSignInMessage] = useState('');
+  // Without a sign-in the app stays in offline demo mode with the sample account.
+  const accountUid = session?.uid ?? DEMO_ACCOUNT_UID;
+  const institutionId = session?.institutionId ?? DEMO_INSTITUTION_ID;
+
   const [locale, setLocale] = useState<Locale>('en');
   const [activeTab, setActiveTab] = useState<ActiveTab>('chanda');
   const [pin, setPin] = useState('');
@@ -69,10 +88,30 @@ export function App() {
   }, [locale, direction]);
 
   async function persistQueue(nextQueue: OfflineQueue, activePin: string) {
-    const allItems = nextQueue.listForAccount(DEMO_ACCOUNT_UID, DEMO_INSTITUTION_ID);
+    const allItems = nextQueue.listForAccount(accountUid, institutionId);
     const envelope = await encryptWithPin(activePin, allItems);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
     setItems(allItems);
+  }
+
+  async function handleDevSignIn(event: React.FormEvent) {
+    event.preventDefault();
+    setSignInMessage('');
+    const phone = devPhone.trim();
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+      setSignInMessage('Enter the phone number with country code, for example +91…');
+      return;
+    }
+    const dev = createDevSession({ uid: `dev-${phone}`, phoneE164: phone, isDev: import.meta.env.DEV });
+    const claimed = await claimInvites(API_BASE_URL, dev);
+    if (!claimed.ok) {
+      setSignInMessage(`Sign-in failed: ${claimed.reason}`);
+      return;
+    }
+    const next = { ...dev, institutionId: claimed.institutionId };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    setSession(next);
+    setSignInMessage(`Signed in as ${claimed.role}.`);
   }
 
   async function handleUnlock(event: React.FormEvent) {
@@ -85,7 +124,7 @@ export function App() {
         const restored = await decryptWithPin<QueueItem[]>(pin, envelope);
         const restoredQueue = new OfflineQueue(restored);
         setQueue(restoredQueue);
-        setItems(restoredQueue.listForAccount(DEMO_ACCOUNT_UID, DEMO_INSTITUTION_ID));
+        setItems(restoredQueue.listForAccount(accountUid, institutionId));
       } else {
         await persistQueue(queue, pin);
       }
@@ -99,8 +138,8 @@ export function App() {
     event.preventDefault();
     if (!headName.trim() || !lane.trim() || !houseOrLandmark.trim()) return;
     queue.enqueue({
-      accountUid: DEMO_ACCOUNT_UID,
-      institutionId: DEMO_INSTITUTION_ID,
+      accountUid: accountUid,
+      institutionId: institutionId,
       kind: 'household_create',
       payload: {
         headName: headName.trim(),
@@ -118,8 +157,8 @@ export function App() {
     const paise = parseRupeesToPaise(rupeesInput);
     if (!paise) return;
     queue.enqueue({
-      accountUid: DEMO_ACCOUNT_UID,
-      institutionId: DEMO_INSTITUTION_ID,
+      accountUid: accountUid,
+      institutionId: institutionId,
       kind: 'chanda_record',
       payload: {
         fundCode,
@@ -160,8 +199,8 @@ export function App() {
     }
     setCashError('');
     queue.enqueue({
-      accountUid: DEMO_ACCOUNT_UID,
-      institutionId: DEMO_INSTITUTION_ID,
+      accountUid: accountUid,
+      institutionId: institutionId,
       kind: 'cash_count',
       payload: result.payload,
     });
@@ -173,21 +212,21 @@ export function App() {
   }
 
   async function handleSyncNow() {
-    if (!(await getIdToken())) {
-      setSyncMessage('Not signed in yet: items stay saved on this phone and will send once sign-in is set up.');
+    if (!session?.institutionId) {
+      setSyncMessage('Not signed in to a mosque yet: items stay saved on this phone and will send after sign-in.');
       return;
     }
     const result = await queue.syncPending(
-      DEMO_ACCOUNT_UID,
-      DEMO_INSTITUTION_ID,
-      createApiSender({ baseUrl: API_BASE_URL, getToken: getIdToken }),
+      accountUid,
+      institutionId,
+      createApiSender({ baseUrl: API_BASE_URL, getToken: async () => session?.token ?? null }),
     );
     await persistQueue(queue, pin);
     const left = result.filter((i) => i.status !== 'synced').length;
     setSyncMessage(left === 0 ? 'All items sent.' : `${left} item(s) not sent yet. They are kept safely.`);
   }
 
-  const unsent = queue.getUnsentSummary(DEMO_ACCOUNT_UID, DEMO_INSTITUTION_ID);
+  const unsent = queue.getUnsentSummary(accountUid, institutionId);
   const sampleReportRows: PrintableFundRow[] = [
     {
       fundCode: 'general',
@@ -213,6 +252,30 @@ export function App() {
           {locale === 'en' ? t('ur', 'lang.urdu') : t('en', 'lang.english')}
         </button>
       </header>
+
+      {!unlocked && import.meta.env.DEV && (
+        <section className="card">
+          <h2>Sign in (development only)</h2>
+          {session?.institutionId ? (
+            <p role="status">Signed in. Items will send to the API.</p>
+          ) : (
+            <form onSubmit={handleDevSignIn} className="field-group">
+              <label htmlFor="dev-phone">Invited phone number</label>
+              <input
+                id="dev-phone"
+                inputMode="tel"
+                className="field-input"
+                value={devPhone}
+                onChange={(e) => setDevPhone(e.target.value)}
+              />
+              <button type="submit" className="btn">
+                Sign in
+              </button>
+            </form>
+          )}
+          {signInMessage && <p role="status">{signInMessage}</p>}
+        </section>
+      )}
 
       {!unlocked ? (
         <section className="card">
