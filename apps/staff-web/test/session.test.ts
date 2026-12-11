@@ -24,7 +24,7 @@ test('P1-1: claimInvites posts with the token and returns the first membership i
   const f = fakeFetch(200, { memberships: [{ institutionId: IID, role: 'TREASURER' }] });
   const session: Session = { uid: 'u1', token: 'test:u1|+910000000001', institutionId: null };
   const r = await claimInvites('https://api.test', session, f.impl);
-  assert.deepEqual(r, { ok: true, institutionId: IID, role: 'TREASURER' });
+  assert.deepEqual(r, { ok: true, institutionId: IID, role: 'TREASURER', canApproveVouchers: false });
   assert.equal(f.calls[0].url, 'https://api.test/api/v1/auth/claim-invites');
   assert.equal((f.calls[0].init.headers as Record<string, string>).Authorization, 'Bearer test:u1|+910000000001');
 });
@@ -60,6 +60,7 @@ test('P1-1: returning member with no pending invite falls back to /me/membership
     ok: true,
     institutionId: IID,
     role: 'president',
+    canApproveVouchers: false,
   });
   assert.deepEqual(urls, ['https://api.test/api/v1/auth/claim-invites', 'https://api.test/api/v1/me/memberships']);
 });

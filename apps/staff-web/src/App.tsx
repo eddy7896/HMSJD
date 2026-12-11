@@ -7,6 +7,16 @@ import { createApiSender } from './offline/apiSender.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
+import {
+  buildVoucherPayload,
+  canDecideVouchers,
+  decideVoucher,
+  decisionMessage,
+  listVouchers,
+  statusLabel,
+  type VoucherView,
+  WELFARE_PURPOSES,
+} from './offline/voucher.ts';
 import { claimInvites, createDevSession, type Session } from './offline/session.ts';
 import { OfflineQueue, type QueueItem } from './offline/syncQueue.ts';
 
@@ -33,6 +43,13 @@ function loadSession(): Session | null {
     return null;
   }
 }
+
+const VOUCHER_ERRORS = {
+  INVALID_MONEY: 'Enter the amount in rupees, for example 1200 or 1200.50.',
+  PURPOSE_REQUIRED: 'Enter what the money is for.',
+  BILL_PHOTO_REQUIRED: 'A bill photo reference is required.',
+  INVALID_WELFARE_PURPOSE: 'Welfare vouchers must use one of the listed purposes.',
+} as const;
 
 export function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
@@ -64,6 +81,13 @@ export function App() {
   const [voucherPurpose, setVoucherPurpose] = useState('');
   const [voucherRupees, setVoucherRupees] = useState('');
   const [voucherPaid, setVoucherPaid] = useState(false);
+  const [voucherFund, setVoucherFund] = useState('general');
+  const [voucherWelfare, setVoucherWelfare] = useState(false);
+  const [voucherBeneficiary, setVoucherBeneficiary] = useState('');
+  const [voucherBillRef, setVoucherBillRef] = useState('');
+  const [voucherError, setVoucherError] = useState('');
+  const [vouchers, setVouchers] = useState<VoucherView[]>([]);
+  const [voucherListMessage, setVoucherListMessage] = useState('');
 
   // Cash count form state (P2-1)
   const [cashSource, setCashSource] = useState<CashSourceKind>('jummah');
@@ -108,7 +132,12 @@ export function App() {
       setSignInMessage(`Sign-in failed: ${claimed.reason}`);
       return;
     }
-    const next = { ...dev, institutionId: claimed.institutionId };
+    const next = {
+      ...dev,
+      institutionId: claimed.institutionId,
+      role: claimed.role,
+      canApproveVouchers: claimed.canApproveVouchers,
+    };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     setSession(next);
     setSignInMessage(`Signed in as ${claimed.role}.`);
@@ -209,6 +238,58 @@ export function App() {
     setRecorderName('');
     setWitness1Name('');
     setWitness2Name('');
+  }
+
+  async function handleSaveVoucher(event: React.FormEvent) {
+    event.preventDefault();
+    const result = buildVoucherPayload({
+      fundCode: voucherFund,
+      rupees: voucherRupees,
+      purpose: voucherPurpose,
+      isWelfare: voucherWelfare,
+      beneficiaryName: voucherBeneficiary,
+      billPhotoRef: voucherBillRef,
+      paid: voucherPaid,
+      businessDate: todayIso,
+    });
+    if (!result.ok) {
+      setVoucherError(VOUCHER_ERRORS[result.code]);
+      return;
+    }
+    setVoucherError('');
+    queue.enqueue({ accountUid, institutionId, kind: 'voucher_create', payload: result.payload });
+    await persistQueue(queue, pin);
+    setVoucherPurpose('');
+    setVoucherRupees('');
+    setVoucherPaid(false);
+    setVoucherWelfare(false);
+    setVoucherBeneficiary('');
+    setVoucherBillRef('');
+  }
+
+  async function handleRefreshVouchers() {
+    if (!session) {
+      setVoucherListMessage('Sign in to see vouchers from the server.');
+      return;
+    }
+    const r = await listVouchers(API_BASE_URL, session);
+    if (!r.ok) {
+      setVoucherListMessage(decisionMessage(r.reason));
+      return;
+    }
+    setVouchers(r.vouchers);
+    setVoucherListMessage(r.vouchers.length === 0 ? 'No vouchers yet.' : '');
+  }
+
+  async function handleDecide(voucherId: string, decision: 'approved' | 'rejected') {
+    if (!session) return;
+    const r = await decideVoucher(API_BASE_URL, session, voucherId, decision, undefined);
+    if (!r.ok) {
+      setVoucherListMessage(decisionMessage(r.reason));
+      return;
+    }
+    setVoucherListMessage('');
+    await handleRefreshVouchers();
   }
 
   async function handleSyncNow() {
@@ -344,9 +425,11 @@ export function App() {
                       <span>
                         {item.kind === 'chanda_record'
                           ? `Chanda ${formatInrPaise(Number(item.payload.amountPaise))}`
-                          : item.kind === 'cash_count'
-                            ? `Cash count (${String(item.payload.sourceKind)})`
-                            : `Household: ${String(item.payload.headName)}`}
+                          : item.kind === 'voucher_create'
+                            ? `Voucher ${formatInrPaise(Number(item.payload.amountPaise))}`
+                            : item.kind === 'cash_count'
+                              ? `Cash count (${String(item.payload.sourceKind)})`
+                              : `Household: ${String(item.payload.headName)}`}
                       </span>
                       <span className="status-pill">
                         {item.status === 'waiting'
@@ -498,38 +581,123 @@ export function App() {
           )}
 
           {activeTab === 'vouchers' && (
-            <section className="card">
-              <h2>New voucher (P2-4)</h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                }}
-                className="field-group"
-              >
-                <label htmlFor="voucher-purpose">Purpose</label>
-                <input
-                  id="voucher-purpose"
-                  className="field-input"
-                  value={voucherPurpose}
-                  onChange={(e) => setVoucherPurpose(e.target.value)}
-                />
-                <label htmlFor="voucher-amount">Amount (INR)</label>
-                <input
-                  id="voucher-amount"
-                  inputMode="decimal"
-                  className="field-input"
-                  value={voucherRupees}
-                  onChange={(e) => setVoucherRupees(e.target.value)}
-                />
-                <label>
-                  <input type="checkbox" checked={voucherPaid} onChange={(e) => setVoucherPaid(e.target.checked)} />{' '}
-                  Already paid
-                </label>
-                <button type="submit" className="btn btn-primary">
-                  Save voucher draft
+            <>
+              <section className="card">
+                <h2>{locale === 'ur' ? 'نیا واؤچر' : 'New voucher'}</h2>
+                <form onSubmit={handleSaveVoucher} className="field-group">
+                  <label htmlFor="voucher-fund">Fund</label>
+                  <select
+                    id="voucher-fund"
+                    className="field-input"
+                    value={voucherFund}
+                    onChange={(e) => setVoucherFund(e.target.value)}
+                  >
+                    <option value="general">General</option>
+                    <option value="zakat">Zakat</option>
+                    <option value="sadaqat">Sadaqat</option>
+                    <option value="fitr">Fitr</option>
+                    <option value="imdad">Imdad</option>
+                  </select>
+                  <label htmlFor="voucher-amount">Amount (INR)</label>
+                  <input
+                    id="voucher-amount"
+                    inputMode="decimal"
+                    className="field-input"
+                    value={voucherRupees}
+                    onChange={(e) => setVoucherRupees(e.target.value)}
+                  />
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={voucherWelfare}
+                      onChange={(e) => setVoucherWelfare(e.target.checked)}
+                    />{' '}
+                    Welfare payment
+                  </label>
+                  <label htmlFor="voucher-purpose">Purpose</label>
+                  {voucherWelfare ? (
+                    <select
+                      id="voucher-purpose"
+                      className="field-input"
+                      value={voucherPurpose}
+                      onChange={(e) => setVoucherPurpose(e.target.value)}
+                    >
+                      <option value="">Choose…</option>
+                      {WELFARE_PURPOSES.map((p) => (
+                        <option key={p} value={p}>
+                          {p.replace('_', ' ')}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id="voucher-purpose"
+                      className="field-input"
+                      value={voucherPurpose}
+                      onChange={(e) => setVoucherPurpose(e.target.value)}
+                    />
+                  )}
+                  <label htmlFor="voucher-beneficiary">Paid to (name)</label>
+                  <input
+                    id="voucher-beneficiary"
+                    className="field-input"
+                    value={voucherBeneficiary}
+                    onChange={(e) => setVoucherBeneficiary(e.target.value)}
+                  />
+                  <label htmlFor="voucher-bill">Bill photo reference</label>
+                  <input
+                    id="voucher-bill"
+                    className="field-input"
+                    value={voucherBillRef}
+                    onChange={(e) => setVoucherBillRef(e.target.value)}
+                  />
+                  <p className="hint">Photo upload is not built yet (P2-3). Enter the bill number for now.</p>
+                  <label>
+                    <input type="checkbox" checked={voucherPaid} onChange={(e) => setVoucherPaid(e.target.checked)} />{' '}
+                    Already paid
+                  </label>
+                  {voucherError && <p role="alert">{voucherError}</p>}
+                  <button type="submit" className="btn btn-primary">
+                    Save voucher offline
+                  </button>
+                </form>
+              </section>
+
+              <section className="card">
+                <h2>{locale === 'ur' ? 'منظوری' : 'Approvals'}</h2>
+                <button type="button" className="btn" onClick={handleRefreshVouchers}>
+                  Refresh from server
                 </button>
-              </form>
-            </section>
+                {voucherListMessage && <p role="status">{voucherListMessage}</p>}
+                <ul className="queue-list">
+                  {vouchers.map((v) => (
+                    <li key={v.id} className="queue-item">
+                      <span>
+                        {formatInrPaise(v.amountPaise)} · {v.purpose}
+                        {v.beneficiaryName ? ` · ${v.beneficiaryName}` : ''}
+                        {v.status === 'awaiting_approval' ? ` · needs ${v.requiredApprovals} approval(s)` : ''}
+                      </span>
+                      <span className="status-pill">{statusLabel(v.status)}</span>
+                      {v.status === 'awaiting_approval' &&
+                        canDecideVouchers(session?.role, session?.canApproveVouchers) && (
+                          <span>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              onClick={() => handleDecide(v.id, 'approved')}
+                            >
+                              Approve
+                            </button>{' '}
+                            <button type="button" className="btn" onClick={() => handleDecide(v.id, 'rejected')}>
+                              Reject
+                            </button>
+                          </span>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
           )}
 
           {activeTab === 'report' && (

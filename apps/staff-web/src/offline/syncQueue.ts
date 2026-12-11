@@ -3,7 +3,7 @@
  */
 
 export type SyncStatus = 'waiting' | 'synced' | 'needs_attention';
-export type QueueKind = 'household_create' | 'chanda_record' | 'cash_count';
+export type QueueKind = 'household_create' | 'chanda_record' | 'cash_count' | 'voucher_create';
 
 export interface QueueItem {
   id: string;
