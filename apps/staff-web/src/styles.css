@@ -159,3 +159,8 @@ body {
   font-size: 0.875rem;
   opacity: 0.8;
 }
+
+.bill-image {
+  max-width: 100%;
+  height: auto;
+}

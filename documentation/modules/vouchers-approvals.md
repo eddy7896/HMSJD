@@ -1,7 +1,7 @@
 # Module: Vouchers and approvals
 
 Purpose: the plan for vouchers and approvals.
-Status: server in PR #15; staff-web voucher entry (offline) and approve/reject screens built on branch feat/staff-web/p2-4-voucher-screens, not merged (2026-12-11). Bill photo upload (P2-3), fund transfer screens and a voucher detail view not built.
+Status: server in PR #15; bill photo storage, upload and access in PR #28; photo capture, encrypted phone storage and upload on send in branch feat/staff-web/p2-3-bill-photo-capture; voucher screens in PR #25 (2026-12-11). Not merged. Real private object storage (AWS S3 Mumbai, ADR-0015) is chosen in P4-1.
 
 ## What the owner asked for
 Record expenses with bill photos and approvals.

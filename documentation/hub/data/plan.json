@@ -242,8 +242,8 @@
       "milestone": "",
       "order": 18,
       "status": "doing",
-      "pct": 40,
-      "pr": "#28",
+      "pct": 75,
+      "pr": "#28, pending",
       "adr": "",
       "owner": ""
     },

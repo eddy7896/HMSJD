@@ -25,6 +25,7 @@ export interface VoucherView {
   purpose: string;
   isWelfare: boolean;
   beneficiaryName: string | null;
+  billPhotoRef?: string | null;
   paid: boolean;
   status: VoucherStatus;
   requiredApprovals: 1 | 2;
@@ -38,6 +39,8 @@ export interface VoucherInput {
   isWelfare: boolean;
   beneficiaryName: string;
   billPhotoRef: string;
+  /** Id of a photo held in the phone's photo vault; the sender uploads it and fills in the reference. */
+  billPhotoLocalId?: string;
   paid: boolean;
   businessDate: string;
 }
@@ -49,6 +52,7 @@ export type VoucherPayload = {
   isWelfare: boolean;
   beneficiaryName: string | null;
   billPhotoRef: string;
+  billPhotoLocalId?: string;
   paid: boolean;
   businessDate: string;
 };
@@ -66,7 +70,8 @@ export function buildVoucherPayload(input: VoucherInput): VoucherBuildResult {
     return { ok: false, code: 'INVALID_WELFARE_PURPOSE' };
   }
   const billPhotoRef = input.billPhotoRef.trim();
-  if (!billPhotoRef) return { ok: false, code: 'BILL_PHOTO_REQUIRED' };
+  const billPhotoLocalId = input.billPhotoLocalId?.trim() || undefined;
+  if (!billPhotoRef && !billPhotoLocalId) return { ok: false, code: 'BILL_PHOTO_REQUIRED' };
   return {
     ok: true,
     payload: {
@@ -76,6 +81,7 @@ export function buildVoucherPayload(input: VoucherInput): VoucherBuildResult {
       isWelfare: input.isWelfare,
       beneficiaryName: input.beneficiaryName.trim() || null,
       billPhotoRef,
+      ...(billPhotoLocalId ? { billPhotoLocalId } : {}),
       paid: input.paid,
       businessDate: input.businessDate,
     },
@@ -177,4 +183,32 @@ export async function decideVoucher(
     fetchImpl,
   );
   return r.ok ? { ok: true, voucher: r.body.voucher as VoucherView } : r;
+}
+
+/** Fetches a bill photo for display; the API checks the role and the mosque. */
+export async function fetchBillPhoto(
+  baseUrl: string,
+  session: Session,
+  ref: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true; blob: Blob } | { ok: false; reason: string }> {
+  if (!session.institutionId) return { ok: false, reason: 'SIGNED_OUT' };
+  let response: Response;
+  try {
+    response = await fetchImpl(`${baseUrl}/api/v1/bill-photos/${encodeURIComponent(ref)}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${session.token}`, 'x-institution-id': session.institutionId },
+    });
+  } catch {
+    return { ok: false, reason: 'NETWORK' };
+  }
+  if (response.ok) return { ok: true, blob: await response.blob() };
+  let code = `HTTP_${response.status}`;
+  try {
+    const body = (await response.json()) as { code?: unknown };
+    if (typeof body.code === 'string') code = body.code;
+  } catch {
+    // keep the HTTP status
+  }
+  return { ok: false, reason: code };
 }
