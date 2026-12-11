@@ -2,6 +2,8 @@ import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
 import { useEffect, useState } from 'react';
 import { A4ReportPrintView, type PrintableFundRow } from './components/A4ReportPrintView.tsx';
 import { buildCashCountPayload, type CashSourceKind, DENOMINATIONS_PAISE, totalPaise } from './offline/cashCount.ts';
+import { API_BASE_URL, getIdToken } from './config.ts';
+import { createApiSender } from './offline/apiSender.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
@@ -52,6 +54,8 @@ export function App() {
   const [witness1Name, setWitness1Name] = useState('');
   const [witness2Name, setWitness2Name] = useState('');
   const [cashError, setCashError] = useState('');
+
+  const [syncMessage, setSyncMessage] = useState('');
 
   const direction = getDirection(locale);
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -168,6 +172,21 @@ export function App() {
     setWitness2Name('');
   }
 
+  async function handleSyncNow() {
+    if (!(await getIdToken())) {
+      setSyncMessage('Not signed in yet: items stay saved on this phone and will send once sign-in is set up.');
+      return;
+    }
+    const result = await queue.syncPending(
+      DEMO_ACCOUNT_UID,
+      DEMO_INSTITUTION_ID,
+      createApiSender({ baseUrl: API_BASE_URL, getToken: getIdToken }),
+    );
+    await persistQueue(queue, pin);
+    const left = result.filter((i) => i.status !== 'synced').length;
+    setSyncMessage(left === 0 ? 'All items sent.' : `${left} item(s) not sent yet. They are kept safely.`);
+  }
+
   const unsent = queue.getUnsentSummary(DEMO_ACCOUNT_UID, DEMO_INSTITUTION_ID);
   const sampleReportRows: PrintableFundRow[] = [
     {
@@ -252,6 +271,10 @@ export function App() {
               <section className="card">
                 <h2>Sync queue</h2>
                 <p>Unsent items: {unsent.count}</p>
+                <button type="button" className="btn" onClick={handleSyncNow} disabled={unsent.count === 0}>
+                  Send now
+                </button>
+                {syncMessage && <p role="status">{syncMessage}</p>}
                 <ul className="queue-list">
                   {items.map((item) => (
                     <li key={item.id} className="queue-item">
