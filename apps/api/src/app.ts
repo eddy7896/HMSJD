@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerCors, resolveCorsOrigins } from './plugins/cors.ts';
 import { type MembershipLookup, registerAuthGuard } from './plugins/authGuard.ts';
 import { type HouseholdStore, InMemoryHouseholdStore } from './repositories/householdRepository.ts';
 import { InMemoryLedgerStore, type LedgerStore } from './repositories/ledgerRepository.ts';
@@ -16,6 +17,7 @@ import { registerPhase2Routes } from './routes/phase2.ts';
 export interface BuildAppOptions {
   nodeEnv?: string;
   allowTestTokens?: boolean;
+  corsAllowedOrigins?: string[];
   memberStore?: MemberStore;
   householdStore?: HouseholdStore;
   ledgerStore?: LedgerStore;
@@ -43,6 +45,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     logger: nodeEnv !== 'test',
   });
 
+  registerCors(app, options.corsAllowedOrigins ?? resolveCorsOrigins(nodeEnv, process.env.CORS_ALLOWED_ORIGINS));
+
   registerAuthGuard(app, {
     nodeEnv,
     allowTestTokens,
@@ -50,7 +54,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   });
 
   await registerHealthRoutes(app);
-  await registerMeRoutes(app);
+  await registerMeRoutes(app, memberStore);
   await registerMemberRoutes(app, memberStore);
   await registerHouseholdRoutes(app, householdStore);
   await registerLedgerRoutes(app, ledgerStore);
