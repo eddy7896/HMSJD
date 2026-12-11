@@ -7,7 +7,9 @@
     "build": "tsc -p tsconfig.json",
     "dev": "node --watch --experimental-strip-types src/server.ts",
     "start": "node dist/server.js",
-    "test": "node --test --experimental-strip-types test/**/*.test.ts"
+    "test": "node --test --experimental-strip-types test/**/*.test.ts",
+    "migrate": "node --experimental-strip-types src/cli/migrate.ts",
+    "test:pg": "node --test --experimental-strip-types test/pg_stores.test.ts"
   },
   "dependencies": {
     "@hmsjd/contracts": "workspace:*",
