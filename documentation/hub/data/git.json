@@ -7,7 +7,7 @@
     },
     {
       "tone": "warn",
-      "text": "Thirteen pull requests are open for owner review: #15 to #27. Staff-web PRs #21, #23, #24, #25 and #27 are stacked on each other and on #20; #26 (transfer list, API) is stacked on #15; #22 is independent."
+      "text": "Fourteen pull requests are open for owner review: #15 to #28. Staff-web PRs #21, #23, #24, #25 and #27 are stacked on each other and on #20; API PRs #26 and #28 are stacked on #15; #22 is independent."
     },
     {
       "tone": "bad",
@@ -113,9 +113,23 @@
       "purpose": "Open pull request 27 (stacked on #25)",
       "ahead": 1,
       "behind": 0
+    },
+    {
+      "name": "feat/api/p2-3-bill-photos",
+      "owner": "agent",
+      "purpose": "Open pull request 28 (stacked on #15)",
+      "ahead": 1,
+      "behind": 0
     }
   ],
   "ledger": [
+    {
+      "pr": "#28",
+      "title": "feat(api): P2-3 private bill photo upload and access",
+      "state": "open",
+      "branch": "feat/api/p2-3-bill-photos",
+      "task": "P2-3"
+    },
     {
       "pr": "#27",
       "title": "feat(staff-web): P2-5 fund transfer create, list and approve screens",
@@ -313,7 +327,8 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge open pull requests 15 to 27. Staff-web stack: #20, then #21, then #23, then #24, then #25, then #27; after each merge retarget the next PR to main. API: #15 first, then #26. #22 is independent and can merge any time.",
+    "Review and merge open pull requests 15 to 28. Staff-web stack: #20, then #21, then #23, then #24, then #25, then #27; after each merge retarget the next PR to main. API: #15 first, then #26 and #28. #22 is independent and can merge any time.",
+    "Confirm the proposed bill photo storage access method (API streams the photo; see the vouchers module document).",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
