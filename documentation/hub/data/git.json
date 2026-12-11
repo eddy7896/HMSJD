@@ -7,7 +7,7 @@
     },
     {
       "tone": "warn",
-      "text": "Seven pull requests are open for owner review: #15 (Phase 2 server), #16 (hub refresh), #17 (monthly reports API), #18 (public report page), #19 (npm run dev/build), #20 (A4 print, receipt/Hijri, voucher draft tab), #21 (cash count screen, stacked on #20)."
+      "text": "Ten pull requests are open for owner review: #15 (Phase 2 server), #16 (hub refresh), #17 (monthly reports API), #18 (public report page), #19 (npm run dev/build), #20 (A4 print, receipt/Hijri, voucher draft tab), #21 (cash count screen), #22 (CORS and my memberships, API), #23 (sync sender), #24 (dev sign-in). #21, #23 and #24 are stacked on each other and on #20."
     },
     {
       "tone": "bad",
@@ -71,9 +71,51 @@
       "purpose": "Open pull request 21 (stacked on #20)",
       "ahead": 2,
       "behind": 0
+    },
+    {
+      "name": "feat/api/p1-cors-my-memberships",
+      "owner": "agent",
+      "purpose": "Open pull request 22 (from main)",
+      "ahead": 1,
+      "behind": 0
+    },
+    {
+      "name": "feat/staff-web/p1-sync-sender",
+      "owner": "agent",
+      "purpose": "Open pull request 23 (stacked on #21)",
+      "ahead": 2,
+      "behind": 0
+    },
+    {
+      "name": "feat/staff-web/p1-dev-sign-in",
+      "owner": "agent",
+      "purpose": "Open pull request 24 (stacked on #23)",
+      "ahead": 2,
+      "behind": 0
     }
   ],
   "ledger": [
+    {
+      "pr": "#24",
+      "title": "feat(staff-web): dev sign-in session and returning-member sign-in",
+      "state": "open",
+      "branch": "feat/staff-web/p1-dev-sign-in",
+      "task": "P1-1"
+    },
+    {
+      "pr": "#23",
+      "title": "feat(staff-web): sync sender posts queued items to the API",
+      "state": "open",
+      "branch": "feat/staff-web/p1-sync-sender",
+      "task": "P1-3b"
+    },
+    {
+      "pr": "#22",
+      "title": "feat(api): CORS origin allowlist and GET /me/memberships",
+      "state": "open",
+      "branch": "feat/api/p1-cors-my-memberships",
+      "task": "P1-1"
+    },
     {
       "pr": "#21",
       "title": "feat(staff-web): P2-1 offline cash count entry with witnesses",
@@ -229,7 +271,7 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge open pull requests 15 to 21. #21 is stacked on #20: merge #20 first, then retarget #21 to main.",
+    "Review and merge open pull requests 15 to 24. Order for the stack: #20, then #21, then #23, then #24; after each merge retarget the next PR to main. #22 is independent and can merge any time.",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
