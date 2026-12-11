@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import '../../../../documentation/design-system/tokens.css';
+import './globals.css';
 import { getPublicPageTitle } from '../config.ts';
 
 export const metadata: Metadata = {
