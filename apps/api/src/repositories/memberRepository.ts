@@ -51,6 +51,8 @@ export interface MemberStore {
   }): Promise<MembershipRecord>;
   findMembership(firebaseUid: string, institutionId: string): Promise<MembershipRecord | null>;
   listMemberships(institutionId: string): Promise<MembershipRecord[]>;
+  /** The caller's own active memberships across mosques, with the mosque name. */
+  listActiveMembershipsForUser(firebaseUid: string): Promise<Array<MembershipRecord & { institutionName: string }>>;
   listInvites(institutionId: string): Promise<InviteRecord[]>;
   revokeMembership(institutionId: string, appUserId: string): Promise<boolean>;
   appendAudit(event: AuditRecord): Promise<void>;
@@ -145,6 +147,16 @@ export class InMemoryMemberStore implements MemberStore {
 
   async listMemberships(institutionId: string): Promise<MembershipRecord[]> {
     return [...this.memberships.values()].filter((m) => m.institutionId === institutionId);
+  }
+
+  async listActiveMembershipsForUser(
+    firebaseUid: string,
+  ): Promise<Array<MembershipRecord & { institutionName: string }>> {
+    const user = this.usersByUid.get(firebaseUid);
+    if (!user) return [];
+    return [...this.memberships.values()]
+      .filter((m) => m.appUserId === user.id && m.active)
+      .map((m) => ({ ...m, institutionName: this.institutions.get(m.institutionId)?.name ?? '' }));
   }
 
   async listInvites(institutionId: string): Promise<InviteRecord[]> {

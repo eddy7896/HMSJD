@@ -7,7 +7,7 @@
     },
     {
       "tone": "warn",
-      "text": "Seven pull requests are open for owner review: #15 (Phase 2 server), #16 (hub refresh), #17 (monthly reports API), #18 (public report page), #19 (npm run dev/build), #20 (A4 print, receipt/Hijri, voucher draft tab), #21 (cash count screen, stacked on #20)."
+      "text": "Pull request 15 (Phase 2 cash counts, vouchers, and fund transfers) is open for owner review."
     },
     {
       "tone": "bad",
@@ -36,191 +36,24 @@
       "purpose": "Project Hub refresh",
       "ahead": "",
       "behind": ""
-    },
-    {
-      "name": "feat/staff-web/p3-2-a4-print-and-screens",
-      "owner": "agent",
-      "purpose": "Open pull request #20",
-      "ahead": 1,
-      "behind": 0
-    },
-    {
-      "name": "chore/shared/run-all-dev",
-      "owner": "agent",
-      "purpose": "Open pull request #19",
-      "ahead": 1,
-      "behind": 0
-    },
-    {
-      "name": "feat/public-web/p3-3-public-report-page",
-      "owner": "agent",
-      "purpose": "Open pull request #18",
-      "ahead": 1,
-      "behind": 0
-    },
-    {
-      "name": "feat/api/p3-monthly-reports",
-      "owner": "agent",
-      "purpose": "Open pull request #17",
-      "ahead": 1,
-      "behind": 0
-    },
-    {
-      "name": "feat/staff-web/p2-1-cash-count-screens",
-      "owner": "agent",
-      "purpose": "Open pull request 21 (stacked on #20)",
-      "ahead": 2,
-      "behind": 0
     }
   ],
   "ledger": [
-    {
-      "pr": "#21",
-      "title": "feat(staff-web): P2-1 offline cash count entry with witnesses",
-      "state": "open",
-      "branch": "feat/staff-web/p2-1-cash-count-screens",
-      "task": "P2-1"
-    },
-    {
-      "pr": "#20",
-      "title": "feat(staff-web): P3-2 A4 print view, P1-3c receipt/Hijri, and P2-4 voucher draft tab",
-      "state": "open",
-      "branch": "feat/staff-web/p3-2-a4-print-and-screens",
-      "task": "P3-2, P1-3c, P2-4"
-    },
-    {
-      "pr": "#19",
-      "title": "chore(shared): add npm run dev (run all apps) and npm run build",
-      "state": "open",
-      "branch": "chore/shared/run-all-dev",
-      "task": ""
-    },
-    {
-      "pr": "#18",
-      "title": "feat(public-web): P3-3 public monthly report page with English/Urdu RTL switch",
-      "state": "open",
-      "branch": "feat/public-web/p3-3-public-report-page",
-      "task": "P3-3"
-    },
-    {
-      "pr": "#17",
-      "title": "feat(api): P3-1 monthly report snapshots, revisions, and public totals endpoint",
-      "state": "open",
-      "branch": "feat/api/p3-monthly-reports",
-      "task": "P3-1"
-    },
-    {
-      "pr": "#16",
-      "title": "chore(shared): update Project Hub, plans, and AGENTS.md",
-      "state": "open",
-      "branch": "chore/shared/hub-update-p2",
-      "task": ""
-    },
-    {
-      "pr": "#15",
-      "title": "feat(api): P2-1/P2-2/P2-5 cash counts, vouchers with approvals, and fund transfers",
-      "state": "open",
-      "branch": "feat/api/p2-cash-vouchers-transfers",
-      "task": "P2-1, P2-2, P2-5"
-    },
-    {
-      "pr": "#14",
-      "title": "feat(staff-web): P1-2b/P1-3b PIN-encrypted offline queue, RTL UI, and chanda entry",
-      "state": "merged",
-      "branch": "feat/staff-web/p1-offline-chanda",
-      "task": "P1-2b, P1-3b"
-    },
-    {
-      "pr": "#13",
-      "title": "feat(api): P1-3a funds, opening balances, append-only ledger, and reversals",
-      "state": "merged",
-      "branch": "feat/api/p1-3a-funds-ledger",
-      "task": "P1-3a"
-    },
-    {
-      "pr": "#12",
-      "title": "feat(api): P1-2a households server routes, versioned updates, and RLS",
-      "state": "merged",
-      "branch": "feat/api/p1-2a-households",
-      "task": "P1-2a"
-    },
-    {
-      "pr": "#11",
-      "title": "feat(api): P1-1 mosque setup, invites, sign-in claim, and revocation",
-      "state": "merged",
-      "branch": "feat/api/p1-1-setup-invites",
-      "task": "P1-1"
-    },
-    {
-      "pr": "#10",
-      "title": "feat(api): P0-9 tenancy, auth guard, audit, and integer paise money type",
-      "state": "merged",
-      "branch": "feat/api/p0-9-tenancy-auth-audit-money",
-      "task": "P0-9"
-    },
-    {
-      "pr": "#9",
-      "title": "feat(shared): P0-6 permissions, contracts, and i18n packages",
-      "state": "merged",
-      "branch": "feat/shared/p0-6-foundations",
-      "task": "P0-6"
-    },
-    {
-      "pr": "#8",
-      "title": "feat(public-web): P0-5 Next.js skeleton",
-      "state": "merged",
-      "branch": "feat/public-web/p0-5-skeleton",
-      "task": "P0-5"
-    },
-    {
-      "pr": "#7",
-      "title": "feat(staff-web): P0-5 React + Vite PWA skeleton",
-      "state": "merged",
-      "branch": "feat/staff-web/p0-5-skeleton",
-      "task": "P0-5"
-    },
-    {
-      "pr": "#6",
-      "title": "feat(api): P0-5 Fastify skeleton and local Postgres stack",
-      "state": "merged",
-      "branch": "feat/api/p0-5-skeleton",
-      "task": "P0-5"
-    },
-    {
-      "pr": "#5",
-      "title": "chore(shared): record ADR-0020 staff PWA shift and clean up docs",
-      "state": "merged",
-      "branch": "chore/shared/after-pr4",
-      "task": ""
-    },
-    {
-      "pr": "#4",
-      "title": "P0: Approved code rules and API decisions are on record",
-      "state": "merged",
-      "branch": "chore/shared/hub-refresh",
-      "task": ""
-    },
-    {
-      "pr": "#3",
-      "title": "P0-1: The project runs on Node 26 with format and lint checks",
-      "state": "merged",
-      "branch": "chore/shared/workspace",
-      "task": "P0-1"
-    },
-    {
-      "pr": "#2",
-      "title": "P0-6: Approved design system and its token check",
-      "state": "merged",
-      "branch": "chore/shared/design-system",
-      "task": "P0-6"
-    },
-    {
-      "pr": "#1",
-      "title": "P0-4: Documented, checked repository with a pull request workflow",
-      "state": "merged",
-      "branch": "chore/shared/bootstrap",
-      "task": "P0-4"
-    }
+    { "pr": "#15", "title": "feat(api): P2-1/P2-2/P2-5 cash counts, vouchers with approvals, and fund transfers", "state": "open", "branch": "feat/api/p2-cash-vouchers-transfers", "task": "P2-1, P2-2, P2-5" },
+    { "pr": "#14", "title": "feat(staff-web): P1-2b/P1-3b PIN-encrypted offline queue, RTL UI, and chanda entry", "state": "merged", "branch": "feat/staff-web/p1-offline-chanda", "task": "P1-2b, P1-3b" },
+    { "pr": "#13", "title": "feat(api): P1-3a funds, opening balances, append-only ledger, and reversals", "state": "merged", "branch": "feat/api/p1-3a-funds-ledger", "task": "P1-3a" },
+    { "pr": "#12", "title": "feat(api): P1-2a households server routes, versioned updates, and RLS", "state": "merged", "branch": "feat/api/p1-2a-households", "task": "P1-2a" },
+    { "pr": "#11", "title": "feat(api): P1-1 mosque setup, invites, sign-in claim, and revocation", "state": "merged", "branch": "feat/api/p1-1-setup-invites", "task": "P1-1" },
+    { "pr": "#10", "title": "feat(api): P0-9 tenancy, auth guard, audit, and integer paise money type", "state": "merged", "branch": "feat/api/p0-9-tenancy-auth-audit-money", "task": "P0-9" },
+    { "pr": "#9", "title": "feat(shared): P0-6 permissions, contracts, and i18n packages", "state": "merged", "branch": "feat/shared/p0-6-foundations", "task": "P0-6" },
+    { "pr": "#8", "title": "feat(public-web): P0-5 Next.js skeleton", "state": "merged", "branch": "feat/public-web/p0-5-skeleton", "task": "P0-5" },
+    { "pr": "#7", "title": "feat(staff-web): P0-5 React + Vite PWA skeleton", "state": "merged", "branch": "feat/staff-web/p0-5-skeleton", "task": "P0-5" },
+    { "pr": "#6", "title": "feat(api): P0-5 Fastify skeleton and local Postgres stack", "state": "merged", "branch": "feat/api/p0-5-skeleton", "task": "P0-5" },
+    { "pr": "#5", "title": "chore(shared): record ADR-0020 staff PWA shift and clean up docs", "state": "merged", "branch": "chore/shared/after-pr4", "task": "" },
+    { "pr": "#4", "title": "P0: Approved code rules and API decisions are on record", "state": "merged", "branch": "chore/shared/hub-refresh", "task": "" },
+    { "pr": "#3", "title": "P0-1: The project runs on Node 26 with format and lint checks", "state": "merged", "branch": "chore/shared/workspace", "task": "P0-1" },
+    { "pr": "#2", "title": "P0-6: Approved design system and its token check", "state": "merged", "branch": "chore/shared/design-system", "task": "P0-6" },
+    { "pr": "#1", "title": "P0-4: Documented, checked repository with a pull request workflow", "state": "merged", "branch": "chore/shared/bootstrap", "task": "P0-4" }
   ],
   "rules": [
     "feat, fix or chore branch, then a pull request into main.",
@@ -229,7 +62,7 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge open pull requests 15 to 21. #21 is stacked on #20: merge #20 first, then retarget #21 to main.",
+    "Review and merge pull request 15 (Phase 2 cash counts, vouchers, and fund transfers).",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."

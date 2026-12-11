@@ -1,7 +1,7 @@
 # AGENTS.md: Hamari Masjid
 
 Purpose: the entry point for every AI session.
-Status: 2026-12-11. Phases 0–1 are built; Phase 2 server and Phase 3 report, print and public page work are in open PRs #15–#20 (PRs #1–#14 merged).
+Status: 2026-12-11. Phase 0–1 foundations and Phase 2 server routes are built; PRs #1–#14 merged, PR #15 open.
 Approved direction: build the first release as an installable staff web app (`apps/staff-web`, PWA) before moving to Flutter (`apps/mobile`, deferred) ([ADR-0020](documentation/decisions/ADR-0020-staff-web-first.md)).
 
 ## What this is
@@ -17,7 +17,7 @@ A staff web app proof of concept (`apps/staff-web`, React + Vite PWA; later an A
 
 If two disagree, stop and flag it. Rules tagged `[DESIGN]` in the product rules still need the owner's review.
 
-Also: [brief](documentation/project_brief.md), [context](documentation/system_context.md), [modules](documentation/modules/README.md), [agent contexts](documentation/agent_contexts.md), [eval plan](documentation/eval_plan.md), [environment](documentation/environment.md), [glossary](documentation/glossary.md), [live documents](documentation/live_documents.md), [memory](documentation/system_memory.md), [Phase 0](documentation/phase0_plan.md), [Gate 4 report](documentation/gate4_report.md), [Gate 5 report](documentation/gate5_report.md), [PR template](documentation/templates/pull_request.md), [ADR template](documentation/templates/adr.md), [review checklist](documentation/templates/review_checklist.md).
+Also: [brief](documentation/project_brief.md), [context](documentation/system_context.md), [modules](documentation/modules/README.md), [agent contexts](documentation/agent_contexts.md), [eval plan](documentation/eval_plan.md), [environment](documentation/environment.md), [glossary](documentation/glossary.md), [live documents](documentation/live_documents.md), [memory](documentation/system_memory.md), [runbook](documentation/runbook.md), [Phase 0](documentation/phase0_plan.md), [Gate 4 report](documentation/gate4_report.md), [Gate 5 report](documentation/gate5_report.md), [PR template](documentation/templates/pull_request.md), [ADR template](documentation/templates/adr.md), [review checklist](documentation/templates/review_checklist.md).
 
 Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) and `documentation/working_preferences.json`.
 
@@ -46,7 +46,8 @@ Need Node 26.13.1 (`nvm use` reads `.nvmrc`) and pnpm 12.18.0. Run `pnpm install
 - `git config core.hooksPath tools/hooks`: turn on the local push guard (once per clone)
 - Grade an agent's answers: `node evals/grade-answers.mjs evals/hallucination-golden.json <answers.json>`
 
-`build` and the local stack command are planned (task P0-5).
+- `npm run build`: build all workspace packages and apps (`pnpm -r build`)
+- `npm run dev`: start PostgreSQL (if Docker is running) and all apps (`api` on `:3001`, `staff-web` on `:5173`, `public-web` on `:3000`) via `tools/dev/run-all.mjs`
 
 ## Non-negotiable rules
 All code also follows the [code rules](documentation/code_rules.md) (approved by the owner, 2026-12-01).
