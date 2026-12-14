@@ -6,12 +6,14 @@ import type {
   DenominationLine,
   FundTransferRecord,
   Phase2Store,
+  SignatureStrokes,
   VoucherRecord,
+  WitnessSignatures,
 } from '../repositories/phase2Repository.ts';
-import { recordLedgerEntry } from './ledgerService.ts';
+import { DEFAULT_VOUCHER_THRESHOLD_PAISE } from '../repositories/settingsRepository.ts';
+import { recordLedgerEntry, reverseLedgerEntry } from './ledgerService.ts';
 import { ServiceError } from './memberService.ts';
 
-export const DEFAULT_VOUCHER_THRESHOLD_PAISE = 500_000; // ₹5,000
 export const WELFARE_PURPOSES = [
   'medical',
   'ration',
@@ -49,6 +51,58 @@ export interface RedactedVoucherView {
   businessDate: string;
 }
 
+const MAX_SIGNATURE_STROKES = 40;
+const MAX_STROKE_POINTS = 400;
+const MAX_SIGNATURES_JSON_CHARS = 40_000;
+
+function parseStrokes(value: unknown): SignatureStrokes | null {
+  if (value === null || value === undefined) return null;
+  if (!Array.isArray(value) || value.length > MAX_SIGNATURE_STROKES) {
+    throw new ServiceError('INVALID_SIGNATURE', 400, 'Signature is not valid');
+  }
+  const strokes: SignatureStrokes = [];
+  for (const stroke of value) {
+    if (!Array.isArray(stroke) || stroke.length === 0 || stroke.length > MAX_STROKE_POINTS) {
+      throw new ServiceError('INVALID_SIGNATURE', 400, 'Signature is not valid');
+    }
+    const points: Array<[number, number]> = [];
+    for (const point of stroke) {
+      if (
+        !Array.isArray(point) ||
+        point.length !== 2 ||
+        typeof point[0] !== 'number' ||
+        typeof point[1] !== 'number' ||
+        !Number.isFinite(point[0]) ||
+        !Number.isFinite(point[1]) ||
+        point[0] < 0 ||
+        point[0] > 1000 ||
+        point[1] < 0 ||
+        point[1] > 1000
+      ) {
+        throw new ServiceError('INVALID_SIGNATURE', 400, 'Signature is not valid');
+      }
+      points.push([Math.round(point[0]), Math.round(point[1])]);
+    }
+    strokes.push(points);
+  }
+  return strokes.length > 0 ? strokes : null;
+}
+
+/** On-screen witness signatures (SSOT C-2): strokes only, kept small, never an image. */
+function parseWitnessSignatures(value: unknown): WitnessSignatures | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'object') {
+    throw new ServiceError('INVALID_SIGNATURE', 400, 'Signature is not valid');
+  }
+  const raw = value as { witness1?: unknown; witness2?: unknown };
+  const parsed: WitnessSignatures = { witness1: parseStrokes(raw.witness1), witness2: parseStrokes(raw.witness2) };
+  if (!parsed.witness1 && !parsed.witness2) return null;
+  if (JSON.stringify(parsed).length > MAX_SIGNATURES_JSON_CHARS) {
+    throw new ServiceError('INVALID_SIGNATURE', 400, 'Signature is too large');
+  }
+  return parsed;
+}
+
 /**
  * Records a Jummah or golak cash count with derived total and 3 distinct people (ADR-0007 item 6).
  */
@@ -66,6 +120,7 @@ export async function recordCashCount(
     witness2Name: string;
     denominations: Array<{ denominationPaise: unknown; count: unknown }>;
     businessDate: string;
+    witnessSignatures?: unknown;
   },
 ): Promise<CashCountRecord> {
   if (input.sourceKind !== 'jummah' && input.sourceKind !== 'golak') {
@@ -81,6 +136,8 @@ export async function recordCashCount(
   if (normalized.size !== 3) {
     throw new ServiceError('WITNESSES_NOT_DISTINCT', 400, 'Recorder and two witnesses must be three different people');
   }
+
+  const witnessSignatures = parseWitnessSignatures(input.witnessSignatures);
 
   if (!Array.isArray(input.denominations) || input.denominations.length === 0) {
     throw new ServiceError('VALIDATION_FAILED', 400, 'At least one denomination line is required');
@@ -133,6 +190,7 @@ export async function recordCashCount(
     denominations: lines,
     businessDate: input.businessDate,
     ledgerEntryId: entry.id,
+    witnessSignatures,
   });
 
   await phase2Store.appendAudit({
@@ -165,6 +223,8 @@ export async function createVoucher(
     billPhotoRef: string;
     paid?: boolean;
     businessDate: string;
+    /** The mosque's approval threshold; vouchers above it need two approvals (SSOT V-3). */
+    thresholdPaise?: Paise;
   },
 ): Promise<VoucherRecord> {
   let amountPaise: Paise;
@@ -208,7 +268,7 @@ export async function createVoucher(
     ledgerEntryId = entry.id;
   }
 
-  const requiredApprovals: 1 | 2 = amountPaise > DEFAULT_VOUCHER_THRESHOLD_PAISE ? 2 : 1;
+  const requiredApprovals: 1 | 2 = amountPaise > (input.thresholdPaise ?? DEFAULT_VOUCHER_THRESHOLD_PAISE) ? 2 : 1;
   const voucher = await phase2Store.insertVoucher({
     institutionId: input.institutionId,
     fundCode: input.fundCode,
@@ -237,16 +297,8 @@ export async function createVoucher(
   return voucher;
 }
 
-/**
- * Lists vouchers with beneficiaryName and billPhotoRef redacted for roles without beneficiary access (ADR-0003).
- */
-export async function listVouchersForRole(
-  phase2Store: Phase2Store,
-  input: { institutionId: string; role: string },
-): Promise<RedactedVoucherView[]> {
-  const canSeeBeneficiary = hasRight(input.role, 'read_beneficiary_names');
-  const rows = await phase2Store.listVouchers(input.institutionId);
-  return rows.map((v) => ({
+function redactVoucher(v: VoucherRecord, canSeeBeneficiary: boolean): RedactedVoucherView {
+  return {
     id: v.id,
     institutionId: v.institutionId,
     fundCode: v.fundCode,
@@ -260,7 +312,184 @@ export async function listVouchersForRole(
     requiredApprovals: v.requiredApprovals,
     version: v.version,
     businessDate: v.businessDate,
-  }));
+  };
+}
+
+/**
+ * Lists vouchers with beneficiaryName and billPhotoRef redacted for roles without beneficiary access (ADR-0003).
+ */
+export async function listVouchersForRole(
+  phase2Store: Phase2Store,
+  input: { institutionId: string; role: string },
+): Promise<RedactedVoucherView[]> {
+  const canSeeBeneficiary = hasRight(input.role, 'read_beneficiary_names');
+  const rows = await phase2Store.listVouchers(input.institutionId);
+  return rows.map((v) => redactVoucher(v, canSeeBeneficiary));
+}
+
+export interface VoucherDetailView {
+  voucher: RedactedVoucherView;
+  /** Decisions on the current version only: changing a voucher cancels earlier approvals (SSOT V-7). */
+  approvals: Array<{ approverUserId: string; decision: 'approved' | 'rejected'; reason: string | null }>;
+  approvedCount: number;
+}
+
+/** One voucher with who decided on it, redacted by role like the list (ADR-0003). */
+export async function getVoucherDetail(
+  phase2Store: Phase2Store,
+  input: { institutionId: string; voucherId: string; role: string },
+): Promise<VoucherDetailView> {
+  const voucher = await phase2Store.findVoucherById(input.institutionId, input.voucherId);
+  if (!voucher) {
+    throw new ServiceError('VOUCHER_NOT_FOUND', 404, 'Voucher not found');
+  }
+  const approvals = await phase2Store.listVoucherApprovals(input.institutionId, voucher.id, voucher.version);
+  return {
+    voucher: redactVoucher(voucher, hasRight(input.role, 'read_beneficiary_names')),
+    approvals: approvals.map((a) => ({ approverUserId: a.approverUserId, decision: a.decision, reason: a.reason })),
+    approvedCount: approvals.filter((a) => a.decision === 'approved').length,
+  };
+}
+
+/**
+ * Changes an unpaid voucher that is waiting or was rejected. The version goes up, so every earlier
+ * approval stops counting (SSOT V-7), and the approvals needed are worked out again from the threshold.
+ * A paid voucher cannot be edited: its money has already left, so it is corrected by a reversal.
+ */
+export async function reviseVoucher(
+  phase2Store: Phase2Store,
+  input: {
+    institutionId: string;
+    actorUserId: string;
+    voucherId: string;
+    thresholdPaise: Paise;
+    changes: {
+      fundCode?: FundCode;
+      amountPaise?: unknown;
+      purpose?: string;
+      isWelfare?: boolean;
+      beneficiaryName?: string | null;
+      billPhotoRef?: string;
+      businessDate?: string;
+    };
+  },
+): Promise<VoucherRecord> {
+  const voucher = await phase2Store.findVoucherById(input.institutionId, input.voucherId);
+  if (!voucher) {
+    throw new ServiceError('VOUCHER_NOT_FOUND', 404, 'Voucher not found');
+  }
+  if (voucher.paid || (voucher.status !== 'awaiting_approval' && voucher.status !== 'rejected')) {
+    throw new ServiceError(
+      'VOUCHER_NOT_EDITABLE',
+      409,
+      'Only an unpaid voucher that is waiting or rejected can be changed',
+    );
+  }
+  const c = input.changes;
+  const patch: Partial<VoucherRecord> = {};
+  let amountPaise = voucher.amountPaise;
+  if (c.amountPaise !== undefined) {
+    try {
+      amountPaise = toNonNegativePaise(c.amountPaise);
+    } catch {
+      throw new ServiceError('INVALID_MONEY', 400, 'amountPaise must be a positive integer');
+    }
+    if (amountPaise <= 0) {
+      throw new ServiceError('INVALID_MONEY', 400, 'amountPaise must be positive');
+    }
+    patch.amountPaise = amountPaise;
+  }
+  if (c.fundCode !== undefined) patch.fundCode = c.fundCode;
+  if (c.purpose !== undefined) {
+    const purpose = c.purpose.trim();
+    if (!purpose) throw new ServiceError('VALIDATION_FAILED', 400, 'Purpose is required');
+    patch.purpose = purpose;
+  }
+  if (c.isWelfare !== undefined) patch.isWelfare = Boolean(c.isWelfare);
+  if (c.beneficiaryName !== undefined) patch.beneficiaryName = c.beneficiaryName?.trim() || null;
+  if (c.billPhotoRef !== undefined) {
+    const ref = c.billPhotoRef.trim();
+    if (!ref) throw new ServiceError('BILL_PHOTO_REQUIRED', 400, 'Bill photo is required');
+    patch.billPhotoRef = ref;
+  }
+  if (c.businessDate !== undefined) patch.businessDate = c.businessDate;
+  if (Object.keys(patch).length === 0) {
+    throw new ServiceError('VALIDATION_FAILED', 400, 'Nothing to change');
+  }
+  const isWelfare = patch.isWelfare ?? voucher.isWelfare;
+  const purpose = patch.purpose ?? voucher.purpose;
+  if (isWelfare && !(WELFARE_PURPOSES as readonly string[]).includes(purpose)) {
+    throw new ServiceError('INVALID_WELFARE_PURPOSE', 400, 'Welfare voucher purpose must come from the fixed list');
+  }
+
+  patch.requiredApprovals = amountPaise > input.thresholdPaise ? 2 : 1;
+  patch.version = voucher.version + 1;
+  patch.status = 'awaiting_approval';
+  const updated = await phase2Store.updateVoucher(input.institutionId, voucher.id, patch);
+
+  await phase2Store.appendAudit({
+    institutionId: input.institutionId,
+    actorUserId: input.actorUserId,
+    action: 'voucher.revise',
+    entityType: 'voucher',
+    entityId: voucher.id,
+    metadata: {
+      fromVersion: voucher.version,
+      toVersion: updated.version,
+      requiredApprovals: updated.requiredApprovals,
+    },
+  });
+  return updated;
+}
+
+/**
+ * Records that the money of a rejected, already paid voucher came back (SSOT V-6): the ledger entry is
+ * reversed once and the flag is cleared.
+ */
+export async function recordVoucherMoneyReturned(
+  phase2Store: Phase2Store,
+  ledgerStore: LedgerStore,
+  input: {
+    institutionId: string;
+    actorUserId: string;
+    voucherId: string;
+    idempotencyKey: string;
+    businessDate: string;
+  },
+): Promise<VoucherRecord> {
+  const voucher = await phase2Store.findVoucherById(input.institutionId, input.voucherId);
+  if (!voucher) {
+    throw new ServiceError('VOUCHER_NOT_FOUND', 404, 'Voucher not found');
+  }
+  if (voucher.status !== 'rejected_paid_flagged' || !voucher.ledgerEntryId) {
+    throw new ServiceError('VOUCHER_NOT_FLAGGED', 409, 'Only a rejected voucher that was paid can have money returned');
+  }
+  await reverseLedgerEntry(ledgerStore, {
+    institutionId: input.institutionId,
+    actorUserId: input.actorUserId,
+    idempotencyKey: input.idempotencyKey,
+    targetEntryId: voucher.ledgerEntryId,
+    reason: `Money returned for rejected voucher ${voucher.id}`,
+    businessDate: input.businessDate,
+  });
+  const updated = await phase2Store.updateVoucher(input.institutionId, voucher.id, { status: 'rejected' });
+  await phase2Store.appendAudit({
+    institutionId: input.institutionId,
+    actorUserId: input.actorUserId,
+    action: 'voucher.money_returned',
+    entityType: 'voucher',
+    entityId: voucher.id,
+    metadata: { ledgerEntryId: voucher.ledgerEntryId },
+  });
+  return updated;
+}
+
+/** Cash count history, newest first (SSOT C-1, C-2). */
+export async function listCashCountsForInstitution(
+  phase2Store: Phase2Store,
+  input: { institutionId: string },
+): Promise<CashCountRecord[]> {
+  return phase2Store.listCashCounts(input.institutionId);
 }
 
 /**

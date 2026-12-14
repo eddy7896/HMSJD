@@ -115,7 +115,13 @@ export function decisionMessage(code: string): string {
     case 'VOUCHER_NOT_AWAITING_APPROVAL':
       return 'This voucher is no longer waiting for approval. Refresh the list.';
     case 'FORBIDDEN':
-      return 'Your role cannot approve vouchers.';
+      return 'Your role cannot do this.';
+    case 'VOUCHER_NOT_EDITABLE':
+      return 'Only an unpaid voucher that is waiting or rejected can be changed.';
+    case 'VOUCHER_NOT_FLAGGED':
+      return 'Money can only be returned for a rejected voucher that was already paid.';
+    case 'ALREADY_REVERSED':
+      return 'This payment was already reversed.';
     case 'NETWORK':
       return 'No connection. Approvals need the internet; try again when online.';
     default:
@@ -139,6 +145,7 @@ export async function authedCall(
       ...init,
       headers: {
         'content-type': 'application/json',
+        ...((init.headers as Record<string, string> | undefined) ?? {}),
         Authorization: `Bearer ${session.token}`,
         'x-institution-id': session.institutionId,
       },
@@ -164,6 +171,113 @@ export async function listVouchers(
 ): Promise<VoucherCallResult<{ vouchers: VoucherView[] }>> {
   const r = await authedCall(baseUrl, session, '/api/v1/vouchers', { method: 'GET' }, fetchImpl);
   return r.ok ? { ok: true, vouchers: (r.body.vouchers as VoucherView[]) ?? [] } : r;
+}
+
+export interface VoucherDetail {
+  voucher: VoucherView;
+  approvals: Array<{ approverUserId: string; decision: 'approved' | 'rejected'; reason: string | null }>;
+  approvedCount: number;
+}
+
+/** One voucher with who decided on its current version (changing a voucher cancels earlier approvals, V-7). */
+export async function getVoucherDetail(
+  baseUrl: string,
+  session: Session,
+  voucherId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VoucherCallResult<{ detail: VoucherDetail }>> {
+  const r = await authedCall(
+    baseUrl,
+    session,
+    `/api/v1/vouchers/${encodeURIComponent(voucherId)}`,
+    { method: 'GET' },
+    fetchImpl,
+  );
+  return r.ok ? { ok: true, detail: r.body as unknown as VoucherDetail } : r;
+}
+
+/** A voucher can be changed while it is unpaid and waiting or rejected; the server checks too. */
+export function canReviseVoucher(v: Pick<VoucherView, 'paid' | 'status'>, role: string | undefined): boolean {
+  return (
+    hasRight(role ?? '', 'record_money_create_vouchers') &&
+    !v.paid &&
+    (v.status === 'awaiting_approval' || v.status === 'rejected')
+  );
+}
+
+/** Money coming back for a rejected paid voucher is recorded by the treasurer (SSOT V-6). */
+export function canRecordMoneyReturned(v: Pick<VoucherView, 'status'>, role: string | undefined): boolean {
+  return hasRight(role ?? '', 'record_money_create_vouchers') && v.status === 'rejected_paid_flagged';
+}
+
+export interface VoucherChangeInput {
+  rupees: string;
+  purpose: string;
+  isWelfare: boolean;
+  beneficiaryName: string;
+}
+
+/** Builds the changes to send: only fields that differ from the voucher as it stands. */
+export function buildVoucherChanges(
+  current: Pick<VoucherView, 'amountPaise' | 'purpose' | 'isWelfare' | 'beneficiaryName'>,
+  input: VoucherChangeInput,
+):
+  | { ok: true; changes: Record<string, unknown> }
+  | { ok: false; code: 'INVALID_MONEY' | 'PURPOSE_REQUIRED' | 'INVALID_WELFARE_PURPOSE' | 'NOTHING_CHANGED' } {
+  const amountPaise = parseRupeesToPaise(input.rupees);
+  if (!amountPaise) return { ok: false, code: 'INVALID_MONEY' };
+  const purpose = input.purpose.trim();
+  if (!purpose) return { ok: false, code: 'PURPOSE_REQUIRED' };
+  if (input.isWelfare && !(WELFARE_PURPOSES as readonly string[]).includes(purpose)) {
+    return { ok: false, code: 'INVALID_WELFARE_PURPOSE' };
+  }
+  const changes: Record<string, unknown> = {};
+  if (amountPaise !== current.amountPaise) changes.amountPaise = amountPaise;
+  if (purpose !== current.purpose) changes.purpose = purpose;
+  if (input.isWelfare !== current.isWelfare) changes.isWelfare = input.isWelfare;
+  const payee = input.beneficiaryName.trim() || null;
+  if (payee !== (current.beneficiaryName ?? null)) changes.beneficiaryName = payee;
+  if (Object.keys(changes).length === 0) return { ok: false, code: 'NOTHING_CHANGED' };
+  return { ok: true, changes };
+}
+
+export async function reviseVoucher(
+  baseUrl: string,
+  session: Session,
+  voucherId: string,
+  changes: Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VoucherCallResult<{ voucher: VoucherView }>> {
+  const r = await authedCall(
+    baseUrl,
+    session,
+    `/api/v1/vouchers/${encodeURIComponent(voucherId)}`,
+    { method: 'PATCH', body: JSON.stringify(changes) },
+    fetchImpl,
+  );
+  return r.ok ? { ok: true, voucher: r.body.voucher as VoucherView } : r;
+}
+
+/** Online only. The same key on a retry returns the same answer, so money is never reversed twice. */
+export async function recordMoneyReturned(
+  baseUrl: string,
+  session: Session,
+  voucherId: string,
+  businessDate: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VoucherCallResult<{ voucher: VoucherView }>> {
+  const r = await authedCall(
+    baseUrl,
+    session,
+    `/api/v1/vouchers/${encodeURIComponent(voucherId)}/money-returned`,
+    {
+      method: 'POST',
+      headers: { 'Idempotency-Key': `money-returned-${voucherId}` },
+      body: JSON.stringify({ businessDate }),
+    },
+    fetchImpl,
+  );
+  return r.ok ? { ok: true, voucher: r.body.voucher as VoucherView } : r;
 }
 
 /** Approvals are online only: the server decides, nothing is queued. */

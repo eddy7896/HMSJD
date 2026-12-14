@@ -1,7 +1,7 @@
 # Module: Vouchers and approvals
 
 Purpose: the plan for vouchers and approvals.
-Status: server (PR #15), bill photo storage, upload and access (PR #28) and voucher screens (PR #25) merged; photo capture, encrypted phone storage and upload on send merged with this change (2026-12-11). Real private object storage (AWS S3 Mumbai, ADR-0015) is chosen in P4-1.
+Status: server (PR #15), bill photo storage, upload and access (PR #28) and voucher screens (PR #25) merged; photo capture, encrypted phone storage and upload on send merged with this change (2026-12-11). Bill photos are read through the API, never by a storage link ([ADR-0021](../decisions/ADR-0021-bill-photo-access.md)). The two-approval threshold is a per-mosque setting (default INR 5,000, president changes it); a waiting or rejected unpaid voucher can be changed (this cancels earlier approvals); the treasurer records money returned for a rejected paid voucher, which reverses its ledger entry (2026-12-14). Not yet built: reversal approval (F-4) and opening-balance approval (F-10) from P1-3a. Real private object storage (AWS S3 Mumbai, ADR-0015) is chosen in P4-1.
 
 ## What the owner asked for
 Record expenses with bill photos and approvals.

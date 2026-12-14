@@ -1,12 +1,16 @@
 import { formatInrPaise, type Locale } from '@hmsjd/i18n';
 
 /**
- * Formats a standard YYYY-MM-DD date beside a provisional Hijri date (ADR-0007 item 13).
+ * Formats a standard YYYY-MM-DD date beside its Hijri date (ADR-0007 item 13): Umm al-Qura, shifted by the
+ * mosque's day adjustment (-1, 0 or +1) so it can follow the local moon sighting.
  */
-export function formatDateWithHijri(isoDate: string, locale: Locale): string {
+export function formatDateWithHijri(isoDate: string, locale: Locale, adjustDays = 0): string {
   const date = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) {
     return isoDate;
+  }
+  if (adjustDays === -1 || adjustDays === 1) {
+    date.setUTCDate(date.getUTCDate() + adjustDays);
   }
   const intlLocale = locale === 'ur' ? 'ur-PK-u-ca-islamic-umalqura' : 'en-IN-u-ca-islamic-umalqura';
   try {
@@ -30,6 +34,8 @@ export interface ReceiptInput {
   businessDate: string;
   receiptNumber?: string | null;
   locale: Locale;
+  /** The mosque's Hijri day adjustment (-1, 0 or +1). */
+  hijriAdjustDays?: number;
 }
 
 /**
@@ -37,7 +43,7 @@ export interface ReceiptInput {
  */
 export function buildShareableReceiptText(input: ReceiptInput): string {
   const amount = formatInrPaise(input.amountPaise);
-  const dateDisplay = formatDateWithHijri(input.businessDate, input.locale);
+  const dateDisplay = formatDateWithHijri(input.businessDate, input.locale, input.hijriAdjustDays ?? 0);
   const receiptNo = input.receiptNumber?.trim()
     ? input.receiptNumber
     : input.locale === 'ur'

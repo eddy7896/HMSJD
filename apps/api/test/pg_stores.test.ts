@@ -659,3 +659,135 @@ test('P5-2: a request that answers with an error status leaves no partial writes
     await app.close();
   }
 });
+
+test('P1/P2 completion on PostgreSQL: settings, voucher revision, money returned, signed cash count history', {
+  skip,
+}, async () => {
+  const { inst } = await mosque('Completion Mosque', 'pres-done', '+15551140001');
+  const treasUser = await stores.memberStore.upsertUser('treas-done', '+15551140002');
+  await stores.memberStore.upsertMembership({
+    institutionId: inst.id,
+    appUserId: treasUser.id,
+    role: 'treasurer',
+    canApproveVouchers: false,
+  });
+  const h = (uid: string, extra: Record<string, string> = {}) => ({
+    authorization: `Bearer test:${uid}`,
+    'x-institution-id': inst.id,
+    ...extra,
+  });
+  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  const general = await stores.ledgerStore.findFundByCode(inst.id, 'general');
+  assert.ok(general);
+  await stores.ledgerStore.setOpeningBalance(inst.id, general.id, toPaise(5_000_000), new Date().toISOString());
+  try {
+    const set = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/settings',
+      headers: h('pres-done'),
+      payload: { voucherThresholdPaise: 300_000, hijriAdjustDays: -1 },
+    });
+    assert.equal(set.statusCode, 200, set.body);
+    const got = await app.inject({ method: 'GET', url: '/api/v1/settings', headers: h('treas-done') });
+    assert.deepEqual(got.json().settings, { hijriAdjustDays: -1, voucherThresholdPaise: 300_000 });
+    const denied = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/settings',
+      headers: h('treas-done'),
+      payload: { hijriAdjustDays: 1 },
+    });
+    assert.equal(denied.statusCode, 403);
+
+    const photo = await app.inject({
+      method: 'POST',
+      url: '/api/v1/bill-photos',
+      headers: h('treas-done', { 'content-type': 'image/jpeg', 'idempotency-key': 'photo-done' }),
+      payload: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100, 1)]),
+    });
+    const ref = photo.json().billPhoto.ref;
+    const create = (key: string, amountPaise: number, paid: boolean) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/vouchers',
+        headers: h('treas-done', { 'idempotency-key': key }),
+        payload: {
+          fundCode: 'general',
+          amountPaise,
+          purpose: 'repairs',
+          billPhotoRef: ref,
+          paid,
+          businessDate: '2026-12-11',
+        },
+      });
+
+    const v = (await create('v-done-1', 400_000, false)).json().voucher;
+    assert.equal(v.requiredApprovals, 2, 'the saved threshold is used');
+    const d1 = await app.inject({
+      method: 'POST',
+      url: `/api/v1/vouchers/${v.id}/decide`,
+      headers: h('pres-done'),
+      payload: { decision: 'approved' },
+    });
+    assert.equal(d1.statusCode, 200);
+    const edit = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/vouchers/${v.id}`,
+      headers: h('treas-done'),
+      payload: { amountPaise: 250_000, purpose: 'cleaning' },
+    });
+    assert.equal(edit.statusCode, 200, edit.body);
+    assert.equal(edit.json().voucher.version, 2);
+    assert.equal(edit.json().voucher.requiredApprovals, 1);
+    const detail = await app.inject({ method: 'GET', url: `/api/v1/vouchers/${v.id}`, headers: h('pres-done') });
+    assert.equal(detail.json().approvedCount, 0);
+    assert.equal(detail.json().voucher.purpose, 'cleaning');
+
+    const paid = (await create('v-done-2', 200_000, true)).json().voucher;
+    assert.equal(await stores.ledgerStore.getFundBalance(inst.id, general.id), 4_800_000);
+    const rej = await app.inject({
+      method: 'POST',
+      url: `/api/v1/vouchers/${paid.id}/decide`,
+      headers: h('pres-done'),
+      payload: { decision: 'rejected' },
+    });
+    assert.equal(rej.json().voucher.status, 'rejected_paid_flagged');
+    const back = await app.inject({
+      method: 'POST',
+      url: `/api/v1/vouchers/${paid.id}/money-returned`,
+      headers: h('treas-done', { 'idempotency-key': 'ret-1' }),
+      payload: { businessDate: '2026-12-12' },
+    });
+    assert.equal(back.statusCode, 200, back.body);
+    assert.equal(back.json().voucher.status, 'rejected');
+    assert.equal(await stores.ledgerStore.getFundBalance(inst.id, general.id), 5_000_000);
+
+    const strokes = [
+      [
+        [10, 20],
+        [300, 400],
+      ],
+    ];
+    const cc = await app.inject({
+      method: 'POST',
+      url: '/api/v1/cash-counts',
+      headers: h('treas-done', { 'idempotency-key': 'cc-done' }),
+      payload: {
+        fundCode: 'general',
+        sourceKind: 'golak',
+        recorderName: 'Ali',
+        witness1Name: 'Imran',
+        witness2Name: 'Bilal',
+        denominations: [{ denominationPaise: 10_000, count: 5 }],
+        businessDate: '2026-12-11',
+        witnessSignatures: { witness1: strokes, witness2: null },
+      },
+    });
+    assert.equal(cc.statusCode, 201, cc.body);
+    const hist = await app.inject({ method: 'GET', url: '/api/v1/cash-counts', headers: h('pres-done') });
+    assert.equal(hist.json().cashCounts.length, 1);
+    assert.deepEqual(hist.json().cashCounts[0].witnessSignatures, { witness1: strokes, witness2: null });
+    assert.equal(hist.json().cashCounts[0].totalPaise, 50_000);
+  } finally {
+    await app.close();
+  }
+});

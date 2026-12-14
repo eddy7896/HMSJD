@@ -3,7 +3,23 @@ import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { A4ReportPrintView, type PrintableFundRow } from './components/A4ReportPrintView.tsx';
 import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
-import { buildCashCountPayload, type CashSourceKind, DENOMINATIONS_PAISE, totalPaise } from './offline/cashCount.ts';
+import {
+  buildCashCountPayload,
+  type CashCountView,
+  type CashSourceKind,
+  DENOMINATIONS_PAISE,
+  listCashCounts,
+  totalPaise,
+  type WitnessSignatures,
+} from './offline/cashCount.ts';
+import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
+import {
+  canChangeSettings,
+  DEFAULT_SETTINGS,
+  fetchSettings,
+  type MosqueSettings,
+  saveSettings,
+} from './offline/settings.ts';
 import { API_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
 import {
@@ -24,11 +40,17 @@ import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
 import {
   buildVoucherPayload,
   canDecideVouchers,
+  canRecordMoneyReturned,
+  canReviseVoucher,
   decideVoucher,
   decisionMessage,
   fetchBillPhoto,
+  getVoucherDetail,
   listVouchers,
+  recordMoneyReturned,
+  reviseVoucher,
   statusLabel,
+  type VoucherDetail,
   type VoucherView,
   WELFARE_PURPOSES,
 } from './offline/voucher.ts';
@@ -87,6 +109,12 @@ export function App() {
   const [queue, setQueue] = useState<OfflineQueue>(() => new OfflineQueue());
   const [items, setItems] = useState<QueueItem[]>([]);
   const [receiptPreview, setReceiptPreview] = useState('');
+  const [settings, setSettings] = useState<MosqueSettings>(DEFAULT_SETTINGS);
+  const [cashHistory, setCashHistory] = useState<CashCountView[]>([]);
+  const [cashHistoryMsg, setCashHistoryMsg] = useState('');
+  const [witnessSigs, setWitnessSigs] = useState<WitnessSignatures>({ witness1: null, witness2: null });
+  const [padKey, setPadKey] = useState(0);
+  const [voucherDetail, setVoucherDetail] = useState<VoucherDetail | null>(null);
 
   // Household form state
   const [lane, setLane] = useState('');
@@ -135,6 +163,11 @@ export function App() {
   const direction = getDirection(locale);
   const todayIso = new Date().toISOString().slice(0, 10);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load once for a restored session
+  useEffect(() => {
+    if (session) void loadSettings(session);
+  }, []);
+
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = direction;
@@ -173,6 +206,77 @@ export function App() {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     setSession(next);
     setSignInMessage(`Signed in as ${claimed.role}.`);
+    void loadSettings(next);
+  }
+
+  async function loadSettings(s: Session) {
+    const r = await fetchSettings(API_BASE_URL, s);
+    if (r.ok) setSettings(r.settings);
+  }
+
+  async function handleSaveSettings(next: MosqueSettings): Promise<string> {
+    if (!session) return 'Sign in first.';
+    const r = await saveSettings(API_BASE_URL, session, next);
+    if (!r.ok) return decisionMessage(r.reason);
+    setSettings(r.settings);
+    return 'Saved.';
+  }
+
+  async function handleRefreshCashHistory() {
+    if (!session) {
+      setCashHistoryMsg('Sign in to see saved counts.');
+      return;
+    }
+    const r = await listCashCounts(API_BASE_URL, session);
+    if (!r.ok) {
+      setCashHistoryMsg(decisionMessage(r.reason));
+      return;
+    }
+    setCashHistory(r.cashCounts);
+    setCashHistoryMsg('');
+  }
+
+  async function handleOpenVoucher(id: string) {
+    if (!session) return;
+    const r = await getVoucherDetail(API_BASE_URL, session, id);
+    if (!r.ok) {
+      setVoucherListMessage(decisionMessage(r.reason));
+      return;
+    }
+    setVoucherDetail(r.detail);
+  }
+
+  async function handleReviseVoucher(changes: Record<string, unknown>): Promise<string> {
+    if (!session || !voucherDetail) return 'Sign in first.';
+    const r = await reviseVoucher(API_BASE_URL, session, voucherDetail.voucher.id, changes);
+    if (!r.ok) return decisionMessage(r.reason);
+    await handleOpenVoucher(voucherDetail.voucher.id);
+    await handleRefreshVouchers();
+    return 'Saved. Earlier approvals were cancelled.';
+  }
+
+  async function handleMoneyReturned(): Promise<string> {
+    if (!session || !voucherDetail) return 'Sign in first.';
+    const r = await recordMoneyReturned(API_BASE_URL, session, voucherDetail.voucher.id, todayIso);
+    if (!r.ok) return decisionMessage(r.reason);
+    await handleOpenVoucher(voucherDetail.voucher.id);
+    await handleRefreshVouchers();
+    return 'Recorded. The money is back in the fund.';
+  }
+
+  function showReceipt(item: QueueItem) {
+    setReceiptPreview(
+      buildShareableReceiptText({
+        mosqueName: 'Masjid Noor (Demo)',
+        householdHead: String(item.payload.localReceiptHeadName ?? 'Household'),
+        amountPaise: Number(item.payload.amountPaise),
+        fundCode: String(item.payload.fundCode),
+        businessDate: String(item.payload.businessDate),
+        receiptNumber: item.receiptNumber ?? null,
+        hijriAdjustDays: settings.hijriAdjustDays,
+        locale,
+      }),
+    );
   }
 
   async function handleUnlock(event: React.FormEvent) {
@@ -226,6 +330,7 @@ export function App() {
         entryKind: 'chanda',
         amountPaise: paise,
         businessDate: todayIso,
+        localReceiptHeadName: headName.trim() || 'Household',
       },
     });
     await persistQueue(queue, pin);
@@ -237,6 +342,7 @@ export function App() {
         fundCode,
         businessDate: todayIso,
         receiptNumber: null,
+        hijriAdjustDays: settings.hijriAdjustDays,
         locale,
       }),
     );
@@ -253,6 +359,7 @@ export function App() {
       witness2Name,
       businessDate: todayIso,
       counts: cashCounts,
+      witnessSignatures: witnessSigs,
     });
     if (!result.ok) {
       setCashError(CASH_ERRORS[result.code]);
@@ -270,6 +377,8 @@ export function App() {
     setRecorderName('');
     setWitness1Name('');
     setWitness2Name('');
+    setWitnessSigs({ witness1: null, witness2: null });
+    setPadKey((k) => k + 1);
   }
 
   async function handlePickPhoto(file: File | undefined) {
@@ -541,6 +650,14 @@ export function App() {
 
           {activeTab === 'chanda' && (
             <>
+              {session && (
+                <SettingsCard
+                  key={`${settings.hijriAdjustDays}-${settings.voucherThresholdPaise}`}
+                  settings={settings}
+                  canChange={canChangeSettings(session.role)}
+                  onSave={handleSaveSettings}
+                />
+              )}
               <section className="card">
                 <h2>Sync queue</h2>
                 <p>Unsent items: {unsent.count}</p>
@@ -559,7 +676,13 @@ export function App() {
                             : item.kind === 'cash_count'
                               ? `Cash count (${String(item.payload.sourceKind)})`
                               : `Household: ${String(item.payload.headName)}`}
+                        {item.receiptNumber ? ` · ${item.receiptNumber}` : ''}
                       </span>
+                      {item.kind === 'chanda_record' && item.status === 'synced' && (
+                        <button type="button" className="btn" onClick={() => showReceipt(item)}>
+                          Receipt
+                        </button>
+                      )}
                       <span className="status-pill">
                         {item.status === 'waiting'
                           ? t(locale, 'sync.waiting')
@@ -701,11 +824,31 @@ export function App() {
                   value={witness2Name}
                   onChange={(e) => setWitness2Name(e.target.value)}
                 />
+                <SignaturePad
+                  key={`w1-${padKey}`}
+                  label="Witness 1 signature"
+                  onChange={(s) => setWitnessSigs((prev) => ({ ...prev, witness1: s }))}
+                />
+                <SignaturePad
+                  key={`w2-${padKey}`}
+                  label="Witness 2 signature"
+                  onChange={(s) => setWitnessSigs((prev) => ({ ...prev, witness2: s }))}
+                />
                 {cashError && <p role="alert">{cashError}</p>}
                 <button type="submit" className="btn btn-primary">
                   Save cash count offline
                 </button>
               </form>
+              {hasRight(session?.role ?? '', 'read_beneficiary_names') && (
+                <>
+                  <h3>Saved counts</h3>
+                  <button type="button" className="btn" onClick={handleRefreshCashHistory}>
+                    Refresh from server
+                  </button>
+                  {cashHistoryMsg && <p role="status">{cashHistoryMsg}</p>}
+                  <CashCountHistory counts={cashHistory} />
+                </>
+              )}
             </section>
           )}
 
@@ -801,6 +944,18 @@ export function App() {
                 </form>
               </section>
 
+              {voucherDetail && (
+                <VoucherDetailPanel
+                  key={`${voucherDetail.voucher.id}-${voucherDetail.voucher.status}-${voucherDetail.approvedCount}-${voucherDetail.voucher.amountPaise}`}
+                  detail={voucherDetail}
+                  canRevise={canReviseVoucher(voucherDetail.voucher, session?.role)}
+                  canReturn={canRecordMoneyReturned(voucherDetail.voucher, session?.role)}
+                  onRevise={handleReviseVoucher}
+                  onReturned={handleMoneyReturned}
+                  onClose={() => setVoucherDetail(null)}
+                />
+              )}
+
               <section className="card">
                 <h2>{locale === 'ur' ? 'منظوری' : 'Approvals'}</h2>
                 <button type="button" className="btn" onClick={handleRefreshVouchers}>
@@ -822,6 +977,9 @@ export function App() {
                           View bill
                         </button>
                       )}
+                      <button type="button" className="btn" onClick={() => handleOpenVoucher(v.id)}>
+                        Details
+                      </button>
                       {v.status === 'awaiting_approval' &&
                         canDecideVouchers(session?.role, session?.canApproveVouchers) && (
                           <span>

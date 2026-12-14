@@ -14,10 +14,12 @@ export interface QueueItem {
   payload: Record<string, unknown>;
   status: SyncStatus;
   reason?: string;
+  /** Set after a chanda entry syncs: the number the server issued (SSOT H-6). */
+  receiptNumber?: string;
   createdAt: string;
 }
 
-export type SyncSendResult = { ok: true } | { ok: false; retryable: boolean; reason: string };
+export type SyncSendResult = { ok: true; receiptNumber?: string } | { ok: false; retryable: boolean; reason: string };
 
 export type SyncSender = (item: QueueItem) => Promise<SyncSendResult>;
 
@@ -88,6 +90,7 @@ export class OfflineQueue {
         if (result.ok) {
           item.status = 'synced';
           delete item.reason;
+          if (result.receiptNumber) item.receiptNumber = result.receiptNumber;
         } else if (!result.retryable) {
           item.status = 'needs_attention';
           item.reason = result.reason;
