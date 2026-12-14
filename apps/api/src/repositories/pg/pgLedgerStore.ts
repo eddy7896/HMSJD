@@ -192,8 +192,10 @@ export class PgLedgerStore implements LedgerStore {
   }
 
   async insertLedgerEntry(entry: Omit<LedgerEntryRecord, 'id' | 'receivedAt'>): Promise<LedgerEntryRecord> {
-    try {
-      return await withTenantTransaction(this.pool, entry.institutionId, async (c) => {
+    return withTenantTransaction(this.pool, entry.institutionId, async (c) => {
+      // A savepoint keeps a duplicate-key error from aborting a request-wide transaction.
+      await c.query('SAVEPOINT insert_entry');
+      try {
         const { rows } = await c.query<EntryRow>(
           `INSERT INTO ledger_entry (institution_id, fund_id, entry_kind, amount_paise, household_id, beneficiary_name,
              reason, reverses_entry_id, client_event_id, business_date, recorded_at_client, receipt_number, created_by_user_id)
@@ -214,16 +216,18 @@ export class PgLedgerStore implements LedgerStore {
             entry.createdByUserId,
           ],
         );
+        await c.query('RELEASE SAVEPOINT insert_entry');
         return toEntry(rows[0]);
-      });
-    } catch (error) {
-      // The same offline event sent twice at once: keep the first, never record twice (E-SYNC).
-      if ((error as { code?: string }).code === '23505' && entry.clientEventId) {
-        const existing = await this.findEntryByClientEventId(entry.institutionId, entry.clientEventId);
-        if (existing) return existing;
+      } catch (error) {
+        await c.query('ROLLBACK TO SAVEPOINT insert_entry');
+        // The same offline event sent twice at once: keep the first, never record twice (E-SYNC).
+        if ((error as { code?: string }).code === '23505' && entry.clientEventId) {
+          const existing = await this.entryByEvent(c, entry.institutionId, entry.clientEventId);
+          if (existing) return existing;
+        }
+        throw error;
       }
-      throw error;
-    }
+    });
   }
 
   async listLedgerEntries(institutionId: string, fundId?: string): Promise<LedgerEntryRecord[]> {

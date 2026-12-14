@@ -28,7 +28,7 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 | `packages/contracts`, `packages/permissions`, `packages/i18n` | Server deployment, live Postgres drill |
 | Project Hub (private page; data in `documentation/hub`) | Product tests, local stack, server deployment |
 | Drift check, spec evals, golden set, CI, local push guard (`tools`, `evals`, `.github`) | |
-| API PostgreSQL stores, migration runner (`npm run migrate`), run on a local Postgres only (P5-1, this branch) | Postgres on a server; one transaction across a whole route (each store call is its own transaction today) |
+| API PostgreSQL stores, migration runner (`npm run migrate`), each writing request is one transaction (P5-1, P5-2); run on a local Postgres only | Postgres on a server; Firebase sign-in connected |
 | [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
 | pnpm workspace file, Biome format and lint, version check (ADR-0018) | |
 

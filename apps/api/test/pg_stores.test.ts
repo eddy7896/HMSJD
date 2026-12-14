@@ -8,6 +8,8 @@ import { createApiPool } from '../src/db/pool.ts';
 import { withTenantTransaction } from '../src/db/tenantTx.ts';
 import { toPaise } from '../src/domain/money.ts';
 import { createPgStores } from '../src/repositories/pg/index.ts';
+import { PgLedgerStore } from '../src/repositories/pg/pgLedgerStore.ts';
+import { PgPhase2Store } from '../src/repositories/pg/pgPhase2Store.ts';
 
 // Needs a PostgreSQL server where the connection may create databases and roles (the local
 // docker-compose one). Skipped when TEST_DATABASE_URL is not set, so `npm test` works without it.
@@ -447,6 +449,212 @@ test('P5-1: the whole API works on PostgreSQL: chanda, cash count, voucher with 
     const actions = audit.rows.map((r) => r.action as string);
     assert.ok(actions.length >= 6, `expected audit rows, got ${actions.join(',')}`);
     await assert.rejects(withTenantTransaction(pool, inst.id, (c) => c.query('DELETE FROM audit_event')));
+  } finally {
+    await app.close();
+  }
+});
+
+class FailingIdempotencyLedgerStore extends PgLedgerStore {
+  override async saveIdempotency(): Promise<void> {
+    throw new Error('simulated crash after the ledger entry was written');
+  }
+}
+
+class FailingVoucherUpdatePhase2Store extends PgPhase2Store {
+  override async updateVoucher(): Promise<never> {
+    throw new Error('simulated crash after the ledger entry was written');
+  }
+}
+
+async function countRows(institutionId: string, table: string): Promise<number> {
+  const res = await withTenantTransaction(pool, institutionId, (c) =>
+    c.query(`SELECT count(*)::int AS n FROM ${table}`),
+  );
+  return res.rows[0].n as number;
+}
+
+test('P5-2 / E-SYNC: a crash in the middle of recording a chanda entry saves nothing, and the retry records it once', {
+  skip,
+}, async () => {
+  const { inst } = await mosque('Atomic Chanda', 'pres-atomic-1', '+15551110001');
+  const treasUser = await stores.memberStore.upsertUser('treas-atomic-1', '+15551110002');
+  await stores.memberStore.upsertMembership({
+    institutionId: inst.id,
+    appUserId: treasUser.id,
+    role: 'treasurer',
+    canApproveVouchers: false,
+  });
+  const headers = { authorization: 'Bearer test:treas-atomic-1', 'x-institution-id': inst.id };
+  const eventId = randomUUID();
+  const request = {
+    method: 'POST' as const,
+    url: '/api/v1/ledger/entries',
+    headers: { ...headers, 'idempotency-key': `chanda-${eventId}` },
+    payload: {
+      fundCode: 'general',
+      amountPaise: 700_000,
+      entryKind: 'chanda',
+      clientEventId: eventId,
+      businessDate: '2026-12-11',
+    },
+  };
+
+  const crashing = await buildApp({
+    nodeEnv: 'test',
+    allowTestTokens: true,
+    ...stores,
+    ledgerStore: new FailingIdempotencyLedgerStore(pool),
+  });
+  try {
+    const failed = await crashing.inject(request);
+    assert.equal(failed.statusCode, 500);
+  } finally {
+    await crashing.close();
+  }
+  assert.equal(await countRows(inst.id, 'ledger_entry'), 0, 'no half-written entry');
+  assert.equal(await countRows(inst.id, 'audit_event'), 0, 'no audit row for work that was undone');
+
+  const healthy = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  try {
+    const retry = await healthy.inject(request);
+    assert.equal(retry.statusCode, 201, retry.body);
+    const again = await healthy.inject(request);
+    assert.ok(again.statusCode === 200 || again.statusCode === 201);
+  } finally {
+    await healthy.close();
+  }
+  assert.equal(await countRows(inst.id, 'ledger_entry'), 1);
+});
+
+test('P5-2 / E-VCH, E-FIN: a crash after the voucher payment is written undoes the payment and the approval', {
+  skip,
+}, async () => {
+  const { inst } = await mosque('Atomic Voucher', 'pres-atomic-2', '+15551120001');
+  const treasUser = await stores.memberStore.upsertUser('treas-atomic-2', '+15551120002');
+  await stores.memberStore.upsertMembership({
+    institutionId: inst.id,
+    appUserId: treasUser.id,
+    role: 'treasurer',
+    canApproveVouchers: false,
+  });
+  const commUser = await stores.memberStore.upsertUser('comm-atomic-2', '+15551120003');
+  await stores.memberStore.upsertMembership({
+    institutionId: inst.id,
+    appUserId: commUser.id,
+    role: 'committee',
+    canApproveVouchers: true,
+  });
+  const h = (uid: string, extra: Record<string, string> = {}) => ({
+    authorization: `Bearer test:${uid}`,
+    'x-institution-id': inst.id,
+    ...extra,
+  });
+
+  const good = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  const general = await stores.ledgerStore.findFundByCode(inst.id, 'general');
+  assert.ok(general);
+  await stores.ledgerStore.setOpeningBalance(inst.id, general.id, toPaise(5_000_000), new Date().toISOString());
+  try {
+    const photo = await good.inject({
+      method: 'POST',
+      url: '/api/v1/bill-photos',
+      headers: h('treas-atomic-2', { 'content-type': 'image/jpeg', 'idempotency-key': 'photo-a2' }),
+      payload: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100, 1)]),
+    });
+    const v = await good.inject({
+      method: 'POST',
+      url: '/api/v1/vouchers',
+      headers: h('treas-atomic-2', { 'idempotency-key': 'v-a2' }),
+      payload: {
+        fundCode: 'general',
+        amountPaise: 600_000,
+        purpose: 'repairs',
+        isWelfare: false,
+        billPhotoRef: photo.json().billPhoto.ref,
+        paid: false,
+        businessDate: '2026-12-11',
+      },
+    });
+    assert.equal(v.statusCode, 201, v.body);
+    const vid = v.json().voucher.id;
+    const first = await good.inject({
+      method: 'POST',
+      url: `/api/v1/vouchers/${vid}/decide`,
+      headers: h('pres-atomic-2'),
+      payload: { decision: 'approved' },
+    });
+    assert.equal(first.json().voucher.status, 'awaiting_approval');
+
+    const approvalsBefore = await countRows(inst.id, 'voucher_approval');
+    const auditBefore = await countRows(inst.id, 'audit_event');
+
+    const crashing = await buildApp({
+      nodeEnv: 'test',
+      allowTestTokens: true,
+      ...stores,
+      phase2Store: new FailingVoucherUpdatePhase2Store(pool),
+    });
+    try {
+      const failed = await crashing.inject({
+        method: 'POST',
+        url: `/api/v1/vouchers/${vid}/decide`,
+        headers: h('comm-atomic-2'),
+        payload: { decision: 'approved' },
+      });
+      assert.equal(failed.statusCode, 500);
+    } finally {
+      await crashing.close();
+    }
+    assert.equal(
+      await stores.ledgerStore.getFundBalance(inst.id, general.id),
+      5_000_000,
+      'the payment was not recorded',
+    );
+    assert.equal(await countRows(inst.id, 'voucher_approval'), approvalsBefore, 'the second approval was undone');
+    assert.equal(await countRows(inst.id, 'audit_event'), auditBefore);
+
+    // Retrying the same approval now works and pays exactly once.
+    const retry = await good.inject({
+      method: 'POST',
+      url: `/api/v1/vouchers/${vid}/decide`,
+      headers: h('comm-atomic-2'),
+      payload: { decision: 'approved' },
+    });
+    assert.equal(retry.statusCode, 200, retry.body);
+    assert.equal(retry.json().voucher.status, 'approved');
+    assert.equal(await stores.ledgerStore.getFundBalance(inst.id, general.id), 4_400_000);
+  } finally {
+    await good.close();
+  }
+});
+
+test('P5-2: a request that answers with an error status leaves no partial writes', { skip }, async () => {
+  const { inst } = await mosque('Atomic Reject', 'pres-atomic-3', '+15551130001');
+  const treasUser = await stores.memberStore.upsertUser('treas-atomic-3', '+15551130002');
+  await stores.memberStore.upsertMembership({
+    institutionId: inst.id,
+    appUserId: treasUser.id,
+    role: 'treasurer',
+    canApproveVouchers: false,
+  });
+  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  try {
+    // Zakat is restricted: a transfer out is refused with 403 and nothing about it is stored.
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/transfers',
+      headers: { authorization: 'Bearer test:treas-atomic-3', 'x-institution-id': inst.id, 'idempotency-key': 't-a3' },
+      payload: {
+        fromFundCode: 'zakat',
+        toFundCode: 'general',
+        amountPaise: 10000,
+        reason: 'no',
+        businessDate: '2026-12-11',
+      },
+    });
+    assert.equal(res.statusCode, 403);
+    assert.equal(await countRows(inst.id, 'fund_transfer'), 0);
+    assert.equal(await countRows(inst.id, 'idempotency_record'), 0);
   } finally {
     await app.close();
   }

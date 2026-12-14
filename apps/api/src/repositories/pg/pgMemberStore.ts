@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { appendAuditEvent, withCallerTransaction, withTenantTransaction } from '../../db/tenantTx.ts';
+import { appendAuditEvent, queryAmbient, withCallerTransaction, withTenantTransaction } from '../../db/tenantTx.ts';
 import type { MembershipRecord } from '../../plugins/authGuard.ts';
 import type {
   AppUserRecord,
@@ -61,7 +61,8 @@ export class PgMemberStore implements MemberStore {
   }
 
   async createInstitution(name: string, adminUnitId: string | null = null): Promise<InstitutionRecord> {
-    const { rows } = await this.pool.query<{ id: string }>(
+    const { rows } = await queryAmbient<{ id: string }>(
+      this.pool,
       'INSERT INTO institution (name, admin_unit_id) VALUES ($1, $2) RETURNING id',
       [name, adminUnitId],
     );
@@ -69,7 +70,8 @@ export class PgMemberStore implements MemberStore {
   }
 
   async upsertUser(firebaseUid: string, phoneE164: string | null): Promise<AppUserRecord> {
-    const { rows } = await this.pool.query<{ id: string; firebase_uid: string; phone_e164: string | null }>(
+    const { rows } = await queryAmbient<{ id: string; firebase_uid: string; phone_e164: string | null }>(
+      this.pool,
       `INSERT INTO app_user (firebase_uid, phone_e164) VALUES ($1, $2)
        ON CONFLICT (firebase_uid) DO UPDATE SET phone_e164 = COALESCE(app_user.phone_e164, EXCLUDED.phone_e164)
        RETURNING id, firebase_uid, phone_e164`,

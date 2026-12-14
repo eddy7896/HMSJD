@@ -12,6 +12,8 @@ import { registerHealthRoutes } from './routes/health.ts';
 import { registerHouseholdRoutes } from './routes/households.ts';
 import { registerLedgerRoutes } from './routes/ledger.ts';
 import { registerMeRoutes } from './routes/me.ts';
+import { RollbackWith } from './db/tenantTx.ts';
+import { type UnitOfWork, passThroughUnitOfWork } from './repositories/unitOfWork.ts';
 import { registerMemberRoutes } from './routes/members.ts';
 import { registerReportRoutes } from './routes/reports.ts';
 import { registerPhase2Routes } from './routes/phase2.ts';
@@ -31,6 +33,8 @@ export interface BuildAppOptions {
   blobStore?: BlobStore;
   billPhotoMaxBytes?: number;
   lookupMembership?: MembershipLookup;
+  /** Wraps each writing request in one transaction. Defaults to a pass-through (in-memory stores). */
+  unitOfWork?: UnitOfWork;
 }
 
 /**
@@ -57,6 +61,25 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   const app = Fastify({
     logger: nodeEnv !== 'test',
+  });
+
+  // Every request that changes data runs as one unit: if anything in it fails, or it answers with
+  // an error status, none of its writes are kept (E-SYNC). Must be added before routes are registered.
+  const unitOfWork = options.unitOfWork ?? passThroughUnitOfWork;
+  const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+  app.addHook('onRoute', (route) => {
+    const methods = Array.isArray(route.method) ? route.method : [route.method];
+    const handler = route.handler;
+    if (!handler || !methods.some((m) => WRITE_METHODS.has(m))) return;
+    route.handler = async function wrapped(this: FastifyInstance, request, reply) {
+      const institutionId = request.authContext?.membership.institutionId;
+      if (!institutionId) return handler.call(this, request, reply);
+      return unitOfWork.run(institutionId, async () => {
+        const result = await handler.call(this, request, reply);
+        if (reply.statusCode >= 400) throw new RollbackWith(result);
+        return result;
+      });
+    };
   });
 
   registerCors(app, options.corsAllowedOrigins ?? resolveCorsOrigins(nodeEnv, process.env.CORS_ALLOWED_ORIGINS));
