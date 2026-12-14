@@ -21,6 +21,7 @@ Roles are treasurer, president, committee member, platform admin and public. Com
 | Approve vouchers (never own) | No | Yes | If granted | No | No |
 | Approve and publish reports | No | Yes | No | No | No |
 | Manage members | No | Yes | No | No | No |
+| Change mosque settings (voucher approval threshold, Hijri day adjustment; SSOT V-4, ADR-0007) | No | Yes | No | No | No |
 | Set up a mosque, first president | No | No | No | Yes | No |
 | Read published reports | Yes | Yes | Yes | Yes | Yes |
 

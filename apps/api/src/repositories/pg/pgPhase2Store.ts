@@ -8,11 +8,28 @@ import type {
   FundTransferApprovalRecord,
   FundTransferRecord,
   Phase2Store,
+  WitnessSignatures,
   VoucherApprovalRecord,
   VoucherRecord,
 } from '../phase2Repository.ts';
 
 const FUND_ID = '(SELECT id FROM fund WHERE institution_id = $1 AND code = ';
+
+interface CashCountRow {
+  id: string;
+  institution_id: string;
+  fund_code: FundCode;
+  source_kind: CashCountRecord['sourceKind'];
+  total_paise: string;
+  recorder_user_id: string;
+  recorder_name: string;
+  witness_1_name: string;
+  witness_2_name: string;
+  denominations: CashCountRecord['denominations'];
+  business_date: string;
+  ledger_entry_id: string;
+  witness_signatures: WitnessSignatures | null;
+}
 
 interface VoucherRow {
   id: string;
@@ -113,6 +130,8 @@ const toTransferApproval = (r: ApprovalRow): FundTransferApprovalRecord => ({
 });
 
 const VOUCHER_PATCH_COLUMNS: Record<string, string> = {
+  amountPaise: 'amount_paise',
+  businessDate: 'business_date',
   purpose: 'purpose',
   isWelfare: 'is_welfare',
   beneficiaryName: 'beneficiary_name',
@@ -135,8 +154,8 @@ export class PgPhase2Store implements Phase2Store {
     return withTenantTransaction(this.pool, input.institutionId, async (c) => {
       const { rows } = await c.query<{ id: string }>(
         `INSERT INTO cash_count (institution_id, fund_id, source_kind, total_paise, recorder_user_id, recorder_name,
-           witness_1_name, witness_2_name, denominations, business_date, ledger_entry_id)
-         VALUES ($1, ${FUND_ID}$2), $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11) RETURNING id`,
+           witness_1_name, witness_2_name, denominations, business_date, ledger_entry_id, witness_signatures)
+         VALUES ($1, ${FUND_ID}$2), $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb) RETURNING id`,
         [
           input.institutionId,
           input.fundCode,
@@ -149,9 +168,38 @@ export class PgPhase2Store implements Phase2Store {
           JSON.stringify(input.denominations),
           input.businessDate,
           input.ledgerEntryId,
+          input.witnessSignatures ? JSON.stringify(input.witnessSignatures) : null,
         ],
       );
       return { ...input, id: rows[0].id };
+    });
+  }
+
+  async listCashCounts(institutionId: string): Promise<CashCountRecord[]> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const { rows } = await c.query<CashCountRow>(
+        `SELECT cc.id, cc.institution_id, f.code AS fund_code, cc.source_kind, cc.total_paise, cc.recorder_user_id,
+           cc.recorder_name, cc.witness_1_name, cc.witness_2_name, cc.denominations, cc.business_date::text AS business_date,
+           cc.ledger_entry_id, cc.witness_signatures
+         FROM cash_count cc JOIN fund f ON f.id = cc.fund_id
+         WHERE cc.institution_id = $1 ORDER BY cc.created_at DESC, cc.id`,
+        [institutionId],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        institutionId: r.institution_id,
+        fundCode: r.fund_code,
+        sourceKind: r.source_kind,
+        totalPaise: toPaise(Number(r.total_paise)),
+        recorderUserId: r.recorder_user_id,
+        recorderName: r.recorder_name,
+        witness1Name: r.witness_1_name,
+        witness2Name: r.witness_2_name,
+        denominations: r.denominations,
+        businessDate: r.business_date,
+        ledgerEntryId: r.ledger_entry_id,
+        witnessSignatures: r.witness_signatures,
+      }));
     });
   }
 

@@ -7,6 +7,8 @@ import { InMemoryLedgerStore, type LedgerStore } from './repositories/ledgerRepo
 import { InMemoryMemberStore, type MemberStore } from './repositories/memberRepository.ts';
 import { InMemoryReportStore, type ReportStore } from './repositories/reportRepository.ts';
 import { InMemoryPhase2Store, type Phase2Store } from './repositories/phase2Repository.ts';
+import { InMemorySettingsStore, type SettingsStore } from './repositories/settingsRepository.ts';
+import { registerSettingsRoutes } from './routes/settings.ts';
 import { registerBillPhotoRoutes } from './routes/billPhotos.ts';
 import { registerHealthRoutes } from './routes/health.ts';
 import { registerHouseholdRoutes } from './routes/households.ts';
@@ -29,6 +31,7 @@ export interface BuildAppOptions {
   ledgerStore?: LedgerStore;
   reportStore?: ReportStore;
   phase2Store?: Phase2Store;
+  settingsStore?: SettingsStore;
   billPhotoStore?: BillPhotoStore;
   blobStore?: BlobStore;
   billPhotoMaxBytes?: number;
@@ -49,6 +52,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const ledgerStore = options.ledgerStore ?? new InMemoryLedgerStore();
   const reportStore = options.reportStore ?? new InMemoryReportStore();
   const phase2Store = options.phase2Store ?? new InMemoryPhase2Store();
+  const settingsStore = options.settingsStore ?? new InMemorySettingsStore();
   const billPhotoStore = options.billPhotoStore ?? new InMemoryBillPhotoStore();
   // Development only: BILL_PHOTO_DIR keeps photos on local disk; the real private store is chosen in P4-1.
   const blobStore =
@@ -96,7 +100,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await registerHouseholdRoutes(app, householdStore);
   await registerLedgerRoutes(app, ledgerStore);
   await registerReportRoutes(app, reportStore, ledgerStore);
-  await registerPhase2Routes(app, phase2Store, ledgerStore);
+  await registerSettingsRoutes(app, settingsStore);
+  await registerPhase2Routes(app, phase2Store, ledgerStore, settingsStore);
   await registerBillPhotoRoutes(app, {
     photos: billPhotoStore,
     blobs: blobStore,

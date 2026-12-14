@@ -8,6 +8,13 @@ export interface DenominationLine {
   count: number;
 }
 
+/** One on-screen signature: strokes of [x, y] points, each 0 to 1000. */
+export type SignatureStrokes = Array<Array<[number, number]>>;
+export interface WitnessSignatures {
+  witness1: SignatureStrokes | null;
+  witness2: SignatureStrokes | null;
+}
+
 export interface CashCountRecord {
   id: string;
   institutionId: string;
@@ -21,6 +28,7 @@ export interface CashCountRecord {
   denominations: DenominationLine[];
   businessDate: string;
   ledgerEntryId: string;
+  witnessSignatures: WitnessSignatures | null;
 }
 
 export type VoucherStatus = 'awaiting_approval' | 'approved' | 'rejected' | 'rejected_paid_flagged';
@@ -75,6 +83,7 @@ export interface FundTransferApprovalRecord {
 
 export interface Phase2Store {
   insertCashCount(input: Omit<CashCountRecord, 'id'>): Promise<CashCountRecord>;
+  listCashCounts(institutionId: string): Promise<CashCountRecord[]>;
   insertVoucher(input: Omit<VoucherRecord, 'id' | 'version'>): Promise<VoucherRecord>;
   findVoucherById(institutionId: string, voucherId: string): Promise<VoucherRecord | null>;
   listVouchers(institutionId: string): Promise<VoucherRecord[]>;
@@ -124,6 +133,13 @@ export class InMemoryPhase2Store implements Phase2Store {
     const rec: CashCountRecord = { ...input, id: randomUUID() };
     this.cashCounts.push(rec);
     return { ...rec };
+  }
+
+  async listCashCounts(institutionId: string): Promise<CashCountRecord[]> {
+    return this.cashCounts
+      .filter((c) => c.institutionId === institutionId)
+      .map((c) => ({ ...c }))
+      .reverse();
   }
 
   async insertVoucher(input: Omit<VoucherRecord, 'id' | 'version'>): Promise<VoucherRecord> {

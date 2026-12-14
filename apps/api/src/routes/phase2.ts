@@ -2,15 +2,20 @@ import { createErrorEnvelope } from '@hmsjd/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { FundCode, LedgerStore } from '../repositories/ledgerRepository.ts';
 import type { Phase2Store } from '../repositories/phase2Repository.ts';
+import type { SettingsStore } from '../repositories/settingsRepository.ts';
 import { ServiceError } from '../services/memberService.ts';
 import {
   createFundTransfer,
   createVoucher,
   decideFundTransfer,
   decideVoucher,
+  getVoucherDetail,
+  listCashCountsForInstitution,
   listTransfersForInstitution,
   listVouchersForRole,
   recordCashCount,
+  recordVoucherMoneyReturned,
+  reviseVoucher,
 } from '../services/phase2Service.ts';
 
 function getIdempotencyKey(header: string | string[] | undefined): string | null {
@@ -26,6 +31,7 @@ export async function registerPhase2Routes(
   app: FastifyInstance,
   phase2Store: Phase2Store,
   ledgerStore: LedgerStore,
+  settingsStore: SettingsStore,
 ): Promise<void> {
   app.post<{
     Body: {
@@ -36,6 +42,7 @@ export async function registerPhase2Routes(
       witness2Name?: string;
       denominations?: Array<{ denominationPaise: unknown; count: unknown }>;
       businessDate?: string;
+      witnessSignatures?: unknown;
     };
   }>('/api/v1/cash-counts', { config: { right: 'record_money_create_vouchers' } }, async (request, reply) => {
     const auth = request.authContext;
@@ -56,6 +63,7 @@ export async function registerPhase2Routes(
         witness2Name: body.witness2Name ?? '',
         denominations: body.denominations ?? [],
         businessDate: body.businessDate ?? '',
+        witnessSignatures: body.witnessSignatures,
       });
       return reply.code(201).send({ cashCount });
     } catch (error) {
@@ -106,6 +114,7 @@ export async function registerPhase2Routes(
         billPhotoRef: body.billPhotoRef ?? '',
         paid: body.paid,
         businessDate: body.businessDate ?? '',
+        thresholdPaise: (await settingsStore.get(auth.membership.institutionId)).voucherThresholdPaise,
       });
       return reply.code(201).send({ voucher });
     } catch (error) {
@@ -115,6 +124,91 @@ export async function registerPhase2Routes(
       throw error;
     }
   });
+
+  app.get('/api/v1/cash-counts', { config: { right: 'read_beneficiary_names' } }, async (request) => {
+    const cashCounts = await listCashCountsForInstitution(phase2Store, {
+      institutionId: request.authContext?.membership.institutionId ?? '',
+    });
+    return { cashCounts };
+  });
+
+  app.get<{ Params: { id: string } }>(
+    '/api/v1/vouchers/:id',
+    { config: { right: 'see_ledger' } },
+    async (request, reply) => {
+      const auth = request.authContext;
+      if (!auth) return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
+      try {
+        return await getVoucherDetail(phase2Store, {
+          institutionId: auth.membership.institutionId,
+          voucherId: request.params.id,
+          role: auth.membership.role,
+        });
+      } catch (error) {
+        if (error instanceof ServiceError) {
+          return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.patch<{
+    Params: { id: string };
+    Body: {
+      fundCode?: FundCode;
+      amountPaise?: unknown;
+      purpose?: string;
+      isWelfare?: boolean;
+      beneficiaryName?: string | null;
+      billPhotoRef?: string;
+      businessDate?: string;
+    };
+  }>('/api/v1/vouchers/:id', { config: { right: 'record_money_create_vouchers' } }, async (request, reply) => {
+    const auth = request.authContext;
+    if (!auth) return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
+    try {
+      const voucher = await reviseVoucher(phase2Store, {
+        institutionId: auth.membership.institutionId,
+        actorUserId: auth.membership.appUserId,
+        voucherId: request.params.id,
+        thresholdPaise: (await settingsStore.get(auth.membership.institutionId)).voucherThresholdPaise,
+        changes: request.body ?? {},
+      });
+      return { voucher };
+    } catch (error) {
+      if (error instanceof ServiceError) {
+        return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
+      }
+      throw error;
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: { businessDate?: string } }>(
+    '/api/v1/vouchers/:id/money-returned',
+    { config: { right: 'record_money_create_vouchers' } },
+    async (request, reply) => {
+      const auth = request.authContext;
+      if (!auth) return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
+      const idempotencyKey = getIdempotencyKey(request.headers['idempotency-key']);
+      if (!idempotencyKey) return reply.code(400).send(createErrorEnvelope('IDEMPOTENCY_KEY_REQUIRED', request.id));
+      try {
+        const voucher = await recordVoucherMoneyReturned(phase2Store, ledgerStore, {
+          institutionId: auth.membership.institutionId,
+          actorUserId: auth.membership.appUserId,
+          voucherId: request.params.id,
+          idempotencyKey,
+          businessDate: request.body?.businessDate ?? '',
+        });
+        return { voucher };
+      } catch (error) {
+        if (error instanceof ServiceError) {
+          return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
+        }
+        throw error;
+      }
+    },
+  );
 
   app.post<{ Params: { id: string }; Body: { decision?: 'approved' | 'rejected'; reason?: string } }>(
     '/api/v1/vouchers/:id/decide',
