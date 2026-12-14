@@ -3,7 +3,7 @@
   "status": [
     {
       "tone": "ok",
-      "text": "Pull requests 1 to 30 are merged into main (owner approved the merge of #15 to #30 on 2026-12-11)."
+      "text": "Pull requests 1 to 32 are merged into main."
     },
     {
       "tone": "bad",
@@ -15,12 +15,26 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests 1 to 30)",
+      "purpose": "Releasable code (includes pull requests 1 to 32)",
       "ahead": "",
       "behind": ""
     }
   ],
   "ledger": [
+    {
+      "pr": "#32",
+      "title": "feat(api): P5-1/P5-2 PostgreSQL stores, migration runner, and one transaction per writing request",
+      "state": "merged",
+      "branch": "feat/api/p5-postgres-stores",
+      "task": ""
+    },
+    {
+      "pr": "#31",
+      "title": "chore(shared): refresh Project Hub after merging PRs #15 to #30",
+      "state": "merged",
+      "branch": "chore/shared/hub-after-merges",
+      "task": ""
+    },
     {
       "pr": "#30",
       "title": "docs(shared): P4-3 draft incident runbook and restore drill procedure",
