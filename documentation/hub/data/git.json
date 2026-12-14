@@ -1,9 +1,13 @@
 {
-  "readAt": "2026-12-11",
+  "readAt": "2026-12-14",
   "status": [
     {
       "tone": "ok",
-      "text": "Pull requests 1 to 32 are merged into main."
+      "text": "Pull requests 1 to 33 are merged into main."
+    },
+    {
+      "tone": "bad",
+      "text": "Pull request 34 (hub screens and flows) is open for owner review."
     },
     {
       "tone": "bad",
@@ -15,12 +19,26 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests 1 to 32)",
+      "purpose": "Releasable code (includes pull requests 1 to 33)",
       "ahead": "",
       "behind": ""
+    },
+    {
+      "name": "chore/shared/hub-screens-flows",
+      "owner": "agent",
+      "purpose": "Open pull request 34 (hub data)",
+      "ahead": 2,
+      "behind": 0
     }
   ],
   "ledger": [
+    {
+      "pr": "#34",
+      "title": "chore(shared): hub screens and flows reflect what is built",
+      "state": "open",
+      "branch": "chore/shared/hub-screens-flows",
+      "task": ""
+    },
     {
       "pr": "#32",
       "title": "feat(api): P5-1/P5-2 PostgreSQL stores, migration runner, and one transaction per writing request",
@@ -253,6 +271,7 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
+    "Merge pull request 34 (hub data only).",
     "Read the draft runbook (documentation/runbook.md) and say what is wrong or missing; it has never been run.",
     "Confirm the proposed bill photo storage access method (API streams the photo; see the vouchers module document).",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
