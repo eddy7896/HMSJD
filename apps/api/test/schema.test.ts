@@ -37,3 +37,13 @@ test('E-TEN / E-AUD: 0001_init.sql enforces forced RLS and append-only audit_eve
   assert.match(p2Sql, /ALTER TABLE voucher FORCE ROW LEVEL SECURITY/);
   assert.match(p2Sql, /ALTER TABLE fund_transfer FORCE ROW LEVEL SECURITY/);
 });
+
+test('P5-1 / E-TEN: 0007 keeps new tables under forced RLS and narrows the cross-mosque reads', () => {
+  const sql = readFileSync(resolve('migrations/0007_postgres_stores.sql'), 'utf8');
+  assert.match(sql, /ALTER TABLE bill_photo FORCE ROW LEVEL SECURITY/);
+  assert.match(sql, /ALTER TABLE receipt_counter FORCE ROW LEVEL SECURITY/);
+  // The two cross-mosque policies match only the caller's own uid or verified phone.
+  assert.match(sql, /membership_self_read[\s\S]*app\.firebase_uid/);
+  assert.match(sql, /member_invite_phone_access[\s\S]*app\.phone_e164/);
+  assert.doesNotMatch(sql, /GRANT[^;]*(UPDATE|DELETE)[^;]*ON (bill_photo|ledger_entry|audit_event)/);
+});
