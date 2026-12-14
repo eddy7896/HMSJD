@@ -31,4 +31,4 @@ QR self-registration, OCR, online payment, reminders
 Funds module
 
 ## Open decisions
-Hijri method and adjustment (needed before P1-3c)
+None. Hijri method decided: Umm al-Qura with a one-day setting ([ADR-0021](../decisions/ADR-0021-bill-photo-access.md)).

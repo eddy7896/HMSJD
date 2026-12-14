@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T16:00:00Z",
+  "updatedAt": "2026-12-14T12:00:00Z",
   "items": [
     {
       "id": "P0-1",
@@ -202,11 +202,12 @@
       "phaseName": "Chanda",
       "milestone": "",
       "order": 15,
-      "status": "doing",
-      "pct": 50,
+      "status": "done",
+      "pct": 100,
       "pr": "#20",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-14"
     },
     {
       "id": "P2-1",
@@ -215,11 +216,12 @@
       "phaseName": "Cash and spending",
       "milestone": "",
       "order": 16,
-      "status": "doing",
-      "pct": 75,
+      "status": "done",
+      "pct": 100,
       "pr": "#15, #21",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-14"
     },
     {
       "id": "P2-2",
@@ -228,11 +230,12 @@
       "phaseName": "Cash and spending",
       "milestone": "",
       "order": 17,
-      "status": "doing",
-      "pct": 50,
+      "status": "done",
+      "pct": 100,
       "pr": "#15",
       "adr": "",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-14"
     },
     {
       "id": "P2-3",
@@ -244,7 +247,7 @@
       "status": "doing",
       "pct": 75,
       "pr": "#28, #29",
-      "adr": "",
+      "adr": "ADR-0021",
       "owner": ""
     },
     {

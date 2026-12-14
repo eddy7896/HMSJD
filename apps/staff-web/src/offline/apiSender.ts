@@ -66,8 +66,10 @@ export function createApiSender(options: ApiSenderOptions): SyncSender {
       'x-institution-id': item.institutionId,
     };
 
+    // Keys starting with "local" are for the receipt on this phone only and are never sent.
+    const sendable = Object.fromEntries(Object.entries(item.payload).filter(([key]) => !key.startsWith('local')));
     let payload: Record<string, unknown> =
-      item.kind === 'chanda_record' ? { ...item.payload, clientEventId: item.clientEventId } : item.payload;
+      item.kind === 'chanda_record' ? { ...sendable, clientEventId: item.clientEventId } : sendable;
 
     // A voucher captured offline carries its photo on the phone: upload it first (same key on every retry, so
     // it is stored once), then send the voucher with the reference the server returns.
@@ -102,6 +104,7 @@ export function createApiSender(options: ApiSenderOptions): SyncSender {
     );
     if (!result.ok) return result;
     if (localPhotoId) await options.vault?.remove(localPhotoId);
-    return { ok: true };
+    const receiptNumber = (result.body.entry as { receiptNumber?: unknown } | undefined)?.receiptNumber;
+    return typeof receiptNumber === 'string' && receiptNumber ? { ok: true, receiptNumber } : { ok: true };
   };
 }

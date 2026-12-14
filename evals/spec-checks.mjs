@@ -16,6 +16,7 @@ export function matrixProblems(adr3) {
     'Approve vouchers': ['No', 'Yes', 'If granted', 'No', 'No'],
     'Approve and publish reports': ['No', 'Yes', 'No', 'No', 'No'],
     'Manage members': ['No', 'Yes', 'No', 'No', 'No'],
+    'Change mosque settings': ['No', 'Yes', 'No', 'No', 'No'],
     'Set up a mosque': ['No', 'No', 'No', 'Yes', 'No'],
     'Read published reports': ['Yes', 'Yes', 'Yes', 'Yes', 'Yes'],
   };
