@@ -136,6 +136,14 @@ function firestoreImport(root, add) {
   });
 }
 
+// ADR-0023, ADR-0002: sign-in is by phone code only; no Google or other OAuth sign-in
+function googleSignin(root, add) {
+  const pattern = /\bnew\s+GoogleAuthProvider\b|\bGoogleAuthProvider\s*(\(|\.)|import\b[^;]*\bGoogleAuthProvider\b|\bsignInWith(Popup|Redirect)\s*\(|package:google_sign_in\/|\bGoogleSignIn\s*\(/;
+  eachLine(root, codeFiles(root, /\.(ts|tsx|js|mjs|dart)$/), (line, f, n) => {
+    if (pattern.test(line)) add('error', 'google-signin', `Google or pop-up sign-in used on line ${n}; sign-in is by phone code only`, f);
+  });
+}
+
 // G6, ADR-0007: money is integer paise
 function moneyFloat(root, add) {
   const money = '(?:amount|paise|balance|price|fee|pledge|total|threshold)';
@@ -181,6 +189,7 @@ export function runProjectRules(root, config = {}) {
   hubFresh(root, config, add);
   clientDb(root, add);
   firestoreImport(root, add);
+  googleSignin(root, add);
   moneyFloat(root, add);
   rtlPhysical(root, add);
   personalData(root, add);
