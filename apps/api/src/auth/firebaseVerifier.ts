@@ -61,11 +61,11 @@ export function createFirebaseVerifier(
     if (!auth) {
       if (!deps.projectId) throw new Error('Firebase project id missing.');
       const load = deps.loadAuth ?? loadAuth;
-      authPromise ??= load(deps.projectId);
+      const pending = (authPromise ??= load(deps.projectId));
       try {
-        auth = await authPromise;
+        auth = await pending;
       } catch (error) {
-        authPromise = undefined; // fail closed now, retry on the next request
+        if (authPromise === pending) authPromise = undefined; // fail closed now, retry on the next request
         throw error;
       }
     }
