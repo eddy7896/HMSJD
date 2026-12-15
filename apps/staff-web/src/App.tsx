@@ -15,6 +15,8 @@ import { FundsPanel } from './components/FundsPanel.tsx';
 import { Icon } from './components/Icon.tsx';
 import { RECAPTCHA_CONTAINER_ID, SignIn } from './components/SignIn.tsx';
 import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
+import { RegisterMasjid } from './components/RegisterMasjid.tsx';
+import { VerificationCard } from './components/VerificationCard.tsx';
 import { ReportPanel } from './components/ReportPanel.tsx';
 import { toneForStatus } from './components/tone.ts';
 import { API_BASE_URL, FIREBASE_CONFIG, PUBLIC_WEB_BASE_URL } from './config.ts';
@@ -42,7 +44,7 @@ import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText, formatDateWithHijri } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
-import { claimInvites, createDevSession, type Session } from './offline/session.ts';
+import { claimInvites, createDevSession, listMyMemberships, type Session } from './offline/session.ts';
 import {
   canChangeSettings,
   DEFAULT_SETTINGS,
@@ -316,6 +318,7 @@ export function App() {
           role: claimed.role,
           canApproveVouchers: claimed.canApproveVouchers,
           institutionName: claimed.institutionName,
+          institutionStatus: claimed.institutionStatus,
         }
       : fresh;
     keepSession(next);
@@ -354,6 +357,11 @@ export function App() {
     }
     const dev = createDevSession({ uid: `dev-${phone}`, phoneE164: phone, isDev: import.meta.env.DEV });
     const claimed = await claimInvites(API_BASE_URL, dev);
+    if (!claimed.ok && claimed.reason === 'NO_INVITE') {
+      // No masjid yet: the register card shows (ADR-0023).
+      keepSession(dev);
+      return;
+    }
     if (!claimed.ok) {
       setSignInMessage(`Sign-in failed: ${claimed.reason}`);
       return;
@@ -364,10 +372,29 @@ export function App() {
       role: claimed.role,
       canApproveVouchers: claimed.canApproveVouchers,
       institutionName: claimed.institutionName,
+      institutionStatus: claimed.institutionStatus,
     };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     setSession(next);
     setSignInMessage(`Signed in as ${claimed.role}.`);
+    void loadSettings(next);
+    void loadHouseholds(next, pin);
+  }
+
+  /** After registering: read the memberships again so the new president enters the app. */
+  async function handleRegistered() {
+    if (!session) return;
+    const mine = await listMyMemberships(API_BASE_URL, session);
+    if (!mine.ok) return;
+    const next: Session = {
+      ...session,
+      institutionId: mine.institutionId,
+      role: mine.role,
+      canApproveVouchers: mine.canApproveVouchers,
+      institutionName: mine.institutionName,
+      institutionStatus: mine.institutionStatus,
+    };
+    keepSession(next);
     void loadSettings(next);
     void loadHouseholds(next, pin);
   }
@@ -770,25 +797,21 @@ export function App() {
         </>
       )}
 
-      {/* Placeholder until the register-a-masjid screen exists; it will replace this card. */}
-      {phoneAuth && session && !session.institutionId && (
-        <section className="card">
-          <h2>{locale === 'ur' ? 'ابھی کوئی مسجد نہیں' : 'No masjid yet'}</h2>
-          <p>
-            {locale === 'ur'
-              ? 'اس نمبر کو ابھی کسی مسجد میں مدعو نہیں کیا گیا۔ اپنی مسجد کے منتظم سے دعوت مانگیں۔'
-              : 'This number has not been invited to a masjid yet. Ask your masjid administrator to invite you.'}
-          </p>
-          <button type="button" className="btn btn-quiet" onClick={() => void handleSignOut()}>
-            {locale === 'ur' ? 'سائن آؤٹ' : 'Sign out'}
-          </button>
-        </section>
+      {/* A signed-in person with no masjid can register one (online only), or wait to be invited. */}
+      {session && !session.institutionId && (
+        <RegisterMasjid
+          locale={locale}
+          baseUrl={API_BASE_URL}
+          session={session}
+          onRegistered={handleRegistered}
+          onSignOut={() => void handleSignOut()}
+        />
       )}
 
       {!phoneAuth && !unlocked && import.meta.env.DEV && (
         <section className="card">
           <h2>Sign in (development only)</h2>
-          {session?.institutionId ? (
+          {session ? (
             <p role="status">Signed in. Items will send to the API.</p>
           ) : (
             <form onSubmit={handleDevSignIn} className="field-group">
@@ -846,6 +869,15 @@ export function App() {
                 <p className="big-figure">{formatDateWithHijri(todayIso, locale, settings.hijriAdjustDays)}</p>
                 {syncMessage && <p role="status">{syncMessage}</p>}
               </section>
+
+              {session && (
+                <VerificationCard
+                  locale={locale}
+                  baseUrl={API_BASE_URL}
+                  session={session}
+                  status={session.institutionStatus}
+                />
+              )}
 
               <ActionCards
                 cards={buildActionCards({

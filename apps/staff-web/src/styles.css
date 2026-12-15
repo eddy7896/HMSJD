@@ -794,3 +794,23 @@ input[type="checkbox"] {
 .row-actions {
   justify-content: space-between;
 }
+
+/* Register a masjid and verification card */
+.center-text {
+  text-align: center;
+  margin: 0;
+}
+
+.btn-large {
+  min-block-size: calc(var(--size-target-min) + var(--space-1));
+  font-size: var(--type-h3-size);
+}
+
+.plain-list {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+}
+
+.verify-card .btn {
+  inline-size: 100%;
+}

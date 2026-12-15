@@ -31,6 +31,10 @@ const LOGINS = [
   { key: 'comm1', phone: '+910000000003', role: 'committee', approves: true },
   { key: 'comm2', phone: '+910000000004', role: 'committee', approves: false },
 ];
+// A made-up person with no masjid: sign in with this number to try "Register your masjid". No membership and no
+// invite are created for it. A masjid registered in the demo stays pending: verifying needs the platform owner
+// (test tokens cannot be owners, ADR-0023), and the demo has no verify shortcut.
+const NEW_PERSON = { phone: '+910000000009', role: 'no masjid yet (can register one)' };
 const tok = {};
 for (const l of LOGINS) {
   const uid = `dev-${l.phone}`;
@@ -103,4 +107,4 @@ await call('pres', 'PUT', '/api/v1/settings', { voucherThresholdPaise: 500000, h
 
 await app.listen({ port: Number(process.env.PORT ?? 3001), host: '127.0.0.1' });
 // run-all.mjs reads this line to print the links.
-console.log(`DEMO_READY ${JSON.stringify({ institutionId: inst.id, month, logins: LOGINS.map(({ phone, role }) => ({ phone, role })) })}`);
+console.log(`DEMO_READY ${JSON.stringify({ institutionId: inst.id, month, logins: [...LOGINS, NEW_PERSON].map(({ phone, role }) => ({ phone, role })) })}`);
