@@ -141,6 +141,7 @@ export class InMemoryMemberStore implements MemberStore {
   readonly invites = new Map<string, InviteRecord>();
   readonly memberships = new Map<string, MembershipRecord>();
   readonly audits: AuditRecord[] = [];
+  private readonly registeredPhones = new Set<string>();
 
   async createInstitution(name: string, adminUnitId: string | null = null): Promise<InstitutionRecord> {
     const record: InstitutionRecord = { id: randomUUID(), name, adminUnitId, status: 'verified', statusReason: null };
@@ -377,6 +378,11 @@ export class InMemoryMemberStore implements MemberStore {
       throw invitePendingError();
     }
     const user = await this.upsertUser(input.firebaseUid, input.phoneE164);
+    // The same verified phone on another sign-in that already registered a mosque.
+    if (this.registeredPhones.has(input.phoneE164)) {
+      throw alreadyMemberError();
+    }
+    this.registeredPhones.add(input.phoneE164);
     const institution: InstitutionRecord = {
       id: randomUUID(),
       name: input.name,

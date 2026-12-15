@@ -78,3 +78,12 @@ test('claimInvite writes exactly one member.invite_claimed audit row itself', as
   assert.equal(await s.claimInvite(invite.id, inst.id, user.id), null);
   assert.equal(s.audits.filter((a) => a.action === 'member.invite_claimed').length, 1);
 });
+
+test('registerInstitution rejects a second uid on a phone that already registered a mosque', async () => {
+  const s = new InMemoryMemberStore();
+  await s.registerInstitution(input);
+  await assert.rejects(
+    s.registerInstitution({ ...input, firebaseUid: 'uid-reg-other', name: 'Again' }),
+    (e: { code?: string; statusCode?: number }) => e.code === 'ALREADY_MEMBER' && e.statusCode === 409,
+  );
+});

@@ -1366,3 +1366,44 @@ test('claim / E-AUD: one audit row per claim inside the claim transaction; a fai
     await admin.end();
   }
 });
+
+test('registration: simultaneous registrations by one uid or one phone create exactly one pending mosque', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const countByPhone = async (phone: string) => {
+    const { rows } = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM institution i JOIN app_user u ON u.id = i.registered_by_user_id
+       WHERE u.phone_e164 = $1`,
+      [phone],
+    );
+    return rows[0].n;
+  };
+  const alreadyMember = (e: { code?: string; statusCode?: number }) =>
+    e.code === 'ALREADY_MEMBER' && e.statusCode === 409;
+
+  const uid = `race-${randomUUID()}`;
+  const phoneA = rnd();
+  const same = await Promise.allSettled(
+    [1, 2, 3].map((n) => s.registerInstitution({ name: `Race ${n}`, town: 'T', firebaseUid: uid, phoneE164: phoneA })),
+  );
+  assert.equal(same.filter((r) => r.status === 'fulfilled').length, 1);
+  for (const r of same) if (r.status === 'rejected') assert.ok(alreadyMember(r.reason), String(r.reason));
+  assert.equal(await countByPhone(phoneA), 1);
+
+  const phoneB = rnd();
+  const samePhone = await Promise.allSettled(
+    [1, 2].map((n) =>
+      s.registerInstitution({ name: `Phone ${n}`, town: 'T', firebaseUid: `race-${randomUUID()}`, phoneE164: phoneB }),
+    ),
+  );
+  assert.equal(samePhone.filter((r) => r.status === 'fulfilled').length, 1);
+  for (const r of samePhone) if (r.status === 'rejected') assert.ok(alreadyMember(r.reason), String(r.reason));
+  assert.equal(await countByPhone(phoneB), 1);
+
+  // Later, another uid on the same phone is refused too.
+  await assert.rejects(
+    s.registerInstitution({ name: 'Later', town: 'T', firebaseUid: `race-${randomUUID()}`, phoneE164: phoneB }),
+    alreadyMember,
+  );
+});

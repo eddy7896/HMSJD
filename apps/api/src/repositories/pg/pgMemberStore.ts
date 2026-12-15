@@ -380,6 +380,9 @@ export class PgMemberStore implements MemberStore {
         input.firebaseUid,
         input.phoneE164,
       ]);
+      // One registration at a time per phone and per uid (always the phone first, so two requests cannot deadlock).
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`register:phone:${input.phoneE164}`]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`register:uid:${input.firebaseUid}`]);
       const user = await client.query<{ id: string }>(
         `INSERT INTO app_user (firebase_uid, phone_e164) VALUES ($1, $2)
          ON CONFLICT (firebase_uid) DO UPDATE SET phone_e164 = COALESCE(app_user.phone_e164, EXCLUDED.phone_e164)
@@ -387,6 +390,16 @@ export class PgMemberStore implements MemberStore {
         [input.firebaseUid, input.phoneE164],
       );
       const userId = user.rows[0].id;
+      // Another sign-in (uid) with the same verified phone that already registered a mosque counts too.
+      // (institution and app_user are readable by the API; other people's memberships are hidden by row-level security.)
+      const byPhone = await client.query(
+        `SELECT 1 FROM institution i JOIN app_user u ON u.id = i.registered_by_user_id
+         WHERE u.phone_e164 = $1 AND u.id <> $2 LIMIT 1`,
+        [input.phoneE164, userId],
+      );
+      if ((byPhone.rowCount ?? 0) > 0) {
+        throw alreadyMemberError();
+      }
       const active = await client.query('SELECT 1 FROM membership WHERE app_user_id = $1 AND active = true LIMIT 1', [
         userId,
       ]);
