@@ -52,8 +52,8 @@ const TEXT = {
   ],
   confirmCancel: ['Cancel this invitation?', 'یہ دعوت منسوخ کریں؟'],
   hint: [
-    'Needs the internet. The message holds only the masjid name and the app link.',
-    'انٹرنیٹ چاہیے۔ پیغام میں صرف مسجد کا نام اور ایپ کا لنک ہوتا ہے۔',
+    'Needs the internet. The message holds only the masjid name, the role and the app link.',
+    'انٹرنیٹ چاہیے۔ پیغام میں صرف مسجد کا نام، کردار اور ایپ کا لنک ہوتا ہے۔',
   ],
 } as const;
 
@@ -82,12 +82,14 @@ export function MembersPanel({
   const [approves, setApproves] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Errors from the list actions (remove, cancel, toggle) show next to the list, not inside the invite form.
+  const [listError, setListError] = useState('');
   const [sent, setSent] = useState<{ phone: string; role: string } | null>(null);
 
   async function refresh() {
-    if (!online()) return setError(memberMessage('NETWORK', locale));
+    if (!online()) return setListError(memberMessage('NETWORK', locale));
     const r = await listMembers(baseUrl, session);
-    if (!r.ok) return setError(memberMessage(r.reason, locale));
+    if (!r.ok) return setListError(memberMessage(r.reason, locale));
     setMembers(r.members);
     setInvites(r.invites);
   }
@@ -97,17 +99,21 @@ export function MembersPanel({
   }, []);
 
   /** Runs one online-only action; offline shows the message and nothing is saved. */
-  async function act(run: () => Promise<{ ok: boolean; reason?: string }>): Promise<boolean> {
+  async function act(
+    run: () => Promise<{ ok: boolean; reason?: string }>,
+    report: (message: string) => void = setListError,
+  ): Promise<boolean> {
     if (!online()) {
-      setError(memberMessage('NETWORK', locale));
+      report(memberMessage('NETWORK', locale));
       return false;
     }
     setBusy(true);
     setError('');
+    setListError('');
     const r = await run();
     setBusy(false);
     if (!r.ok) {
-      setError(memberMessage(r.reason ?? 'UNKNOWN', locale));
+      report(memberMessage(r.reason ?? 'UNKNOWN', locale));
       return false;
     }
     await refresh();
@@ -118,7 +124,10 @@ export function MembersPanel({
     event.preventDefault();
     const e164 = normalizeIndianPhone(phone);
     if (!e164) return setError(memberMessage('INVALID_PHONE', locale));
-    const ok = await act(() => inviteMember(baseUrl, session, { phoneE164: e164, role, canApproveVouchers: approves }));
+    const ok = await act(
+      () => inviteMember(baseUrl, session, { phoneE164: e164, role, canApproveVouchers: approves }),
+      setError,
+    );
     if (ok) {
       setSent({ phone: e164, role });
       setPhone('');
@@ -178,7 +187,7 @@ export function MembersPanel({
         </button>
       </form>
 
-      {sent && (
+      {sent && session.institutionName && (
         <div className="field-group">
           <p role="status">{w('invited')}</p>
           <p className="hint">{text}</p>
@@ -199,6 +208,7 @@ export function MembersPanel({
         </div>
       )}
 
+      {listError && <p role="alert">{listError}</p>}
       <h3>{w('active')}</h3>
       {members.length === 0 ? (
         <p className="hint">{w('none')}</p>

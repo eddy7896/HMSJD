@@ -16,6 +16,7 @@ import {
   vicePresidentCount,
   whatsappLink,
 } from '../src/offline/members.ts';
+import { resolveAppUrl } from '../src/config.ts';
 import type { Session } from '../src/offline/session.ts';
 
 const IID = '11111111-1111-4111-8111-111111111111';
@@ -87,12 +88,14 @@ test('API helpers use the right method, path and headers', async () => {
   const r = await cancelInvite('https://api.test', session, 'i1', d.impl);
   assert.equal(r.ok, true);
   assert.equal(d.calls[0].init.method, 'DELETE');
+  assert.equal(d.calls[0].init.body, '{}');
   assert.equal(d.calls[0].url, 'https://api.test/api/v1/members/invites/i1');
 
   const v = fakeFetch(200, { revoked: true });
   await revokeMember('https://api.test', session, 'u9', v.impl);
   assert.equal(v.calls[0].url, 'https://api.test/api/v1/members/u9/revoke');
   assert.equal(v.calls[0].init.method, 'POST');
+  assert.equal(v.calls[0].init.body, '{}');
 });
 
 test('a vice president invite never sends the voucher flag as true', async () => {
@@ -172,4 +175,17 @@ test('vice president count covers active members and pending invites only', () =
     ),
     2,
   );
+});
+
+test('the Urdu invite message uses the product name ہماری مسجد', () => {
+  const m = buildInviteMessage({ mosqueName: 'M', role: 'treasurer', link: 'x', locale: 'ur' });
+  assert.ok(m.includes('ہماری مسجد'));
+  assert.ok(!m.includes('حماری'));
+});
+
+test('an empty or blank VITE_APP_URL falls back to the page origin', () => {
+  assert.equal(resolveAppUrl('', 'https://here.test'), 'https://here.test');
+  assert.equal(resolveAppUrl('   ', 'https://here.test'), 'https://here.test');
+  assert.equal(resolveAppUrl(undefined, 'https://here.test'), 'https://here.test');
+  assert.equal(resolveAppUrl(' https://app.test ', 'https://here.test'), 'https://app.test');
 });

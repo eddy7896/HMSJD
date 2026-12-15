@@ -3,7 +3,7 @@
  * action says so instead of saving anything. An invite message holds the masjid name and the app link only:
  * no token, no code and no other personal data.
  */
-import type { Locale } from '@hmsjd/i18n';
+import { type Locale, t } from '@hmsjd/i18n';
 import type { Tone } from '../components/tone.ts';
 import type { Session } from './session.ts';
 import { authedCall, type VoucherCallResult } from './voucher.ts';
@@ -103,9 +103,9 @@ export function memberMessage(code: string, locale: Locale): string {
 export function buildInviteMessage(input: { mosqueName: string; role: string; link: string; locale: Locale }): string {
   const role = roleLabel(input.role, input.locale);
   if (input.locale === 'ur') {
-    return `السلام علیکم۔ ${input.mosqueName} نے آپ کو حماری مسجد ایپ میں ${role} کے طور پر مدعو کیا ہے۔ ایپ یہاں کھولیں اور اپنے اسی فون نمبر سے سائن اِن کریں: ${input.link}`;
+    return `السلام علیکم۔ ${input.mosqueName} نے آپ کو ${t('ur', 'app.title')} ایپ میں ${role} کے طور پر مدعو کیا ہے۔ ایپ یہاں کھولیں اور اپنے اسی فون نمبر سے سائن اِن کریں: ${input.link}`;
   }
-  return `Assalamu alaikum. ${input.mosqueName} has invited you to Hamari Masjid as ${role}. Open the app here and sign in with this phone number: ${input.link}`;
+  return `Assalamu alaikum. ${input.mosqueName} has invited you to ${t('en', 'app.title')} as ${role}. Open the app here and sign in with this phone number: ${input.link}`;
 }
 
 export function whatsappLink(phoneE164: string, text: string): string {
@@ -183,6 +183,7 @@ export async function cancelInvite(
     baseUrl,
     session,
     `/api/v1/members/invites/${encodeURIComponent(id)}`,
+    // Fastify 5 rejects an empty body under a JSON content-type, so send '{}'.
     { method: 'DELETE', body: '{}' },
     fetchImpl,
   );
@@ -199,6 +200,7 @@ export async function revokeMember(
     baseUrl,
     session,
     `/api/v1/members/${encodeURIComponent(appUserId)}/revoke`,
+    // Fastify 5 rejects an empty body under a JSON content-type, so send '{}'.
     { method: 'POST', body: '{}' },
     fetchImpl,
   );
