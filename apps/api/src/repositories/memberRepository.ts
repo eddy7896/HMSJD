@@ -88,7 +88,9 @@ export interface MemberStore {
   findMembership(firebaseUid: string, institutionId: string): Promise<MembershipRecord | null>;
   listMemberships(institutionId: string): Promise<MembershipRecord[]>;
   /** The caller's own active memberships across mosques, with the mosque name. */
-  listActiveMembershipsForUser(firebaseUid: string): Promise<Array<MembershipRecord & { institutionName: string }>>;
+  listActiveMembershipsForUser(
+    firebaseUid: string,
+  ): Promise<Array<MembershipRecord & { institutionName: string; institutionStatus: InstitutionStatus }>>;
   listInvites(institutionId: string): Promise<InviteRecord[]>;
   revokeMembership(institutionId: string, appUserId: string): Promise<boolean>;
   /** Changes a still-pending invite of this mosque; null when it is not pending here. */
@@ -232,12 +234,16 @@ export class InMemoryMemberStore implements MemberStore {
 
   async listActiveMembershipsForUser(
     firebaseUid: string,
-  ): Promise<Array<MembershipRecord & { institutionName: string }>> {
+  ): Promise<Array<MembershipRecord & { institutionName: string; institutionStatus: InstitutionStatus }>> {
     const user = this.usersByUid.get(firebaseUid);
     if (!user) return [];
     return [...this.memberships.values()]
       .filter((m) => m.appUserId === user.id && m.active)
-      .map((m) => ({ ...m, institutionName: this.institutions.get(m.institutionId)?.name ?? '' }));
+      .map((m) => ({
+        ...m,
+        institutionName: this.institutions.get(m.institutionId)?.name ?? '',
+        institutionStatus: this.institutions.get(m.institutionId)?.status ?? 'pending',
+      }));
   }
 
   async listInvites(institutionId: string): Promise<InviteRecord[]> {

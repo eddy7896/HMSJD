@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildApp } from '../src/app.ts';
 import { toPaise } from '../src/domain/money.ts';
+import { InMemoryMemberStore } from '../src/repositories/memberRepository.ts';
 import { InMemoryLedgerStore } from '../src/repositories/ledgerRepository.ts';
 import { InMemoryPhase2Store } from '../src/repositories/phase2Repository.ts';
 import { InMemorySettingsStore } from '../src/repositories/settingsRepository.ts';
@@ -17,11 +18,20 @@ const PEOPLE: Record<string, { role: TestRole; approve: boolean }> = {
 
 async function setup() {
   const ledgerStore = new InMemoryLedgerStore();
+  const memberStore = new InMemoryMemberStore();
+  memberStore.institutions.set(MOSQUE, {
+    id: MOSQUE,
+    name: 'Masjid Noor',
+    adminUnitId: null,
+    status: 'verified',
+    statusReason: null,
+  });
   const app = await buildApp({
     nodeEnv: 'test',
     allowTestTokens: true,
     ledgerStore,
     phase2Store: new InMemoryPhase2Store(),
+    memberStore,
     settingsStore: new InMemorySettingsStore(),
     lookupMembership: async (uid, institutionId) => {
       const p = PEOPLE[uid];

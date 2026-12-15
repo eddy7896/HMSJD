@@ -264,10 +264,12 @@ export class PgMemberStore implements MemberStore {
 
   async listActiveMembershipsForUser(
     firebaseUid: string,
-  ): Promise<Array<MembershipRecord & { institutionName: string }>> {
+  ): Promise<Array<MembershipRecord & { institutionName: string; institutionStatus: InstitutionStatus }>> {
     return withCallerTransaction(this.pool, { firebaseUid }, async (c) => {
-      const { rows } = await c.query<MembershipRow & { institution_name: string }>(
-        `SELECT m.institution_id, m.app_user_id, m.role, m.can_approve_vouchers, m.active, i.name AS institution_name
+      const { rows } = await c.query<
+        MembershipRow & { institution_name: string; institution_status: InstitutionStatus }
+      >(
+        `SELECT m.institution_id, m.app_user_id, m.role, m.can_approve_vouchers, m.active, i.name AS institution_name, i.status AS institution_status
          FROM membership m
          JOIN app_user u ON u.id = m.app_user_id
          JOIN institution i ON i.id = m.institution_id
@@ -275,7 +277,11 @@ export class PgMemberStore implements MemberStore {
          ORDER BY m.created_at`,
         [firebaseUid],
       );
-      return rows.map((r) => ({ ...toMembership(r), institutionName: r.institution_name }));
+      return rows.map((r) => ({
+        ...toMembership(r),
+        institutionName: r.institution_name,
+        institutionStatus: r.institution_status,
+      }));
     });
   }
 
