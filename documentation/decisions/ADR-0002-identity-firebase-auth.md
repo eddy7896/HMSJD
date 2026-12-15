@@ -32,7 +32,7 @@ Staff sign in by SMS one-time code. Checked 2026-11-28: the [privacy page](https
 |---|---|
 | Every non-public route requires a verified token | Route test that enumerates all routes |
 | Test tokens rejected in production mode | Test |
-| No Firebase database or storage SDK in the repo | Drift rule |
+| No Firebase database or storage SDK in the repo | Drift rule `banned-dependency` (by package name in manifests; in `pnpm-lock.yaml` only direct dependencies under `importers:` count, so transitive internals of `firebase-admin` such as `@firebase/database` are accepted) and project rule `firestore-import` (by import of the Firestore, Realtime Database, Storage and Analytics entry points). Web sign-in uses `@firebase/app` and `@firebase/auth` directly. |
 
 ## Open decisions
 None.

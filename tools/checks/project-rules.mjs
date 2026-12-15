@@ -130,7 +130,7 @@ function clientDb(root, add) {
 
 // ADR-0002, ADR-0004: Firebase is for sign-in only
 function firestoreImport(root, add) {
-  const pattern = /firebase-admin\/(firestore|database|storage)|firebase\/(firestore|database|storage)|package:(cloud_firestore|firebase_database|firebase_storage)\/|\badmin\.(firestore|database|storage)\s*\(/;
+  const pattern = /firebase-admin\/(firestore|database|storage)|firebase\/(firestore|database|storage|analytics)|package:(cloud_firestore|firebase_database|firebase_storage)\/|\badmin\.(firestore|database|storage)\s*\(/;
   eachLine(root, codeFiles(root, /\.(ts|tsx|js|mjs|dart)$/), (line, f, n) => {
     if (pattern.test(line)) add('error', 'firestore-import', `Firebase data product used on line ${n}`, f);
   });

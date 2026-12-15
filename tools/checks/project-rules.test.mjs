@@ -73,6 +73,10 @@ test('client-db: a client app must not depend on a database library', () => {
 test('firestore-import: no Firebase data products in code', () => {
   good('firestore-import', { 'apps/api/a.ts': "import { getAuth } from 'firebase-admin/auth';\n" });
   bad('firestore-import', { 'apps/api/a.ts': "import { getFirestore } from 'firebase-admin/firestore';\n" });
+  good('firestore-import', { 'apps/staff-web/a.ts': "import { getAuth } from 'firebase/auth';\n" });
+  bad('firestore-import', { 'apps/staff-web/a.ts': "import { getAnalytics } from 'firebase/analytics';\n" });
+  bad('firestore-import', { 'apps/staff-web/a.tsx': "import { getStorage } from 'firebase/storage';\n" });
+  bad('firestore-import', { 'apps/api/a.ts': "import { getDatabase } from 'firebase-admin/database';\n" });
   bad('firestore-import', { 'apps/api/a.ts': 'const db = admin.firestore();\n' });
   bad('firestore-import', { 'apps/mobile/lib/a.dart': "import 'package:cloud_firestore/cloud_firestore.dart';\n" });
 });

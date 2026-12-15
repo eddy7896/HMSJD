@@ -10,7 +10,7 @@
   "pathRoots": ["apps", "packages", "tools", "evals", "documentation"],
   "ignorePathPatterns": ["^(feat|fix|chore|cross|hotfix)/", "^data/users"],
   "pathCheckExemptDocs": ["documentation/templates", "documentation/task_runs"],
-  "bannedDependencies": ["firebase", "@firebase/firestore", "@google-cloud/firestore", "cloud_firestore", "firebase_database", "firebase_storage", "firebase_analytics", "mongoose", "posthog-js", "react-ga4"],
+  "bannedDependencies": ["@firebase/firestore", "@firebase/firestore-compat", "@firebase/database", "@firebase/database-compat", "@firebase/storage", "@firebase/storage-compat", "@firebase/analytics", "@firebase/analytics-compat", "@google-cloud/firestore", "@google-cloud/storage", "cloud_firestore", "firebase_database", "firebase_storage", "firebase_analytics", "mongoose", "posthog-js", "react-ga4"],
   "staleTerms": [
     { "term": "Push nothing until the repository is confirmed private", "reason": "ADR-0013 amendment: the repository stays public", "allowIn": ["documentation/decisions/ADR-0013-branching-release.md"] }
   ]

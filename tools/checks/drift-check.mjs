@@ -75,9 +75,16 @@ function checkBanned(root, config, add) {
       const deps = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(pkg[k] || {}));
       for (const name of banned) if (deps.includes(name)) add('error', 'banned-dependency', `banned dependency: ${name}`, file);
     } else {
+      // pnpm-lock.yaml: only direct dependencies (the `importers:` section) count. Transitive entries
+      // (`packages:`, `snapshots:`) and `overrides:` are skipped; the import scan guards use (ADR-0002).
+      let scanned = text;
+      if (basename(file) === 'pnpm-lock.yaml') {
+        const m = text.match(/^importers:\n(?:[ \t]+.*\n?|\n)*/m);
+        scanned = m ? m[0] : '';
+      }
       for (const name of banned) {
         const safe = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        if (new RegExp(`(^|[^A-Za-z0-9_-])${safe}([^A-Za-z0-9_-]|$)`, 'm').test(text)) add('error', 'banned-dependency', `banned dependency: ${name}`, file);
+        if (new RegExp(`(^|[^A-Za-z0-9_-])${safe}([^A-Za-z0-9_-]|$)`, 'm').test(scanned)) add('error', 'banned-dependency', `banned dependency: ${name}`, file);
       }
     }
   }
