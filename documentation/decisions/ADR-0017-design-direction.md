@@ -1,6 +1,6 @@
 # ADR-0017: Design direction, Masjid Green
 
-- **Status:** Proposed
+- **Status:** Proposed (to be superseded by [ADR-0022](ADR-0022-design-direction-warm-gold.md) if the owner approves it)
 - **Plan / module:** Phase 0
 - **Builds on:** ADR-0009, ADR-0010. If accepted, it replaces the placeholder tokens of ADR-0010 decision 6.
 - **Origin:** Direction, personality, reference and theme decided by the owner; values proposed by the assistant

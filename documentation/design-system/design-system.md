@@ -1,41 +1,40 @@
 # Design system: Hamari Masjid
 
 Purpose: how the staff app and public page look and behave.
-Status: 2026-11-30, version 0.1.1, **boards approved** by the owner on 2026-11-30, including the Urdu size fixes on the sample screen. ADR-0017 is still proposed. No screen is built.
+Status: 2026-12-15, version 0.2.0, **proposed**: the warm sand and gold direction (ADR-0022) waits for the owner's review of the boards. Version 0.1.1 (Masjid Green) was approved on 2026-11-30. The staff app and public page still use 0.1.1 until a separate pull request applies the new tokens.
 
-Decision: [ADR-0017](../decisions/ADR-0017-design-direction.md), building on [ADR-0010](../decisions/ADR-0010-design-foundation.md). Rules: [guardrails](guardrails.md). Values: [tokens.json](tokens.json), the only source; [tokens.css](tokens.css) and [tokens.js](tokens.js) are generated. Boards: [artboards](artboards/index.html).
+Decision: [ADR-0022](../decisions/ADR-0022-design-direction-warm-gold.md) (proposed; supersedes ADR-0017 if approved), building on [ADR-0010](../decisions/ADR-0010-design-foundation.md). Rules: [guardrails](guardrails.md). Values: [tokens.json](tokens.json), the only source; [tokens.css](tokens.css) and [tokens.js](tokens.js) are generated. Boards: [artboards](artboards/index.html).
 
 **Ownership:** agents maintain these files by pull request. If the owner writes a brand guide, it wins; agents never edit it.
 
-## Direction: Masjid Green
-Chosen by the owner on 2026-11-30: trustworthy, clear and calm; the plainness of a payments app; light theme only. Large amounts, obvious actions, large rows. No offers, banners or decoration.
-
-Rejected: Clear Blue (recommended by the assistant) and Ink Teal.
+## Direction: warm sand and gold
+Proposed 2026-12-15 from the owner's UI kit image, in [ADR-0022](../decisions/ADR-0022-design-direction-warm-gold.md); replaces Masjid Green (ADR-0017) if the owner approves. Calm, warm and plain: white canvas, alabaster cards, one gold action per view, dark text, pill buttons, soft shadows. No offers, banners or decoration.
 
 ## Colour
-| Token | Use |
-|---|---|
-| `primary` `#0b6b50` | The one filled action, the active tab, focus |
-| `bg`, `surface`, `surface-raised` | Page, cards and lists, dialogs |
-| `text`, `text-secondary`, `text-tertiary` | Content; supporting text; disabled and decoration only |
-| `success` | Synced, approved |
-| `warning` | Waiting to sync, awaiting approval, flagged |
-| `danger` | Rejected, needs attention, reversal |
-| `info` | Neutral notices |
+| Token | Value | Use |
+|---|---|---|
+| `bg` | `#ffffff` | Page canvas |
+| `surface`, `surface-raised` | `#fbf9f4`, `#ffffff` | Cards and lists; dialogs |
+| `surface-sunken`, `border` | `#e8e2d3` | Secondary elements, subtle badges, hairlines |
+| `primary` | `#c5a862` | The one filled action and the active-tab bar. **Fill only**; text on it is `on-primary` `#2b2b2b` |
+| `primary-hover`, `primary-soft` | `#b8994f`, `#f5eedb` | Hover; tint behind selected items |
+| `primary-pressed` | `#7a5f14` | Gold as text, outline, link or focus: the only gold that may be read |
+| `text`, `text-secondary`, `text-tertiary` | `#2b2b2b`, `#5c584e`, `#8a8577` | Content; supporting text; disabled and decoration only |
+| `success` | `#3f6b4b` | Synced, approved, confirmed (text and outline) |
+| `warning`, `danger`, `info` | unchanged | Waiting or flagged; rejected or reversal; neutral notice |
 
-**Main risk of this direction:** `primary` and `success` are both green. So `success` appears only as an outlined or tinted badge with an icon and a word, never as a filled button, and `primary` is never used to mean a status (rule HM-1).
+**Risks:** the kit's gold (`#c5a862`) and sage (`#6e8b75`) fail contrast as text on white, so they are not used as text. Gold and warning (amber) are close in hue: a status always has an icon and a word (rule HM-1).
 
-**Dark theme:** none in the first release. The dark shadow values in the tokens exist because the check requires them; they are not generated into the CSS.
+**Dark theme:** none in the first release.
 
 ## Typography
-- **Typeface:** Inter for English and numbers; Noto Nastaliq Urdu for Urdu. They share one font stack, so each script gets one face. Rejected: Noto Sans (the assistant's pairing for another direction) and Gulzar (regular weight only).
-- Scale in pixels: display 40, h1 32, h2 24, h3 20, body 16, small 14, label 12.
+- **Typeface:** Plus Jakarta Sans for English and numbers (OFL, read at google/fonts 2026-12-15); Noto Nastaliq Urdu for Urdu, in one font stack. The web font file has the rupee sign and tabular figures; Flutter and PDF are unverified. Fallback: system sans.
+- Scale in pixels: display 32 bold, h1 24 semibold, h2 18 medium, h3 16 semibold, body 16, small 14, caption 13 medium, button 14 semibold. Body stays 16 (the kit uses 14) for older readers.
 - Money and table columns use tabular figures. Indian grouping and Western digits in both languages ([ADR-0009](../decisions/ADR-0009-languages-direction.md)). Never truncate an amount or a name.
-- **Urdu (proposed, unverified until task P0-7):** line height 2.2 times the size, no letter spacing, no uppercase, no text under 16px, and buttons at least 64px high with extra room above the text so letters stay inside the outline (badges get extra top padding too). These values are in the `script-urdu` group of the tokens, which the design check does not read. The size and height values are applied on the sample screen only.
-- Whether Inter's rupee sign and tabular figures work in Flutter and in PDF is unverified.
+- **Urdu (proposed, unverified until task P0-7):** line height 2.2 times the size, no letter spacing, no uppercase, no text under 16px, buttons at least 64px high. Values in the `script-urdu` group, which the design check does not read.
 
 ## Layout and shape
-8px grid. Radius: 8 (inputs), 12 (buttons, cards, lists), 20 (sheets, dialogs), full (badges). Touch targets at least 48 by 48 dp ([ADR-0010](../decisions/ADR-0010-design-foundation.md)). Mobile first at 360px. Layouts use start and end.
+8px grid. Radius: 8 (small chips), 12 (inputs, lists), 20 (cards, sheets, dialogs), full (buttons and badges: pills). Touch targets at least 48 by 48 dp ([ADR-0010](../decisions/ADR-0010-design-foundation.md)). Mobile first at 360px. Layouts use start and end.
 
 ## Icons
 One outlined SVG set at 24px. Proposed: Material Symbols (licence unverified). The text symbols on the boards are placeholders. An icon never replaces the word for a status or a main action.
@@ -45,7 +44,7 @@ All states: default, hover (pointer only), focus, active, disabled, loading, err
 
 | Component | When and parts | Tokens | Keyboard and name |
 |---|---|---|---|
-| Button: primary, secondary, ghost, danger | One primary per view; verb and noun | `primary`, `danger`, radius `md` | Enter or Space; name is the label |
+| Button: primary, secondary, ghost, danger | One primary per view; verb and noun; pill. Primary is gold with dark text; secondary is outlined in `primary-pressed` | `primary`, `primary-pressed`, `danger`, radius `full` | Enter or Space; name is the label |
 | Text input | Label above, hint and error below | `border-strong`, `danger`, radius `md` | Tab; named by its label, error linked to it |
 | Amount input | Text input with rupee sign, number keypad, tabular figures; stored as paise | as above | Named with currency |
 | Checkbox, radio, switch | Whole row is the target | `primary` | Space; named by the row label |
