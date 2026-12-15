@@ -1,6 +1,6 @@
 # Sign-in, masjid registration and invitations: design
 
-Status: proposed, waiting for the owner's approval. Amends [ADR-0002](../../../documentation/decisions/ADR-0002-identity-firebase-auth.md); an ADR-0023 (Proposed) records it once approved.
+Status: approved by the owner on 2026-12-15. Amends [ADR-0002](../../../documentation/decisions/ADR-0002-identity-firebase-auth.md); an ADR-0023 (Proposed) records it once approved.
 
 ## Intent
 A president can register their own masjid, set up the committee and staff before they join, and invite them by WhatsApp or SMS. The masjid's public page stays off until the owner has verified the masjid. Staff everywhere sign in with a phone code; nobody has a password.
