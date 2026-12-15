@@ -75,9 +75,11 @@ function checkBanned(root, config, add) {
       const deps = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(pkg[k] || {}));
       for (const name of banned) if (deps.includes(name)) add('error', 'banned-dependency', `banned dependency: ${name}`, file);
     } else {
+      // A pnpm `overrides:` block may remove a banned optional package with '-'; that is not a dependency.
+      const scanned = basename(file) === 'pnpm-lock.yaml' ? text.replace(/^overrides:\n(?:[ \t]+.*\n?|\n)*/m, '') : text;
       for (const name of banned) {
         const safe = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        if (new RegExp(`(^|[^A-Za-z0-9_-])${safe}([^A-Za-z0-9_-]|$)`, 'm').test(text)) add('error', 'banned-dependency', `banned dependency: ${name}`, file);
+        if (new RegExp(`(^|[^A-Za-z0-9_-])${safe}([^A-Za-z0-9_-]|$)`, 'm').test(scanned)) add('error', 'banned-dependency', `banned dependency: ${name}`, file);
       }
     }
   }

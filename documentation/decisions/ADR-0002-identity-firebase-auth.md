@@ -32,7 +32,7 @@ Staff sign in by SMS one-time code. Checked 2026-11-28: the [privacy page](https
 |---|---|
 | Every non-public route requires a verified token | Route test that enumerates all routes |
 | Test tokens rejected in production mode | Test |
-| No Firebase database or storage SDK in the repo | Drift rule |
+| No Firebase database or storage SDK in the repo | Drift rule `banned-dependency` (by package name in manifests and lockfiles; Firebase auth packages are allowed, and a pnpm `overrides:` entry that removes an optional data package with `'-'` is not counted) and project rule `firestore-import` (by import of the Firestore, Realtime Database, Storage and Analytics entry points) |
 
 ## Open decisions
 None.

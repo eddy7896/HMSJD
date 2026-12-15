@@ -1,7 +1,7 @@
 // Copied from project-kit 0.6 (branch tests moved to branch-policy.test.mjs). Run: npm run test:checks
 // Each check is shown passing on a good project and failing on a deliberately bad one (05, section 8).
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -51,6 +51,23 @@ test('banned-dependency fails on package.json and on a lockfile-style manifest',
   assert.ok(ids(runDrift(project(), { bannedDependencies: ['express'] })).includes('banned-dependency'));
   assert.ok(ids(runDrift(project({ 'requirements.txt': 'django==5\n' }), { bannedDependencies: ['django'] })).includes('banned-dependency'));
   assert.deepEqual(runDrift(project(), { bannedDependencies: ['expres'] }), []);
+});
+
+test('banned-dependency: Firebase auth packages pass, data products fail, pnpm overrides are ignored', () => {
+  const config = JSON.parse(readFileSync(new URL('./drift-config.json', import.meta.url), 'utf8'));
+  const run = (files) => ids(runDrift(project(files), config)).includes('banned-dependency');
+  const pkg = (deps) => ({ 'package.json': JSON.stringify({ scripts: { 'check:drift': 'node x.mjs' }, dependencies: deps }) });
+  for (const ok of ['firebase-admin', 'firebase', '@firebase/auth', '@firebase/util', '@firebase/app']) {
+    assert.equal(run(pkg({ [ok]: '1.0.0' })), false, ok);
+    assert.equal(run({ 'pnpm-lock.yaml': `packages:\n  '${ok}@1.0.0':\n    resolution: {}\n` }), false, `lock ${ok}`);
+  }
+  for (const bad of ['@firebase/firestore', '@firebase/database', '@firebase/storage', '@firebase/analytics', '@google-cloud/firestore', '@google-cloud/storage']) {
+    assert.equal(run(pkg({ [bad]: '1.0.0' })), true, bad);
+    assert.equal(run({ 'pnpm-lock.yaml': `packages:\n  '${bad}@1.0.0':\n    resolution: {}\n` }), true, `lock ${bad}`);
+  }
+  const overrides = "overrides:\n  '@google-cloud/firestore': '-'\n  '@google-cloud/storage': '-'\n\npackages:\n  'firebase-admin@1.0.0':\n    resolution: {}\n";
+  assert.equal(run({ 'pnpm-lock.yaml': `lockfileVersion: '9.0'\n\n${overrides}` }), false);
+  assert.equal(run({ 'pnpm-lock.yaml': `${overrides}  '@google-cloud/firestore@7.0.0':\n    resolution: {}\n` }), true);
 });
 
 test('placeholder fails on each marker', () => {
