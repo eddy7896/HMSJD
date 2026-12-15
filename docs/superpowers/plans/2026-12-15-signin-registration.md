@@ -30,7 +30,7 @@
 
 ---
 
-### Task 0: Vice president role in the matrix
+### Task 0: Vice president role in the matrix (migration `0010_vice_president_role.sql`)
 
 **Files:** Modify `packages/permissions/src/index.ts`, `apps/api/src/repositories/memberRepository.ts` (`StaffRole` adds `'vice_president'`), `apps/api/src/services/memberService.ts` (`ALLOWED_STAFF_ROLES`), any approval path in `apps/api/src/services` that names the role `president` instead of the right, `documentation/decisions/ADR-0003-authorization-matrix.md` (table gains a Vice president column and an amendment note), `documentation/SSOT.md` (F-4, F-10, R-3 read "the president or a vice president approves"), and the fixtures the E-RBAC document check reads under `evals/`; Test `packages/permissions/test/*.test.ts`, `apps/api/test/vice_president.test.ts`.
 
@@ -45,14 +45,14 @@
 
 ### Task 1: Institution status and registration in the member stores
 
-**Files:** Create `apps/api/migrations/0010_institution_status.sql`; Modify `apps/api/src/repositories/memberRepository.ts`, `apps/api/src/repositories/pg/pgMemberStore.ts`; Test `apps/api/test/member_registration_store.test.ts`, extend `apps/api/test/pg_stores.test.ts`.
+**Files:** Create `apps/api/migrations/0011_institution_status.sql`; Modify `apps/api/src/repositories/memberRepository.ts`, `apps/api/src/repositories/pg/pgMemberStore.ts`; Test `apps/api/test/member_registration_store.test.ts`, extend `apps/api/test/pg_stores.test.ts`.
 
 **Interfaces:**
 - Produces: `type InstitutionStatus = 'pending' | 'verified' | 'rejected'`; `InstitutionRecord` gains `status: InstitutionStatus` and `statusReason: string | null`; `MemberStore.registerInstitution(input: { name: string; town: string; firebaseUid: string; phoneE164: string }): Promise<{ institution: InstitutionRecord; membership: MembershipRecord }>` (creates user, institution as `pending`, president membership with `canApproveVouchers: true`, audit `institution.register`, in one transaction; throws `ServiceError`-compatible `ALREADY_MEMBER` if the uid has an active membership, `INVITE_PENDING` if `findPendingInvitesByPhone` is non-empty); `MemberStore.setInstitutionStatus(id: string, status: 'verified' | 'rejected', reason: string | null, actorUid: string): Promise<void>` (audited); `MemberStore.findInstitution(id: string): Promise<InstitutionRecord | null>`. `createInstitution` (used by seed scripts) keeps working and creates `verified` masjids so existing demos and tests do not change.
 
 - [ ] **Step 1: Write failing tests** in `member_registration_store.test.ts` (run against `InMemoryMemberStore`): registering creates a `pending` institution and an active president with `canApproveVouchers === true`; the audit list holds `institution.register`; a second registration with the same uid rejects with code `ALREADY_MEMBER`; a phone with a pending invite rejects `INVITE_PENDING`; `setInstitutionStatus` changes status, keeps the reason and appends an audit event; `createInstitution` yields `verified`.
 - [ ] **Step 2: Run** `npm --prefix apps/api test -- test/member_registration_store.test.ts`; expect FAIL (methods missing).
-- [ ] **Step 3: Implement** the interface changes and `InMemoryMemberStore`; migration `0010` adds `institution.status text NOT NULL DEFAULT 'verified' CHECK (status IN ('pending','verified','rejected'))`, `status_reason text NULL`, `town text NULL`, `registered_by_user_id uuid NULL` (existing rows stay `verified`); implement the same methods in `PgMemberStore` inside one tenant-less transaction (membership insert follows existing RLS pattern in `pgMemberStore.ts`).
+- [ ] **Step 3: Implement** the interface changes and `InMemoryMemberStore`; migration `0011` adds `institution.status text NOT NULL DEFAULT 'verified' CHECK (status IN ('pending','verified','rejected'))`, `status_reason text NULL`, `town text NULL`, `registered_by_user_id uuid NULL` (existing rows stay `verified`); implement the same methods in `PgMemberStore` inside one tenant-less transaction (membership insert follows existing RLS pattern in `pgMemberStore.ts`).
 - [ ] **Step 4: Add the same registration/status assertions** to `pg_stores.test.ts` (skipped without `TEST_DATABASE_URL`); run `npm run test:pg` with `TEST_DATABASE_URL`; expect PASS.
 - [ ] **Step 5: Commit** `feat(api): institution status and registration in the member stores`.
 
@@ -78,7 +78,7 @@
 - Produces: `MemberStore.updateInvite(id: string, institutionId: string, patch: { role?: StaffRole; canApproveVouchers?: boolean }): Promise<InviteRecord | null>` and `cancelInvite(id: string, institutionId: string): Promise<boolean>` (both only while `status === 'pending'`; `InviteRecord.status` gains `'cancelled'`); `inviteMember` now rejects a phone that already has an active membership in that masjid (`ALREADY_MEMBER`, 409) and a second pending invite for the same phone (`INVITE_EXISTS`, 409); routes `PATCH /api/v1/members/invites/:id` body `{ role?, canApproveVouchers? }` and `DELETE /api/v1/members/invites/:id`, both `manage_members`, audited (`invite.update`, `invite.cancel`). A masjid has exactly one president: inviting `role: 'president'` is rejected `ROLE_NOT_ALLOWED` (400). A masjid holds at most two vice presidents counting active members and pending invites: a third is rejected `VICE_PRESIDENT_LIMIT` (409).
 
 - [ ] **Step 1: Failing tests:** edit changes role and flag; edit after claim returns 404; cancel then `claimInvitesOnSignIn` for that phone joins nothing; a treasurer calling either route gets 403; another masjid's president gets 404/403 for this masjid's invite id; duplicate and already-member cases (Review Focus 3); invalid phone strings with spaces rejected.
-- [ ] **Step 2: Run;** expect FAIL. **Step 3: Implement** store (memory + pg, migration `0010` adds `cancelled` to the invite status check) and routes. **Step 4: Run** full api suite + `npm run test:pg`; expect PASS.
+- [ ] **Step 2: Run;** expect FAIL. **Step 3: Implement** store (memory + pg, migration `0012` adds `cancelled` to the invite status check) and routes. **Step 4: Run** full api suite + `npm run test:pg`; expect PASS.
 - [ ] **Step 5: Commit** `feat(api): president edits or cancels a pending invite`.
 
 ### Task 4: Publishing and the public page wait for verification
@@ -94,16 +94,16 @@
 
 ### Task 5: Verification documents
 
-**Files:** Create `apps/api/migrations/0011_verification_documents.sql`, `apps/api/src/repositories/verificationRepository.ts`, `apps/api/src/repositories/pg/pgVerificationStore.ts`, `apps/api/src/services/verificationService.ts`, `apps/api/src/routes/verification.ts`; Modify `apps/api/src/app.ts`, `apps/api/src/repositories/pg/index.ts`; Test `apps/api/test/verification_documents.test.ts`.
+**Files:** Create `apps/api/migrations/0013_verification_documents.sql`, `apps/api/src/repositories/verificationRepository.ts`, `apps/api/src/repositories/pg/pgVerificationStore.ts`, `apps/api/src/services/verificationService.ts`, `apps/api/src/routes/verification.ts`; Modify `apps/api/src/app.ts`, `apps/api/src/repositories/pg/index.ts`; Test `apps/api/test/verification_documents.test.ts`.
 
 **Interfaces:**
 - Consumes: `BlobStore` (`put/get`), the bill-photo upload content types and size limit, `manage_members` right (president only).
-- Produces: `VerificationStore { addDocument(input: { institutionId; kind: 'registration_certificate' | 'president_id' | 'other'; blobKey: string; contentType: string; byteSize: number; uploadedByUserId: string }): Promise<DocumentRecord>; listDocuments(institutionId: string): Promise<DocumentRecord[]>; submit(institutionId: string): Promise<void>; getSubmission(institutionId: string): Promise<{ submittedAt: string | null }> }`; routes `POST /api/v1/verification/documents?kind=…` (raw image/pdf body, `manage_members`), `GET /api/v1/verification` (status, submitted flag, document list without bytes, decision reason), `POST /api/v1/verification/submit` (409 `NO_DOCUMENTS` when none), `GET /api/v1/verification/documents/:id` (bytes, president only). Documents are row-level-secured by institution. A rejected masjid may upload again and resubmit; a verified masjid refuses uploads (`ALREADY_VERIFIED`, 409).
+- Produces: `VerificationStore { addDocument(input: { institutionId; kind: 'registration_certificate' | 'president_id' | 'other'; blobKey: string; contentType: string; byteSize: number; uploadedByUserId: string }): Promise<DocumentRecord>; listDocuments(institutionId: string): Promise<DocumentRecord[]>; submit(institutionId: string): Promise<void>; getSubmission(institutionId: string): Promise<{ submittedAt: string | null }> }`; routes `POST /api/v1/verification/documents?kind=…` (raw image or PDF body, PDFs accepted like bill photos, `manage_members`), `GET /api/v1/verification` (status, submitted flag, document list without bytes, decision reason), `POST /api/v1/verification/submit` (409 `NO_DOCUMENTS` when none), `GET /api/v1/verification/documents/:id` (bytes, president only). Documents are row-level-secured by institution. A rejected masjid may upload again and resubmit; a verified masjid refuses uploads (`ALREADY_VERIFIED`, 409).
 
 - [ ] **Step 1: Failing tests:** president uploads a made-up JPEG and sees it listed; committee/treasurer get 403; another masjid's president cannot list or fetch it; oversize 413 and bad type 415 reuse bill-photo answers; submit with none 409; submit sets `submittedAt`; the public report route and `GET /api/v1/me/memberships` never include document data; uploads are audited without file contents.
 - [ ] **Step 2: Run;** FAIL. **Step 3: Implement** migration (table `verification_document` with RLS like bill photos, `verification_submission` unique per institution), stores (memory + pg), service, routes. **Step 4: Run** api suite + `npm run test:pg`; PASS. **Step 5: Commit** `feat(api): masjid verification documents`.
 
-### Task 6: Owner decides (API and CLI)
+### Task 6: Owner decides (API and CLI; migration `0014_verification_decided_at.sql`)
 
 **Files:** Create `apps/api/src/routes/platform.ts`, `apps/api/src/cli/verify.ts`; Modify `apps/api/src/app.ts` (option `platformOwnerPhones: string[]`, read from `PLATFORM_OWNER_PHONES` in `server.ts`), `apps/api/src/plugins/authGuard.ts` (add platform routes to the no-institution set with an owner check), root `package.json` (`"verify:masjid"`); Test `apps/api/test/platform_verify.test.ts`.
 

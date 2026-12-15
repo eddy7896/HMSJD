@@ -49,7 +49,7 @@ A new role `vice_president`, for when the president is away. It holds the presid
 
 **Invite message:** the app builds a message in English or Urdu with the masjid's name and a link to the staff app, and opens `https://wa.me/<number>?text=...` or `sms:<number>?body=...`. The link carries no secret; joining depends on the verified phone number.
 
-**Verification:** the president uploads documents (images, same size and type rules as bill photos) and submits for review. The owner uses a small platform-admin surface (an API behind an allow-list of owner identities plus a command-line tool for now; a screen later) to view documents, verify or reject with a reason. Status shows on the president's Home ("Verification pending", "Verified", "Rejected: reason, resubmit").
+**Verification:** the president uploads documents (JPEG, PNG, WebP or PDF, same size and type rules as bill photos) and submits for review. The owner uses a small platform-admin surface (an API behind an allow-list of owner identities plus a command-line tool for now; a screen later) to view documents, verify or reject with a reason. Status shows on the president's Home ("Verification pending", "Verified", "Rejected: reason, resubmit").
 
 **Sign-in screen (staff-web):** number, then code, with resend and clear errors in English and Urdu; after sign-in: no membership shows "Register your masjid" or "Ask your president to invite you"; one membership goes to the PIN unlock as today.
 

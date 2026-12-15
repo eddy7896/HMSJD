@@ -50,6 +50,14 @@ Status: draft written 2026-12-11 for task P4-3. **Nothing here has been run.** T
 - Sign-in is a Firebase service (ADR-0002). Check its status page and the project's quota before changing anything on the server. *Quota and SMS limits: unverified, checked in P4-4.*
 - Staff already signed in and unlocked can keep working offline; new sign-ins wait.
 
+### A masjid asks to be verified (the owner's job)
+- The owner is whoever's verified phone numbers are in `PLATFORM_OWNER_PHONES` (comma separated, with country code, no spaces, for example `+911234567890`). Empty or unset means nobody can use the platform routes.
+- **Owner phones cannot be set while test tokens are on.** The API refuses to start if `PLATFORM_OWNER_PHONES` is set together with `ALLOW_TEST_TOKENS=true`, because anyone could then pretend to be the owner. On a real server leave `ALLOW_TEST_TOKENS` unset.
+- **Set `NODE_ENV=production` on the server.** If it is unset the API runs as `development`, which is only safe on your own machine.
+- From a terminal with `DATABASE_URL` set (the API's own database user): `npm run verify:masjid -- list` shows masjids waiting; `show <id>` shows one and its documents; `approve <id>` verifies it; `reject <id> "<reason>"` rejects it with a reason the president can read. Each decision is audited as `platform-owner-cli`.
+- A rejected masjid can upload again and resubmit; it then appears in the list again.
+- Verification documents are personal data: use only made-up documents until the lawyer's review (rule 10).
+
 ### Unknown problem
 - Capture the time, the request ID and the screen. Stop changes. Check disk space, memory and the last deployment. If it began right after a deployment, roll back to the previous tag (ADR-0012: deploys are by hand from a tag, so the previous tag is the rollback).
 

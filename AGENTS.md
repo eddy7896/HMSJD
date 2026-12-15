@@ -1,7 +1,7 @@
 # AGENTS.md: Hamari Masjid
 
 Purpose: the entry point for every AI session.
-Status: 2026-12-11. Phase 0–1 foundations are built; Phase 2 and Phase 3 are partly built (API routes, staff-web screens, public page); PRs #1–#30 merged.
+Status: 2026-12-15. Phase 0–1 foundations are built; Phase 2 and Phase 3 are partly built (API routes, staff-web screens, public page); PRs #1–#30 merged.
 Approved direction: build the first release as an installable staff web app (`apps/staff-web`, PWA) before moving to Flutter (`apps/mobile`, deferred) ([ADR-0020](documentation/decisions/ADR-0020-staff-web-first.md)).
 
 ## What this is
@@ -33,6 +33,7 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 | Report tab QR code (logo in the middle, `qrcode-generator`) linking to the public month page; Report tab with real monthly totals and president approve-and-publish; the API blocks publishing while vouchers or corrections wait (R-3) | |
 | Per-mosque settings (voucher threshold, Hijri ±1 day), voucher revise and money-returned, cash count history with witness signatures (P1-3c, P2-1, P2-2 done; [ADR-0021](documentation/decisions/ADR-0021-bill-photo-access.md)) | |
 | Staff-web Collect > Chanda: household search, quick amounts, toast, share receipt; Home action cards for what needs the user (PRs #49, #53); installable shell with service worker | |
+| Masjid registration, edit/cancel of invites, verification documents and the owner's decision (API), vice president role, owner CLI `npm run verify:masjid`, migrations 0010 to 0014 (Phase A of [ADR-0023](documentation/decisions/ADR-0023-masjid-registration-invitations.md), still Proposed; sign-in with real Firebase and staff-web screens are not built) | |
 | [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
 | pnpm workspace file, Biome format and lint, version check (ADR-0018) | |
 
@@ -52,6 +53,7 @@ Need Node 26.13.1 (`nvm use` reads `.nvmrc`) and pnpm 12.18.0. Run `pnpm install
 - `git config core.hooksPath tools/hooks`: turn on the local push guard (once per clone)
 - Grade an agent's answers: `node evals/grade-answers.mjs evals/hallucination-golden.json <answers.json>`
 
+- `npm run verify:masjid -- list | show <id> | approve <id> | reject <id> "<reason>"`: the owner verifies or rejects a masjid straight against the database (needs `DATABASE_URL`)
 - `npm run build`: build all workspace packages and apps (`pnpm -r build`)
 - `npm run demo`: one click, no Docker: the API with made-up data in memory, staff-web and public-web, then opens both in the browser and prints the sign-in numbers (`--no-open` to skip the browser)
 - `npm run dev`: start PostgreSQL (if Docker is running) and all apps (`api` on `:3001`, `staff-web` on `:5173`, `public-web` on `:3000`) via `tools/dev/run-all.mjs`
