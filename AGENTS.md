@@ -1,7 +1,7 @@
 # AGENTS.md: Hamari Masjid
 
 Purpose: the entry point for every AI session.
-Status: 2026-12-15. Phase 0–1 foundations are built; Phase 2 and Phase 3 are partly built (API routes, staff-web screens, public page); PRs #1–#30 merged.
+Status: 2026-12-15. Phase 0–1 foundations are built; Phase 2 and Phase 3 are partly built (API routes, staff-web screens, public page); PRs #1–#61 merged except #57 (open); sign-in and registration (ADR-0023, still Proposed) built in PRs #59–#62 (#62 open), not connected to a real Firebase project.
 Approved direction: build the first release as an installable staff web app (`apps/staff-web`, PWA) before moving to Flutter (`apps/mobile`, deferred) ([ADR-0020](documentation/decisions/ADR-0020-staff-web-first.md)).
 
 ## What this is
@@ -28,12 +28,12 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 | `packages/contracts`, `packages/permissions`, `packages/i18n` | Server deployment, live Postgres drill |
 | Project Hub (private page; data in `documentation/hub`) | Product tests, local stack, server deployment |
 | Drift check, spec evals, golden set, CI, local push guard (`tools`, `evals`, `.github`) | |
-| API PostgreSQL stores, migration runner (`npm run migrate`), each writing request is one transaction (P5-1, P5-2); run on a local Postgres only | Postgres on a server; Firebase sign-in connected |
+| API PostgreSQL stores, migration runner (`npm run migrate`), each writing request is one transaction (P5-1, P5-2); run on a local Postgres only | Postgres on a server; a real Firebase project connected (owner's step) |
 | Opening balances and reversals of cash counts, vouchers and transfers wait for the president (F-4, F-10), with a Funds tab in staff-web showing balances, the ledger and these approvals | |
 | Report tab QR code (logo in the middle, `qrcode-generator`) linking to the public month page; Report tab with real monthly totals and president approve-and-publish; the API blocks publishing while vouchers or corrections wait (R-3) | |
 | Per-mosque settings (voucher threshold, Hijri ±1 day), voucher revise and money-returned, cash count history with witness signatures (P1-3c, P2-1, P2-2 done; [ADR-0021](documentation/decisions/ADR-0021-bill-photo-access.md)) | |
 | Staff-web Collect > Chanda: household search, quick amounts, toast, share receipt; Home action cards for what needs the user (PRs #49, #53); installable shell with service worker | |
-| Masjid registration, edit/cancel of invites, verification documents and the owner's decision (API), vice president role, owner CLI `npm run verify:masjid`, migrations 0010 to 0014 (Phase A of [ADR-0023](documentation/decisions/ADR-0023-masjid-registration-invitations.md), still Proposed; sign-in with real Firebase and staff-web screens are not built) | |
+| Sign-in and registration (Phases A to C of [ADR-0023](documentation/decisions/ADR-0023-masjid-registration-invitations.md), still Proposed; PRs #59, #61 merged, #62 open): API registration of a pending masjid, invite edit and cancel, verification documents and the owner's decision, vice president role, real Firebase ID-token verifier in the API (env-configured; production refuses test tokens), owner CLI `npm run verify:masjid`, migrations 0010 to 0014; staff-web phone-code sign-in (`@firebase/app` and `@firebase/auth`, tab-only session), Register screen, Verification card, president-only Members tab with WhatsApp or SMS invites. Built and unit-tested only: the real Firebase project is NOT connected, the Firebase emulator and Chrome pass is not done, and no screen has been reviewed on a phone (unverified) | |
 | [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
 | pnpm workspace file, Biome format and lint, version check (ADR-0018) | |
 
@@ -73,7 +73,7 @@ What each rule has today is in `evals/rules-coverage.json`. **Several behaviour 
 9. Public output holds totals only. (E-REP)
 10. No secrets or personal data in the repository, logs or Project Hub; made-up data until the lawyer's review. (E-SEC; the review is review only)
 11. Data stays in India except Firebase sign-in data. (review only)
-12. No Firestore or other banned dependency. (drift)
+12. No Firestore or other banned dependency, and no Google sign-in (phone code only, ADR-0023). (drift, firestore-import, google-signin)
 
 ## Branching
 ```

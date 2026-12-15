@@ -28,9 +28,9 @@
     {
       "id": "onboard",
       "title": "How a mosque and its people join",
-      "note": "Setup, invites and joining are built. SMS sign-in is not (Firebase not connected). Not shown: replacing a lost president phone.",
+      "note": "Built and tested locally (ADR-0023 Phases A to C, still Proposed): sign-in by phone code, register, verification documents, the owner's decision, invites and joining. Not connected to a real Firebase project. Not shown: replacing a lost president phone.",
       "kind": "mermaid",
-      "source": "flowchart LR\n  PA[\"Platform admin: set up mosque and president\"]:::built --> P[\"President signs in by SMS\"]:::plan --> I[\"President invites members by phone\"]:::built --> M[\"First verified sign-in joins them\"]:::built\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3\n  classDef built fill:#e6f4ea,stroke:#2e7d32,color:#0b2e13"
+      "source": "flowchart LR\n  S[\"Person signs in by phone code\"]:::built --> R[\"No invite: register a masjid (pending, becomes president)\"]:::built --> V[\"President uploads proof documents and submits\"]:::built --> O[\"Platform owner verifies or rejects\"]:::built --> P[\"Public page and publishing open\"]:::built\n  S --> J[\"Invite waiting: first verified sign-in joins with the invited role\"]:::built\n  R --> I[\"President invites by phone, sends by WhatsApp or SMS\"]:::built --> J\n  F[\"Real Firebase project\"]:::plan -.-> S\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3\n  classDef built fill:#e6f4ea,stroke:#2e7d32,color:#0b2e13"
     },
     {
       "id": "sync",

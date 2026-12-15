@@ -72,10 +72,15 @@ Status: draft written 2026-12-11 for task P4-3. **Nothing here has been run.** T
 - Signing out reloads the page, so the next person starts from sign-in with nothing of the previous person in memory.
 
 ### Firebase owner steps before real sign-in (the owner's job; unverified until done)
-- Authorized domains: add the staff app's domain in Firebase Authentication settings, and remove any you do not use.
-- SMS region policy: allow India only, so SMS cannot be sent to other regions.
+The real Firebase project is not connected to this code yet (unverified: nothing here has been run against it). In the Firebase console, check each of these before any real person signs in:
+- Authentication > Sign-in method: only **Phone** is enabled. **Google** and every other provider (email, anonymous and the rest) are disabled (ADR-0023 item 1). The code has no Google sign-in and `npm run check` fails if it appears (`google-signin`).
+- **Firestore** (and Realtime Database and Storage): do not create them. If a Firestore database already exists, delete it, or set its rules to deny all (`allow read, write: if false;`). The app never uses these products (rule 12).
 - Blaze plan budget alert: set a small budget alert before turning on SMS sign-in (SMS costs money; prices unverified).
+- SMS region policy: allow India only, so SMS cannot be sent to other regions.
+- Authorized domains: add the staff app's domain in Authentication settings, and remove any you do not use.
+- Test phone numbers: add made-up test numbers with fixed codes only for trials, and remove them before real use (a leftover test number is a way in with a known code). Real numbers are never put there.
 - Content Security Policy: if the host sets one, allow `www.google.com` and `www.gstatic.com` (reCAPTCHA), `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` (sign-in calls), and frames from the project's `authDomain`.
+- Then set the API's Firebase Admin settings (see `apps/api/.env.example`), `NODE_ENV=production` and `PLATFORM_OWNER_PHONES`, and the four `VITE_FIREBASE_*` settings for the staff-web build.
 
 ### Unknown problem
 - Capture the time, the request ID and the screen. Stop changes. Check disk space, memory and the last deployment. If it began right after a deployment, roll back to the previous tag (ADR-0012: deploys are by hand from a tag, so the previous tag is the rollback).

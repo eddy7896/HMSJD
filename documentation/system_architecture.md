@@ -19,13 +19,31 @@ Stack, users and rejected alternatives: the table in [ADR-0004](decisions/ADR-00
 
 Shared platform: translation files ([ADR-0009](decisions/ADR-0009-languages-direction.md)) and design tokens ([ADR-0010](decisions/ADR-0010-design-foundation.md)). Their location is set in task P0-6.
 
-## Registration, verification and the platform owner (Phase A built, ADR-0023)
-- A signed-in person registers a masjid: `POST /api/v1/institutions` makes a pending masjid and its president. Pending masjids work inside staff-web but cannot publish and are hidden from the public page until verified.
-- Invites can be edited and cancelled by the president: `PATCH` and `DELETE /api/v1/members/invites/:id` (the first-president invite from setup is refused).
-- The president uploads proof documents (JPEG, PNG, WebP or PDF, like bill photos) with `POST /api/v1/verification/documents?kind=...` and an `Idempotency-Key`, reads status with `GET /api/v1/verification`, reads one document with `GET /api/v1/verification/documents/:id`, and submits with `POST /api/v1/verification/submit`.
-- Platform-owner path: the people listed in `PLATFORM_OWNER_PHONES` (verified phone numbers) reach `GET /api/v1/platform/verifications`, `GET /api/v1/platform/documents/:id` and `POST /api/v1/platform/institutions/:id/decision`. Everyone else gets 403. The owner can also decide from a terminal with `npm run verify:masjid`, which writes to the database directly and is audited as the system actor `platform-owner-cli`.
+## Sign-in, registration, invites and verification (ADR-0023; API and staff-web built, Firebase not connected)
+Status: built and tested locally (Phases A to C). The real Firebase project is not connected and the emulator and phone passes are not done (unverified). ADR-0023 is still Proposed.
+
+**Sign-in.** Phone code only (Firebase Authentication; Google and every other method stay off, rule 12, project rule `google-signin`). Staff-web uses `@firebase/app` and `@firebase/auth`, keeps the Firebase session for the browser tab only (`browserSessionPersistence`; whether it should persist is an owner question, see ADR-0002 item 7), and sends the ID token to the API. The API verifies every token with the Firebase Admin SDK, configured only by environment values; production refuses test tokens and the emulator. Roles and memberships are read from PostgreSQL on every request.
+
+**Who may do what.**
+| Person | Can |
+|---|---|
+| Signed in, verified phone, no masjid | Register a masjid (pending) and become its president; one masjid per phone |
+| Signed in with a waiting invite for that phone | Join with the role the invite names (the role comes from the invite, never from the invitee) |
+| President | Upload proof documents and submit; invite, edit, cancel and revoke members; set settings. Exactly one per masjid |
+| Vice president (up to two) | Approval rights of the president (vouchers, transfers, corrections, opening balances, approve and publish); cannot manage members, change settings or record money |
+| Treasurer, committee | As in the role matrix (ADR-0003) |
+| Platform owner (phones in `PLATFORM_OWNER_PHONES`, or the CLI) | See the verification queue and documents, verify or reject with a reason; nobody else gets these routes (403) |
+
+**Flow.** Sign in by phone code, then: a waiting invite is claimed on first verified sign-in; with none, the Register screen creates a pending masjid. A pending masjid uses every staff feature, but publishing is refused and the public page shows "not published". The president uploads documents (JPEG, PNG, WebP or PDF) and submits; the owner verifies or rejects (a rejected masjid can resubmit). Verified means publishing and the public page open. Invites are sent from the president's own phone through WhatsApp or SMS (the app opens a ready message with a link; the link carries no secret); the server sends no SMS.
+
+**Where data lives.** Memberships, invites, institution status and verification metadata are PostgreSQL rows (migrations 0010 to 0014: vice president role, institution status, cancelled invites, verification documents, decision time). Document bytes are stored and protected like bill photos (ADR-0021) and never appear in public output. Firebase holds only the sign-in identity (accepted US processing exception). Registration and documents work online only; documents are never saved on the phone or in the waiting queue. The queue stays encrypted on the phone and sends only after the same person signs in again.
+
+**Routes.**
+- `POST /api/v1/institutions` registers a masjid.
+- `GET /api/v1/members`, `POST /api/v1/members/invites`, `PATCH` and `DELETE /api/v1/members/invites/:id` (the first-president invite from setup is refused), `POST /api/v1/members/:appUserId/revoke`.
+- `POST /api/v1/verification/documents?kind=...` with an `Idempotency-Key`, `GET /api/v1/verification`, `GET /api/v1/verification/documents/:id`, `POST /api/v1/verification/submit`.
+- Owner only: `GET /api/v1/platform/verifications`, `GET /api/v1/platform/documents/:id`, `POST /api/v1/platform/institutions/:id/decision`. The owner can also decide from a terminal with `npm run verify:masjid`, which writes to the database directly and is audited as the system actor `platform-owner-cli`.
 - A request that changes data runs as one transaction, and the answer is sent only after the COMMIT (a failed COMMIT answers 500, never 201).
-- Migrations: 0010 vice president role, 0011 institution status, 0012 cancelled invites, 0013 verification documents, 0014 decision time.
 
 ## Boundaries
 Defined in [ADR-0004](decisions/ADR-0004-stack-and-boundaries.md); enforced as [guardrails](guardrails.md).
