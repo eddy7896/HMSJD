@@ -21,6 +21,7 @@
     "lint": "biome lint --no-errors-on-unmatched",
     "test": "npm run eval && npm run test:checks",
     "migrate": "npm --prefix apps/api run migrate",
+    "verify:masjid": "npm --prefix apps/api run verify",
     "test:pg": "npm --prefix apps/api run test:pg"
   },
   "devDependencies": {

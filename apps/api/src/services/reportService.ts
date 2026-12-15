@@ -1,6 +1,7 @@
 import { addPaise, type Paise, toPaise } from '../domain/money.ts';
 import type { LedgerStore } from '../repositories/ledgerRepository.ts';
 import type { PublicFundTotal, PublishedReportSnapshot, ReportStore } from '../repositories/reportRepository.ts';
+import type { InstitutionStatus } from '../repositories/memberRepository.ts';
 import { ServiceError } from './memberService.ts';
 
 const YEAR_MONTH_RE = /^\d{4}-\d{2}$/;
@@ -119,9 +120,13 @@ export async function publishMonthlyReport(
     institutionName: string;
     actorUserId: string;
     yearMonth: string;
+    institutionStatus: InstitutionStatus;
     hasAwaitingVouchers?: boolean;
   },
 ): Promise<PublishedReportSnapshot> {
+  if (input.institutionStatus !== 'verified') {
+    throw new ServiceError('INSTITUTION_NOT_VERIFIED', 409, 'This masjid is not verified yet');
+  }
   if (!YEAR_MONTH_RE.test(input.yearMonth)) {
     throw new ServiceError('VALIDATION_FAILED', 400, 'yearMonth must be YYYY-MM');
   }

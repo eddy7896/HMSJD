@@ -17,9 +17,9 @@ const change = (text, from, to) => { assert.ok(text.includes(from), `fixture tex
 const adr3 = read('documentation/decisions/ADR-0003-authorization-matrix.md');
 test('E-RBAC (document): the role matrix keeps its walls', () => assert.deepEqual(matrixProblems(adr3), []));
 test('E-RBAC (document): fails if the committee gains beneficiary names, a row is added or one is removed', () => {
-  assert.ok(matrixProblems(change(adr3, '| Beneficiary names | Yes | Yes | No |', '| Beneficiary names | Yes | Yes | Yes |')).length);
-  assert.ok(matrixProblems(change(adr3, '| Manage members |', '| Export donors | Yes | Yes | Yes | Yes | Yes |\n| Manage members |')).length);
-  assert.ok(matrixProblems(change(adr3, '| Manage members | No | Yes | No | No | No |\n', '')).length);
+  assert.ok(matrixProblems(change(adr3, '| Beneficiary names | Yes | Yes | Yes | No |', '| Beneficiary names | Yes | Yes | Yes | Yes |')).length);
+  assert.ok(matrixProblems(change(adr3, '| Manage members |', '| Export donors | Yes | Yes | Yes | Yes | Yes | Yes |\n| Manage members |')).length);
+  assert.ok(matrixProblems(change(adr3, '| Manage members | No | Yes | No | No | No | No |\n', '')).length);
 });
 test('E-RBAC (document): fails if the treasurer may approve', () => {
   assert.ok(matrixProblems(change(adr3, '| Approve vouchers (never own) | No |', '| Approve vouchers (never own) | Yes |')).length);
@@ -27,6 +27,11 @@ test('E-RBAC (document): fails if the treasurer may approve', () => {
 
 const adr7 = read('documentation/decisions/ADR-0007-money-funds-approvals-time.md');
 const ssot = read('documentation/SSOT.md');
+test('E-RBAC (document): fails if the vice president gains member management, settings or money entry', () => {
+  assert.ok(matrixProblems(change(adr3, '| Manage members | No | Yes | No |', '| Manage members | No | Yes | Yes |')).length);
+  assert.ok(matrixProblems(change(adr3, '| Record money, create vouchers | Yes | No | No |', '| Record money, create vouchers | Yes | No | Yes |')).length);
+});
+
 test('E-FIN (document): fund rules agree', () => assert.deepEqual(fundProblems(adr7, ssot), []));
 test('E-FIN (document): fails when the documents disagree', () => {
   assert.ok(fundProblems(adr7, change(ssot, 'Only General and Property income transfer out', 'Any fund may transfer out')).length);

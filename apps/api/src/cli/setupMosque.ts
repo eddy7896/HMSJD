@@ -1,4 +1,5 @@
 import { createApiPool } from '../db/pool.ts';
+import { isMainModule } from './isMain.ts';
 import { InMemoryMemberStore } from '../repositories/memberRepository.ts';
 import { PgMemberStore } from '../repositories/pg/pgMemberStore.ts';
 import { setupMosqueAndFirstPresident } from '../services/memberService.ts';
@@ -28,7 +29,7 @@ export async function runSetupCli(argv: string[]): Promise<void> {
   await pool?.end();
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url, process.argv[1])) {
   runSetupCli(process.argv.slice(2)).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

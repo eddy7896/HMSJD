@@ -98,7 +98,9 @@ export function ReportPanel({
           />
         )}
         {preview && !canPublishReport(session?.role) && (
-          <p className="hint">Only the president approves and publishes. You can print this page.</p>
+          <p className="hint">
+            Only the president or a vice president approves and publishes. You can print this page.
+          </p>
         )}
       </section>
       {preview && (

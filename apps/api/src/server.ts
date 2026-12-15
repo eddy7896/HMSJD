@@ -1,5 +1,6 @@
 import { buildApp } from './app.ts';
 import { createApiPool } from './db/pool.ts';
+import { assertPlatformOwnerConfig, parsePlatformOwnerPhones } from './plugins/platformOwner.ts';
 import { createPgStores } from './repositories/pg/index.ts';
 
 const port = Number(process.env.API_PORT ?? 3001);
@@ -14,7 +15,18 @@ if (!databaseUrl && process.env.NODE_ENV === 'production') {
 }
 const pool = databaseUrl ? createApiPool(databaseUrl) : null;
 
-const app = await buildApp(pool ? createPgStores(pool) : {});
+// Who may verify masjids: comma-separated E.164 numbers. Unset means nobody. Never logged.
+// Bad entries, or owner phones with ALLOW_TEST_TOKENS on, stop start-up (buildApp checks again).
+let platformOwnerPhones: string[];
+try {
+  platformOwnerPhones = parsePlatformOwnerPhones(process.env.PLATFORM_OWNER_PHONES);
+  assertPlatformOwnerConfig(platformOwnerPhones, process.env.ALLOW_TEST_TOKENS === 'true');
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'Bad PLATFORM_OWNER_PHONES.');
+  process.exit(1);
+}
+
+const app = await buildApp({ ...(pool ? createPgStores(pool) : {}), platformOwnerPhones });
 app.addHook('onClose', async () => {
   await pool?.end();
 });

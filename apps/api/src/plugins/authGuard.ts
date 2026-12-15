@@ -2,6 +2,7 @@ import { createErrorEnvelope } from '@hmsjd/contracts';
 import { hasRight, type Right, type Role } from '@hmsjd/permissions';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type TokenVerifier, verifyBearerHeader } from '../auth/verifyToken.ts';
+import { isPlatformOwner } from './platformOwner.ts';
 
 export interface MembershipRecord {
   institutionId: string;
@@ -18,6 +19,8 @@ export interface RoutePolicyConfig {
   right?: Right;
   readOnly?: boolean;
   skipInstitutionCheck?: boolean;
+  /** Owner-only route across masjids (verification decisions). Must also be in PLATFORM_ROUTES. */
+  platformOwner?: boolean;
 }
 
 export interface AuthGuardOptions {
@@ -25,11 +28,26 @@ export interface AuthGuardOptions {
   allowTestTokens?: boolean;
   verifier?: TokenVerifier;
   lookupMembership: MembershipLookup;
+  /** Verified phone numbers of the platform owner. Empty means nobody can reach a platform route. */
+  platformOwnerPhones?: readonly string[];
 }
 
 const PUBLIC_ROUTE_ALLOWLIST = new Set(['GET /api/v1/health', 'GET /api/v1/public/reports/:institutionId/:yearMonth']);
 /** Routes that need a verified identity but act on the caller's own data, so no institution header. */
-const NO_INSTITUTION_ROUTES = new Set(['POST /api/v1/auth/claim-invites', 'GET /api/v1/me/memberships']);
+const NO_INSTITUTION_ROUTES = new Set([
+  'POST /api/v1/auth/claim-invites',
+  'GET /api/v1/me/memberships',
+  'POST /api/v1/institutions',
+]);
+/**
+ * Owner-only routes: they act across masjids, so no institution header and no membership. Reached only
+ * when the verified phone is one of the platform owner phones; every masjid member, any role, gets 403.
+ */
+const PLATFORM_ROUTES = new Set([
+  'GET /api/v1/platform/verifications',
+  'GET /api/v1/platform/documents/:id',
+  'POST /api/v1/platform/institutions/:id/decision',
+]);
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -68,6 +86,18 @@ export function registerAuthGuard(app: FastifyInstance, options: AuthGuardOption
     }
 
     request.verifiedIdentity = identity;
+
+    if (PLATFORM_ROUTES.has(routeKey) || policy.platformOwner) {
+      // Both the allow-list and the route's own flag must agree, and the phone must be an owner phone.
+      if (
+        policy.platformOwner &&
+        PLATFORM_ROUTES.has(routeKey) &&
+        isPlatformOwner(identity.phoneNumber, options.platformOwnerPhones ?? [])
+      ) {
+        return;
+      }
+      return reply.code(403).send(createErrorEnvelope('FORBIDDEN', request.id));
+    }
 
     if (policy.skipInstitutionCheck && NO_INSTITUTION_ROUTES.has(routeKey)) {
       return;

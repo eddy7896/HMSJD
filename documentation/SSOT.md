@@ -25,13 +25,13 @@ Tags: `[ADR-nnnn]` decided; `[GUARD]` guardrail; `[DESIGN]` the assistant's prop
 - **F-1** Money is INR in integer paise. [ADR-0007] [GUARD]
 - **F-2** Every entry has one fund. [ADR-0007]
 - **F-3** Entries are never edited or deleted. A correction is a reversal plus a new entry, with reasons; an entry is reversed at most once. [ADR-0006] [GUARD]
-- **F-4** The treasurer makes corrections. Reversing a cash count, an approved voucher or a transfer also needs the president's approval; other corrections need none. All show in the ledger and audit trail. [ADR-0007]
+- **F-4** The treasurer makes corrections. Reversing a cash count, an approved voucher or a transfer also needs the approval of the president or a vice president; other corrections need none. All show in the ledger and audit trail. [ADR-0007]
 - **F-5** Zakat, Sadaqat, Fitr and Imdad each have their own balance and never transfer out. [ADR-0007] [GUARD]
 - **F-6** The funds are General, Property income, Capital, Zakat, Sadaqat, Fitr and Imdad. Only General and Property income transfer out, to each other. [ADR-0007]
 - **F-7** A transfer between unrestricted funds needs two approvals, never from its creator, and shows in reports. [ADR-0007]
 - **F-8** A write that would make a fund negative is refused. A synced offline payment already made is kept, flagged and sent for committee review. [ADR-0007]
 - **F-9** Each fund has an opening balance, never edited afterwards. [ADR-0006]
-- **F-10** The treasurer enters opening balances and the president approves them. [ADR-0007]
+- **F-10** The treasurer enters opening balances and the president or a vice president approves them. [ADR-0007]
 
 ## Cash counts
 - **C-1** The treasurer records a Jummah or *golak* count by denomination; the total is calculated. [ADR-0007]
@@ -50,7 +50,7 @@ Tags: `[ADR-nnnn]` decided; `[GUARD]` guardrail; `[DESIGN]` the assistant's prop
 ## Reports and public page
 - **R-1** A monthly report shows inflows and outflows by category and closing balances per fund. [ADR-0007]
 - **R-2** It exports as a printable A4 page in English and Urdu; creating it needs a connection. [ADR-0004]
-- **R-3** The president approves and publishes. A month with a voucher awaiting approval cannot be published. [ADR-0007]
+- **R-3** The president or a vice president approves and publishes. A month with a voucher awaiting approval cannot be published. [ADR-0007]
 - **R-4** A published report is frozen. A late entry leads to a new, marked, approved revision; old versions are kept. [ADR-0007]
 - **R-5** Rejected paid vouchers not yet returned are counted in outflows, because the money has left. [ADR-0007]
 - **R-6** Public output has totals only, no names and no voucher free text. Welfare funds are one combined line unless the president confirms separate lines identify nobody. [ADR-0011] [GUARD]

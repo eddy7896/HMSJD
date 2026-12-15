@@ -40,7 +40,7 @@ export interface CorrectionView {
   decisionReason: string | null;
 }
 
-/** Entry kinds whose reversal waits for the president (F-4). Mirrors the API; the API decides. */
+/** Entry kinds whose reversal waits for the president or a vice president (F-4). Mirrors the API; the API decides. */
 const NEEDS_PRESIDENT = ['cash_count', 'voucher', 'transfer_in', 'transfer_out'];
 
 export function reversalNeedsPresident(entryKind: string): boolean {
@@ -81,7 +81,7 @@ export function parseOpeningRupees(raw: string): number | null {
 export function correctionMessage(code: string): string {
   switch (code) {
     case 'CORRECTION_ALREADY_PENDING':
-      return 'This is already waiting for the president.';
+      return 'This is already waiting for the president or a vice president.';
     case 'CORRECTION_ALREADY_DECIDED':
       return 'This was already decided. Refresh the list.';
     case 'OWN_REQUEST':

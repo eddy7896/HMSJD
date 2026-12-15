@@ -21,6 +21,7 @@ export async function registerMeRoutes(app: FastifyInstance, memberStore: Member
       memberships: memberships.map((m) => ({
         institutionId: m.institutionId,
         institutionName: m.institutionName,
+        institutionStatus: m.institutionStatus,
         role: m.role,
         canApproveVouchers: m.canApproveVouchers,
       })),

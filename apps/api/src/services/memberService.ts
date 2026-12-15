@@ -1,29 +1,22 @@
 import type { MembershipRecord } from '../plugins/authGuard.ts';
 import type { InstitutionRecord, InviteRecord, MemberStore, StaffRole } from '../repositories/memberRepository.ts';
+import { ServiceError } from './serviceError.ts';
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
-const ALLOWED_STAFF_ROLES = new Set<StaffRole>(['treasurer', 'president', 'committee']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_VICE_PRESIDENTS = 2;
+const ALLOWED_STAFF_ROLES = new Set<StaffRole>(['treasurer', 'president', 'vice_president', 'committee']);
 
-export class ServiceError extends Error {
-  readonly code: string;
-  readonly statusCode: number;
-
-  constructor(code: string, statusCode: number, message: string) {
-    super(message);
-    this.code = code;
-    this.statusCode = statusCode;
-  }
-}
+export { ServiceError };
 
 /**
  * Validates an E.164 phone number string.
  */
 export function assertE164(phoneE164: string): string {
-  const trimmed = phoneE164.trim();
-  if (!E164_RE.test(trimmed)) {
+  if (!E164_RE.test(phoneE164)) {
     throw new ServiceError('INVALID_PHONE', 400, 'Phone number must be in E.164 format');
   }
-  return trimmed;
+  return phoneE164;
 }
 
 /**
@@ -75,23 +68,32 @@ export async function inviteMember(
   },
 ): Promise<InviteRecord> {
   if (!ALLOWED_STAFF_ROLES.has(input.role)) {
-    throw new ServiceError('INVALID_ROLE', 400, 'Role must be treasurer, president, or committee');
+    throw new ServiceError('INVALID_ROLE', 400, 'Role must be treasurer, president, vice president, or committee');
+  }
+  if (input.role === 'president') {
+    throw new ServiceError('ROLE_NOT_ALLOWED', 400, 'A mosque has exactly one president');
   }
   const phone = assertE164(input.phoneE164);
 
+  if (await store.hasActiveMemberWithPhone(input.institutionId, phone)) {
+    throw new ServiceError('ALREADY_MEMBER', 409, 'This person is already a member of this mosque');
+  }
   const existing = await store.findPendingInvite(input.institutionId, phone);
   if (existing) {
     throw new ServiceError('INVITE_EXISTS', 409, 'A pending invite already exists for this phone number');
   }
 
   const canApprove = input.role === 'committee' ? Boolean(input.canApproveVouchers) : false;
-  const invite = await store.createInvite({
-    institutionId: input.institutionId,
-    phoneE164: phone,
-    role: input.role,
-    canApproveVouchers: canApprove,
-    invitedByUserId: input.actorUserId,
-  });
+  const invite = await store.createInvite(
+    {
+      institutionId: input.institutionId,
+      phoneE164: phone,
+      role: input.role,
+      canApproveVouchers: canApprove,
+      invitedByUserId: input.actorUserId,
+    },
+    { maxVicePresidents: MAX_VICE_PRESIDENTS },
+  );
 
   await store.appendAudit({
     institutionId: input.institutionId,
@@ -103,6 +105,92 @@ export async function inviteMember(
   });
 
   return invite;
+}
+
+/** The first-president invite (from setup-mosque) is owner-managed: staff cannot change or cancel it. */
+function assertNotPresidentInvite(invite: InviteRecord): void {
+  if (invite.role === 'president') {
+    throw new ServiceError('ROLE_NOT_ALLOWED', 400, 'The president invite cannot be changed here');
+  }
+}
+
+/**
+ * President edits a still-pending invite: its role and voucher approval flag.
+ */
+export async function updateInvite(
+  store: MemberStore,
+  input: {
+    institutionId: string;
+    actorUserId: string;
+    inviteId: string;
+    role?: StaffRole;
+    canApproveVouchers?: boolean;
+  },
+): Promise<InviteRecord> {
+  if (input.role !== undefined) {
+    if (input.role === 'president') {
+      throw new ServiceError('ROLE_NOT_ALLOWED', 400, 'A mosque has exactly one president');
+    }
+    if (!ALLOWED_STAFF_ROLES.has(input.role)) {
+      throw new ServiceError('INVALID_ROLE', 400, 'Role must be treasurer, vice president, or committee');
+    }
+  }
+  if (!UUID_RE.test(input.inviteId)) {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  const current = (await store.listInvites(input.institutionId)).find((i) => i.id === input.inviteId);
+  if (current?.status !== 'pending') {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  assertNotPresidentInvite(current);
+  const role = input.role ?? current.role;
+  const canApproveVouchers = role === 'committee' ? (input.canApproveVouchers ?? current.canApproveVouchers) : false;
+  const updated = await store.updateInvite(
+    input.inviteId,
+    input.institutionId,
+    { role, canApproveVouchers },
+    {
+      maxVicePresidents: MAX_VICE_PRESIDENTS,
+    },
+  );
+  if (!updated) {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  await store.appendAudit({
+    institutionId: input.institutionId,
+    actorUserId: input.actorUserId,
+    action: 'invite.update',
+    entityType: 'member_invite',
+    entityId: updated.id,
+    metadata: { role: updated.role, canApproveVouchers: updated.canApproveVouchers },
+  });
+  return updated;
+}
+
+/**
+ * President cancels a still-pending invite; it can no longer be claimed.
+ */
+export async function cancelInvite(
+  store: MemberStore,
+  input: { institutionId: string; actorUserId: string; inviteId: string },
+): Promise<void> {
+  if (!UUID_RE.test(input.inviteId)) {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  const current = (await store.listInvites(input.institutionId)).find((i) => i.id === input.inviteId);
+  if (current && current.status === 'pending') assertNotPresidentInvite(current);
+  const cancelled = await store.cancelInvite(input.inviteId, input.institutionId);
+  if (!cancelled) {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  await store.appendAudit({
+    institutionId: input.institutionId,
+    actorUserId: input.actorUserId,
+    action: 'invite.cancel',
+    entityType: 'member_invite',
+    entityId: input.inviteId,
+    metadata: {},
+  });
 }
 
 /**
@@ -118,21 +206,20 @@ export async function claimInvitesOnSignIn(
 
   const bound: MembershipRecord[] = [];
   for (const invite of pending) {
-    const membership = await store.upsertMembership({
-      institutionId: invite.institutionId,
-      appUserId: user.id,
-      role: invite.role,
-      canApproveVouchers: invite.canApproveVouchers,
-    });
-    await store.markInviteAccepted(invite.id, user.id);
-    await store.appendAudit({
-      institutionId: invite.institutionId,
-      actorUserId: user.id,
-      action: 'member.invite_claimed',
-      entityType: 'membership',
-      entityId: invite.id,
-      metadata: { role: invite.role },
-    });
+    // One transaction per invite: a cancelled or edited invite is honoured, and it can only be claimed once.
+    // A claim that would make a third vice president is skipped and the invite stays pending.
+    let membership: MembershipRecord | null;
+    try {
+      membership = await store.claimInvite(invite.id, invite.institutionId, user.id);
+    } catch (error) {
+      if (error instanceof ServiceError && error.code === 'VICE_PRESIDENT_LIMIT') {
+        continue;
+      }
+      throw error;
+    }
+    if (!membership) {
+      continue;
+    }
     bound.push(membership);
   }
 

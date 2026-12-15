@@ -59,7 +59,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
     if (!r.ok) return setMessage(correctionMessage(r.reason));
     setOpeningFor('');
     setOpeningRupees('');
-    setMessage('Sent to the president. The balance counts after approval.');
+    setMessage('Sent to the president or a vice president. The balance counts after approval.');
     await refresh();
   }
 
@@ -70,7 +70,9 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
     if (!r.ok) return setMessage(correctionMessage(r.reason));
     setReverseFor('');
     setReverseReason('');
-    setMessage(r.outcome === 'done' ? 'Reversed.' : 'Sent to the president. Nothing changes until approved.');
+    setMessage(
+      r.outcome === 'done' ? 'Reversed.' : 'Sent to the president or a vice president. Nothing changes until approved.',
+    );
     await refresh();
   }
 
@@ -111,7 +113,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
                       onChange={(e) => setOpeningRupees(e.target.value)}
                     />
                     <button type="submit" className="btn btn-primary">
-                      Send to president
+                      Send for approval
                     </button>
                   </form>
                 ) : (
@@ -126,7 +128,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
 
       {pending.length > 0 && (
         <section className="card">
-          <h2>Waiting for the president</h2>
+          <h2>Waiting for the president or a vice president</h2>
           <ul className="queue-list">
             {pending.map((c) => (
               <li key={c.id} className="queue-item">
@@ -171,7 +173,9 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
               {canProposeReversal(en, entries, session?.role) &&
                 (reverseFor === en.id ? (
                   <form className="field-group" onSubmit={(e) => submitReverse(e, en)}>
-                    {reversalNeedsPresident(en.entryKind) && <p className="hint">The president must approve this.</p>}
+                    {reversalNeedsPresident(en.entryKind) && (
+                      <p className="hint">The president or a vice president must approve this.</p>
+                    )}
                     <label htmlFor={`rev-${en.id}`}>Reason</label>
                     <input
                       id={`rev-${en.id}`}
