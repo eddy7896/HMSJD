@@ -74,18 +74,22 @@ export async function uploadDocument(
     .digest('hex')
     .slice(0, 32);
   const blobKey = safeKey(`${input.institutionId}/verification/${id}`);
-  const existing = await deps.verification.findDocument(input.institutionId, id);
-  if (existing) {
-    // Heal a lost file: the row says it was stored, so put the same bytes back if the store has nothing.
-    if (!(await deps.blobs.get(existing.blobKey)))
-      await deps.blobs.put(existing.blobKey, input.bytes, existing.contentType);
-    return { created: false, document: view(existing) };
-  }
+  // Validate first, so a retry can never write unchecked bytes (not even to heal a lost file).
   if (input.bytes.length === 0) throw new ServiceError('VALIDATION_FAILED', 400, 'Empty file');
   if (input.bytes.length > deps.maxBytes) throw new ServiceError('FILE_TOO_LARGE', 413, 'File is too large');
   const real = sniffType(input.bytes);
   if (!real || real !== input.declaredContentType.split(';')[0].trim().toLowerCase()) {
     throw new ServiceError('UNSUPPORTED_MEDIA_TYPE', 415, 'Only JPEG, PNG, WebP or PDF files are accepted');
+  }
+  const existing = await deps.verification.findDocument(input.institutionId, id);
+  if (existing) {
+    // The retry must be the same kind of file that was stored.
+    if (existing.contentType !== real)
+      throw new ServiceError('UNSUPPORTED_MEDIA_TYPE', 415, 'The retry does not match the stored file type');
+    // Heal a lost file: the row says it was stored, so put the same bytes back if the store has nothing.
+    if (!(await deps.blobs.get(existing.blobKey)))
+      await deps.blobs.put(existing.blobKey, input.bytes, existing.contentType);
+    return { created: false, document: view(existing) };
   }
   // The file is written before the row; no row means not stored.
   await deps.blobs.put(blobKey, input.bytes, real);

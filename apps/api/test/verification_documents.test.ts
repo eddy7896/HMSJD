@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { buildApp } from '../src/app.ts';
+import { InMemoryBlobStore } from '../src/storage/blobStore.ts';
 import { InMemoryMemberStore } from '../src/repositories/memberRepository.ts';
 import { InMemoryPhase2Store } from '../src/repositories/phase2Repository.ts';
 
@@ -12,7 +13,7 @@ const auth = (uid: string, phone?: string, inst?: string) => ({
   ...(inst ? { 'x-institution-id': inst } : {}),
 });
 
-async function setup(maxBytes = 5 * 1024 * 1024) {
+async function setup(maxBytes = 5 * 1024 * 1024, blobStore?: InMemoryBlobStore) {
   const memberStore = new InMemoryMemberStore();
   const phase2Store = new InMemoryPhase2Store();
   const app = await buildApp({
@@ -21,6 +22,7 @@ async function setup(maxBytes = 5 * 1024 * 1024) {
     memberStore,
     phase2Store,
     billPhotoMaxBytes: maxBytes,
+    ...(blobStore ? { blobStore } : {}),
   });
   const register = async (uid: string, phone: string, name: string) => {
     const r = await app.inject({
@@ -290,6 +292,40 @@ test('verification: upload is idempotent per masjid and key', async () => {
     const b = await upload(...B, idB, 'other', JPEG, 'image/jpeg', 'key-1');
     assert.equal(b.statusCode, 201);
     assert.notEqual(b.json().document.id, first.json().document.id);
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: a retry after the blob is lost validates bytes before healing', async () => {
+  class LossyBlobs extends InMemoryBlobStore {
+    lost = false;
+    puts = 0;
+    override async put(key: string, bytes: Buffer, contentType: string) {
+      this.puts += 1;
+      return super.put(key, bytes, contentType);
+    }
+    override async get(key: string) {
+      return this.lost ? null : super.get(key);
+    }
+  }
+  const blobs = new LossyBlobs();
+  const { app, idA, upload } = await setup(undefined, blobs);
+  try {
+    const first = await upload(...A, idA, 'other', JPEG, 'image/jpeg', 'heal-1');
+    assert.equal(first.statusCode, 201);
+    blobs.lost = true;
+    const putsBefore = blobs.puts;
+    const garbage = await upload(...A, idA, 'other', Buffer.from('<script>alert(1)</script>'), 'image/jpeg', 'heal-1');
+    assert.equal(garbage.statusCode, 415);
+    const wrongType = await upload(...A, idA, 'other', PDF, 'application/pdf', 'heal-1');
+    assert.equal(wrongType.statusCode, 415);
+    const empty = await upload(...A, idA, 'other', Buffer.alloc(0), 'image/jpeg', 'heal-1');
+    assert.ok([400, 415].includes(empty.statusCode));
+    assert.equal(blobs.puts, putsBefore);
+    const ok = await upload(...A, idA, 'other', JPEG, 'image/jpeg', 'heal-1');
+    assert.equal(ok.statusCode, 200);
+    assert.equal(blobs.puts, putsBefore + 1);
   } finally {
     await app.close();
   }
