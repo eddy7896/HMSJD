@@ -303,12 +303,21 @@ export class InMemoryMemberStore implements MemberStore {
     }
     invite.status = 'accepted';
     invite.acceptedByUserId = appUserId;
-    return this.upsertMembership({
+    const membership = await this.upsertMembership({
       institutionId,
       appUserId,
       role: invite.role,
       canApproveVouchers: invite.canApproveVouchers,
     });
+    await this.appendAudit({
+      institutionId,
+      actorUserId: appUserId,
+      action: 'member.invite_claimed',
+      entityType: 'membership',
+      entityId: inviteId,
+      metadata: { role: invite.role },
+    });
+    return membership;
   }
 
   private async countPendingVicePresidentInvites(institutionId: string, exceptInviteId: string): Promise<number> {

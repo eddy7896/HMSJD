@@ -1322,3 +1322,47 @@ test('Task 6 / E-TEN, E-AUD: the owner queue, document read, decision and requeu
     await app.close();
   }
 });
+
+test('claim / E-AUD: one audit row per claim inside the claim transaction; a failed audit write rolls the claim back', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const { inst, user } = await mosque('Claim Audit', `pres-${randomUUID()}`, rnd());
+  const base = { institutionId: inst.id, actorUserId: user.id };
+  const countClaims = () =>
+    withTenantTransaction(pool, inst.id, async (c) => {
+      const { rows } = await c.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM audit_event WHERE institution_id = $1 AND action = 'member.invite_claimed'`,
+        [inst.id],
+      );
+      return rows[0].n;
+    });
+
+  const phone = rnd();
+  await inviteMember(s, { ...base, phoneE164: phone, role: 'treasurer' });
+  const joined = await claimInvitesOnSignIn(s, { firebaseUid: `u-${randomUUID()}`, phoneE164: phone });
+  assert.equal(joined.length, 1);
+  assert.equal(await countClaims(), 1);
+
+  // Make the audit insert fail: the membership and the accepted invite must roll back with it.
+  const admin = new pg.Client({ connectionString: testUrl });
+  await admin.connect();
+  await admin.query(`CREATE FUNCTION fail_claim_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN IF NEW.action = 'member.invite_claimed' THEN RAISE EXCEPTION 'audit down'; END IF; RETURN NEW; END $$`);
+  await admin.query(
+    'CREATE TRIGGER fail_claim_audit BEFORE INSERT ON audit_event FOR EACH ROW EXECUTE FUNCTION fail_claim_audit()',
+  );
+  try {
+    const phone2 = rnd();
+    const invite = await inviteMember(s, { ...base, phoneE164: phone2, role: 'treasurer' });
+    const uid2 = `u-${randomUUID()}`;
+    await assert.rejects(claimInvitesOnSignIn(s, { firebaseUid: uid2, phoneE164: phone2 }));
+    assert.equal((await s.listActiveMembershipsForUser(uid2)).length, 0);
+    assert.equal((await s.findPendingInvite(inst.id, phone2))?.id, invite.id);
+    assert.equal(await countClaims(), 1);
+  } finally {
+    await admin.query('DROP TRIGGER fail_claim_audit ON audit_event');
+    await admin.query('DROP FUNCTION fail_claim_audit()');
+    await admin.end();
+  }
+});

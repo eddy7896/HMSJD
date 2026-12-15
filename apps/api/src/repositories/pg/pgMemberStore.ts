@@ -183,6 +183,15 @@ export class PgMemberStore implements MemberStore {
          RETURNING ${MEMBERSHIP_COLS}`,
         [institutionId, appUserId, invite.role, invite.canApproveVouchers],
       );
+      // Same transaction as the claim: no audit row means no membership.
+      await writeAuditEvent(c, {
+        institutionId,
+        actorUserId: appUserId,
+        action: 'member.invite_claimed',
+        entityType: 'membership',
+        entityId: inviteId,
+        metadata: { role: invite.role },
+      });
       return toMembership(m.rows[0]);
     });
   }

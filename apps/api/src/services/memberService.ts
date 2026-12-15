@@ -210,14 +210,6 @@ export async function claimInvitesOnSignIn(
     if (!membership) {
       continue;
     }
-    await store.appendAudit({
-      institutionId: invite.institutionId,
-      actorUserId: user.id,
-      action: 'member.invite_claimed',
-      entityType: 'membership',
-      entityId: invite.id,
-      metadata: { role: membership.role },
-    });
     bound.push(membership);
   }
 

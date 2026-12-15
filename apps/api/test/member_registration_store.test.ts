@@ -61,3 +61,20 @@ test('createInstitution still creates verified institutions', async () => {
   assert.equal(inst.statusReason, null);
   assert.equal(await s.findInstitution('00000000-0000-0000-0000-000000000000'), null);
 });
+
+test('claimInvite writes exactly one member.invite_claimed audit row itself', async () => {
+  const s = new InMemoryMemberStore();
+  const inst = await s.createInstitution('Claim Audit');
+  const invite = await s.createInvite({
+    institutionId: inst.id,
+    phoneE164: input.phoneE164,
+    role: 'treasurer',
+    canApproveVouchers: false,
+    invitedByUserId: null,
+  });
+  const user = await s.upsertUser('uid-claim-1', input.phoneE164);
+  await s.claimInvite(invite.id, inst.id, user.id);
+  assert.equal(s.audits.filter((a) => a.action === 'member.invite_claimed').length, 1);
+  assert.equal(await s.claimInvite(invite.id, inst.id, user.id), null);
+  assert.equal(s.audits.filter((a) => a.action === 'member.invite_claimed').length, 1);
+});
