@@ -61,6 +61,7 @@ test('P1-1: returning member with no pending invite falls back to /me/membership
     institutionId: IID,
     role: 'president',
     canApproveVouchers: false,
+    institutionName: 'Masjid A',
   });
   assert.deepEqual(urls, ['https://api.test/api/v1/auth/claim-invites', 'https://api.test/api/v1/me/memberships']);
 });
@@ -69,4 +70,27 @@ test('P1-1: listMyMemberships reports errors by code', async () => {
   const session: Session = { uid: 'u1', token: 't', institutionId: null };
   const r = await listMyMemberships('https://api.test', session, fakeFetch(401, { code: 'AUTH_REQUIRED' }).impl);
   assert.deepEqual(r, { ok: false, reason: 'AUTH_REQUIRED' });
+});
+
+test('H-6: after claiming an invite the mosque name is fetched for receipts, and sign-in still works without it', async () => {
+  const session: Session = { uid: 'u1', token: 't', institutionId: null };
+  const claimed = { memberships: [{ institutionId: IID, role: 'treasurer' }] };
+  const named = (async (url: string) =>
+    new Response(
+      JSON.stringify(
+        url.endsWith('/claim-invites')
+          ? claimed
+          : { memberships: [{ institutionId: IID, institutionName: 'Masjid A', role: 'treasurer' }] },
+      ),
+      { status: 200 },
+    )) as unknown as typeof fetch;
+  const r = await claimInvites('https://api.test', session, named);
+  assert.ok(r.ok && r.institutionName === 'Masjid A');
+
+  const nameFails = (async (url: string) =>
+    url.endsWith('/claim-invites')
+      ? new Response(JSON.stringify(claimed), { status: 200 })
+      : new Response('{}', { status: 500 })) as unknown as typeof fetch;
+  const r2 = await claimInvites('https://api.test', session, nameFails);
+  assert.ok(r2.ok && r2.institutionName === undefined && r2.institutionId === IID);
 });
