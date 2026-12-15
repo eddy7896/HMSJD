@@ -12,6 +12,7 @@ import {
   totalPaise,
   type WitnessSignatures,
 } from './offline/cashCount.ts';
+import { FundsPanel } from './components/FundsPanel.tsx';
 import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
 import {
   canChangeSettings,
@@ -61,7 +62,7 @@ const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
 const DEMO_ACCOUNT_UID = 'local-staff-user';
 const DEMO_INSTITUTION_ID = '11111111-1111-4111-8111-111111111111';
 
-type ActiveTab = 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'report';
+type ActiveTab = 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'funds' | 'report';
 
 const CASH_ERRORS = {
   WITNESSES_REQUIRED: 'Enter the recorder and both witnesses.',
@@ -641,6 +642,13 @@ export function App() {
             </button>
             <button
               type="button"
+              className={activeTab === 'funds' ? 'btn btn-primary' : 'btn'}
+              onClick={() => setActiveTab('funds')}
+            >
+              {locale === 'ur' ? 'فنڈز' : 'Funds'}
+            </button>
+            <button
+              type="button"
               className={activeTab === 'report' ? 'btn btn-primary' : 'btn'}
               onClick={() => setActiveTab('report')}
             >
@@ -1100,6 +1108,8 @@ export function App() {
               </section>
             </>
           )}
+
+          {activeTab === 'funds' && <FundsPanel session={session} baseUrl={API_BASE_URL} today={todayIso} />}
 
           {activeTab === 'report' && (
             <A4ReportPrintView
