@@ -18,6 +18,14 @@ Status: versions checked 2026-11-30. No local stack exists yet.
 ## Running, ports and variables
 Not defined yet; task P0-5 creates the local stack and `.env.example`. Planned secret values: database passwords, Firebase service credentials, storage keys, backup encryption key. Names will be listed here once they exist. Values never appear in documents.
 
+### Firebase sign-in (API)
+| Variable | Meaning |
+|---|---|
+| `FIREBASE_PROJECT_ID` | Firebase project whose ID tokens the API accepts (revocation checked). Required in production; the API exits at start-up without it. Not a secret. |
+| `FIREBASE_AUTH_EMULATOR_HOST` | Local Auth emulator, like `127.0.0.1:9099`. Development only; production refuses it. |
+
+The API uses `firebase-admin` only to verify ID tokens (ADR-0023): no Firestore, no Google provider, and no service-account key file or key value in the repository, environment files or logs. Where credentials are needed on a server, use the host's application default credentials.
+
 ## Where real secrets are kept
 On the production server with restricted permissions and in the owner's password manager ([ADR-0012](decisions/ADR-0012-secrets-environments-deployment.md)). No production server is set up yet.
 
