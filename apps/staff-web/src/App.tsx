@@ -21,7 +21,7 @@ import {
   type MosqueSettings,
   saveSettings,
 } from './offline/settings.ts';
-import { API_BASE_URL } from './config.ts';
+import { API_BASE_URL, PUBLIC_WEB_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
 import {
   buildTransferPayload,
@@ -1096,7 +1096,13 @@ export function App() {
           {activeTab === 'funds' && <FundsPanel session={session} baseUrl={API_BASE_URL} today={todayIso} />}
 
           {activeTab === 'report' && (
-            <ReportPanel session={session} baseUrl={API_BASE_URL} locale={locale} today={todayIso} />
+            <ReportPanel
+              session={session}
+              baseUrl={API_BASE_URL}
+              locale={locale}
+              today={todayIso}
+              publicBase={PUBLIC_WEB_BASE_URL}
+            />
           )}
         </>
       )}

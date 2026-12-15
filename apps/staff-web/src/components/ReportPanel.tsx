@@ -9,6 +9,7 @@ import {
   type ReportPreview,
   reportMessage,
 } from '../offline/report.ts';
+import { buildQrSvg, publicReportUrl, svgToDataUrl } from '../offline/qr.ts';
 import type { Session } from '../offline/session.ts';
 import { A4ReportPrintView } from './A4ReportPrintView.tsx';
 
@@ -18,11 +19,13 @@ export function ReportPanel({
   baseUrl,
   locale,
   today,
+  publicBase,
 }: {
   session: Session | null;
   baseUrl: string;
   locale: Locale;
   today: string;
+  publicBase: string;
 }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [preview, setPreview] = useState<ReportPreview | null>(null);
@@ -88,6 +91,12 @@ export function ReportPanel({
             </button>
           </div>
         )}
+        {preview && preview.publishedRevisions > 0 && session?.institutionId && (
+          <PublicLink
+            url={publicReportUrl(publicBase, session.institutionId, preview.yearMonth)}
+            month={preview.yearMonth}
+          />
+        )}
         {preview && !canPublishReport(session?.role) && (
           <p className="hint">Only the president approves and publishes. You can print this page.</p>
         )}
@@ -103,5 +112,22 @@ export function ReportPanel({
         />
       )}
     </>
+  );
+}
+
+/** The public link of a published month, with a QR code (the mosque's logo in the middle) for a poster. */
+function PublicLink({ url, month }: { url: string; month: string }) {
+  const href = svgToDataUrl(buildQrSvg(url));
+  return (
+    <div className="field-group">
+      <h3>Public page</h3>
+      <p>
+        Published. Anyone with this link sees totals only: <a href={url}>{url}</a>
+      </p>
+      <img src={href} alt={`QR code for the public report of ${month}`} width={192} height={192} />
+      <a className="btn" href={href} download={`qr-${month}.svg`}>
+        Download QR (SVG)
+      </a>
+    </div>
   );
 }
