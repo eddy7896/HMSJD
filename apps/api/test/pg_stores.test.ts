@@ -1042,3 +1042,93 @@ test('registration / E-TEN, E-AUD: register creates a pending mosque and preside
   });
   assert.deepEqual(actions, ['institution.register', 'institution.reject', 'institution.verify']);
 });
+
+test('Task 5 / E-TEN, E-PRIV: verification documents on PostgreSQL stay inside one mosque and out of public output', {
+  skip,
+}, async () => {
+  const phoneA = '+15550300001';
+  const phoneB = '+15550300002';
+  const uidA = `vd-a-${randomUUID()}`;
+  const uidB = `vd-b-${randomUUID()}`;
+  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  const hdr = (uid: string, phone: string, inst?: string) => ({
+    authorization: `Bearer test:${uid}|${phone}`,
+    ...(inst ? { 'x-institution-id': inst } : {}),
+  });
+  const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(80, 9)]);
+  try {
+    const ids: string[] = [];
+    for (const [uid, phone, name] of [
+      [uidA, phoneA, 'Doc Mosque A'],
+      [uidB, phoneB, 'Doc Mosque B'],
+    ] as const) {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/institutions',
+        headers: hdr(uid, phone),
+        payload: { name, town: 'Pune' },
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      ids.push(r.json().institution.id);
+    }
+    const [idA, idB] = ids;
+
+    const up = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/documents?kind=registration_certificate',
+      headers: { ...hdr(uidA, phoneA, idA), 'content-type': 'image/jpeg' },
+      payload: JPEG,
+    });
+    assert.equal(up.statusCode, 201, up.body);
+    const docId = up.json().document.id;
+
+    const none = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/submit',
+      headers: hdr(uidB, phoneB, idB),
+      payload: {},
+    });
+    assert.equal(none.statusCode, 409);
+    const sub = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/submit',
+      headers: hdr(uidA, phoneA, idA),
+      payload: {},
+    });
+    assert.equal(sub.statusCode, 200, sub.body);
+    const state = (
+      await app.inject({ method: 'GET', url: '/api/v1/verification', headers: hdr(uidA, phoneA, idA) })
+    ).json();
+    assert.equal(state.submitted, true);
+    assert.equal(state.documents.length, 1);
+    const stateB = (
+      await app.inject({ method: 'GET', url: '/api/v1/verification', headers: hdr(uidB, phoneB, idB) })
+    ).json();
+    assert.equal(stateB.documents.length, 0);
+    const cross = await app.inject({
+      method: 'GET',
+      url: `/api/v1/verification/documents/${docId}`,
+      headers: hdr(uidB, phoneB, idB),
+    });
+    assert.equal(cross.statusCode, 404);
+
+    // Row-level security: a query scoped to B cannot see A's rows even when it asks for them.
+    const leaked = await withTenantTransaction(pool, idB, async (c) => {
+      const { rows } = await c.query('SELECT id FROM verification_document WHERE institution_id = $1', [idA]);
+      return rows.length;
+    });
+    assert.equal(leaked, 0);
+
+    // A pending masjid's public report route answers exactly like an unknown id.
+    const strip = (b: string) => b.replace(/"requestId":"[^"]*"/, '"requestId":"-"');
+    const unknown = await app.inject({
+      method: 'GET',
+      url: `/api/v1/public/reports/${randomUUID()}/2026-11`,
+    });
+    const pending = await app.inject({ method: 'GET', url: `/api/v1/public/reports/${idA}/2026-11` });
+    assert.equal(pending.statusCode, 404);
+    assert.equal(strip(pending.body), strip(unknown.body));
+  } finally {
+    await app.close();
+  }
+});

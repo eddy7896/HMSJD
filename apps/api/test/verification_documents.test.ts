@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildApp } from '../src/app.ts';
+import { InMemoryMemberStore } from '../src/repositories/memberRepository.ts';
+import { InMemoryPhase2Store } from '../src/repositories/phase2Repository.ts';
+
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(120, 5)]);
+const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(60, 3)]);
+const auth = (uid: string, phone?: string, inst?: string) => ({
+  authorization: `Bearer test:${uid}${phone ? `|${phone}` : ''}`,
+  ...(inst ? { 'x-institution-id': inst } : {}),
+});
+
+async function setup(maxBytes = 5 * 1024 * 1024) {
+  const memberStore = new InMemoryMemberStore();
+  const phase2Store = new InMemoryPhase2Store();
+  const app = await buildApp({
+    nodeEnv: 'test',
+    allowTestTokens: true,
+    memberStore,
+    phase2Store,
+    billPhotoMaxBytes: maxBytes,
+  });
+  const register = async (uid: string, phone: string, name: string) => {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/v1/institutions',
+      headers: auth(uid, phone),
+      payload: { name, town: 'Pune' },
+    });
+    assert.equal(r.statusCode, 201, r.body);
+    return r.json().institution.id as string;
+  };
+  const idA = await register('vd-pres-a', '+910000000031', 'Masjid Noor');
+  const idB = await register('vd-pres-b', '+910000000032', 'Masjid Rahma');
+  const upload = (uid: string, phone: string, inst: string, kind: string, body: Buffer, type = 'image/jpeg') =>
+    app.inject({
+      method: 'POST',
+      url: `/api/v1/verification/documents?kind=${kind}`,
+      headers: { ...auth(uid, phone, inst), 'content-type': type },
+      payload: body,
+    });
+  return { app, memberStore, phase2Store, idA, idB, upload };
+}
+
+const A = ['vd-pres-a', '+910000000031'] as const;
+const B = ['vd-pres-b', '+910000000032'] as const;
+
+test('verification: president uploads a document and sees it listed without bytes', async () => {
+  const { app, idA, upload } = await setup();
+  try {
+    const up = await upload(...A, idA, 'registration_certificate', JPEG);
+    assert.equal(up.statusCode, 201, up.body);
+    const doc = up.json().document;
+    assert.equal(doc.kind, 'registration_certificate');
+    const get = await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(...A, idA) });
+    assert.equal(get.statusCode, 200);
+    const body = get.json();
+    assert.equal(body.status, 'pending');
+    assert.equal(body.submitted, false);
+    assert.equal(body.submittedAt, null);
+    assert.equal(body.documents.length, 1);
+    assert.equal(body.documents[0].id, doc.id);
+    assert.ok(!JSON.stringify(body).includes('blob'));
+    const bytes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/verification/documents/${doc.id}`,
+      headers: auth(...A, idA),
+    });
+    assert.equal(bytes.statusCode, 200);
+    assert.deepEqual(bytes.rawPayload, JPEG);
+    assert.equal(bytes.headers['content-type'], 'image/jpeg');
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: a pdf is accepted; unknown kind is 400; bad type 415; oversize 413', async () => {
+  const { app, idA, upload } = await setup(1000);
+  try {
+    assert.equal((await upload(...A, idA, 'president_id', PDF, 'application/pdf')).statusCode, 201);
+    assert.equal((await upload(...A, idA, 'passport', JPEG)).statusCode, 400);
+    assert.equal((await upload(...A, idA, 'other', Buffer.from('hello world'), 'image/jpeg')).statusCode, 415);
+    assert.equal((await upload(...A, idA, 'other', Buffer.from('hello'), 'text/plain')).statusCode, 415);
+    assert.equal((await upload(...A, idA, 'other', Buffer.alloc(5000, 1))).statusCode, 413);
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: only the president (manage_members); other roles get 403', async () => {
+  const { app, memberStore, idA, upload } = await setup();
+  try {
+    for (const [uid, role] of [
+      ['vd-vp', 'vice_president'],
+      ['vd-tr', 'treasurer'],
+      ['vd-cm', 'committee'],
+    ] as const) {
+      const u = await memberStore.upsertUser(uid, null);
+      await memberStore.upsertMembership({
+        institutionId: idA,
+        appUserId: u.id,
+        role,
+        canApproveVouchers: false,
+      });
+      assert.equal((await upload(uid, '', idA, 'other', JPEG)).statusCode, 403, role);
+      const get = await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(uid, undefined, idA) });
+      assert.equal(get.statusCode, 403, role);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: another masjid cannot list or fetch a document', async () => {
+  const { app, idA, idB, upload } = await setup();
+  try {
+    const doc = (await upload(...A, idA, 'other', JPEG)).json().document;
+    const list = await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(...B, idB) });
+    assert.equal(list.json().documents.length, 0);
+    const fetchB = await app.inject({
+      method: 'GET',
+      url: `/api/v1/verification/documents/${doc.id}`,
+      headers: auth(...B, idB),
+    });
+    assert.equal(fetchB.statusCode, 404);
+    // B's president cannot act on A by naming A.
+    const cross = await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(...B, idA) });
+    assert.ok([401, 403, 404].includes(cross.statusCode));
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: submit needs a document, then records submittedAt', async () => {
+  const { app, idA, upload } = await setup();
+  try {
+    const none = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/submit',
+      headers: auth(...A, idA),
+      payload: {},
+    });
+    assert.equal(none.statusCode, 409);
+    assert.equal(none.json().code, 'NO_DOCUMENTS');
+    await upload(...A, idA, 'registration_certificate', JPEG);
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/submit',
+      headers: auth(...A, idA),
+      payload: {},
+    });
+    assert.equal(ok.statusCode, 200, ok.body);
+    const get = (await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(...A, idA) })).json();
+    assert.equal(get.submitted, true);
+    assert.ok(get.submittedAt);
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: a rejected masjid sees the reason, uploads again; a verified one is refused', async () => {
+  const { app, memberStore, idA, upload } = await setup();
+  try {
+    await upload(...A, idA, 'other', JPEG);
+    await memberStore.setInstitutionStatus(idA, 'rejected', 'Certificate unreadable', 'admin');
+    const get = (await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(...A, idA) })).json();
+    assert.equal(get.status, 'rejected');
+    assert.equal(get.statusReason, 'Certificate unreadable');
+    assert.equal((await upload(...A, idA, 'registration_certificate', JPEG)).statusCode, 201);
+    const sub = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/submit',
+      headers: auth(...A, idA),
+      payload: {},
+    });
+    assert.equal(sub.statusCode, 200);
+    await memberStore.setInstitutionStatus(idA, 'verified', null, 'admin');
+    const refused = await upload(...A, idA, 'other', JPEG);
+    assert.equal(refused.statusCode, 409);
+    assert.equal(refused.json().code, 'ALREADY_VERIFIED');
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: documents never appear in memberships or the public report; audit has no contents', async () => {
+  const { app, phase2Store, idA, upload } = await setup();
+  try {
+    await upload(...A, idA, 'president_id', JPEG);
+    const mem = await app.inject({ method: 'GET', url: '/api/v1/me/memberships', headers: auth(...A) });
+    assert.ok(!/document|president_id|blob/i.test(mem.body));
+    const pub = await app.inject({ method: 'GET', url: `/api/v1/public/reports/${idA}/2026-11` });
+    assert.ok(!/document|president_id|blob/i.test(pub.body));
+    const audits = phase2Store.audits.filter((a) => a.action === 'verification.document_upload');
+    assert.equal(audits.length, 1);
+    const text = JSON.stringify(audits[0]);
+    assert.ok(!text.includes(JPEG.toString('base64')) && !text.includes(JPEG.toString('hex')));
+    assert.deepEqual(Object.keys(audits[0].metadata ?? {}).sort(), ['byteSize', 'contentType', 'kind']);
+  } finally {
+    await app.close();
+  }
+});

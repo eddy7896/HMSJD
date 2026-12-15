@@ -8,6 +8,8 @@ import { InMemoryMemberStore, type MemberStore } from './repositories/memberRepo
 import { InMemoryReportStore, type ReportStore } from './repositories/reportRepository.ts';
 import { InMemoryPhase2Store, type Phase2Store } from './repositories/phase2Repository.ts';
 import { InMemorySettingsStore, type SettingsStore } from './repositories/settingsRepository.ts';
+import { type VerificationStore, InMemoryVerificationStore } from './repositories/verificationRepository.ts';
+import { registerVerificationRoutes } from './routes/verification.ts';
 import { registerSettingsRoutes } from './routes/settings.ts';
 import { registerBillPhotoRoutes } from './routes/billPhotos.ts';
 import { registerHealthRoutes } from './routes/health.ts';
@@ -33,6 +35,7 @@ export interface BuildAppOptions {
   phase2Store?: Phase2Store;
   settingsStore?: SettingsStore;
   billPhotoStore?: BillPhotoStore;
+  verificationStore?: VerificationStore;
   blobStore?: BlobStore;
   billPhotoMaxBytes?: number;
   lookupMembership?: MembershipLookup;
@@ -54,6 +57,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const phase2Store = options.phase2Store ?? new InMemoryPhase2Store();
   const settingsStore = options.settingsStore ?? new InMemorySettingsStore();
   const billPhotoStore = options.billPhotoStore ?? new InMemoryBillPhotoStore();
+  const verificationStore = options.verificationStore ?? new InMemoryVerificationStore();
   // Development only: BILL_PHOTO_DIR keeps photos on local disk; the real private store is chosen in P4-1.
   const blobStore =
     options.blobStore ??
@@ -106,6 +110,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     photos: billPhotoStore,
     blobs: blobStore,
     phase2Store,
+    maxBytes: options.billPhotoMaxBytes ?? DEFAULT_BILL_PHOTO_MAX_BYTES,
+  });
+  await registerVerificationRoutes(app, {
+    verification: verificationStore,
+    blobs: blobStore,
+    phase2Store,
+    memberStore,
     maxBytes: options.billPhotoMaxBytes ?? DEFAULT_BILL_PHOTO_MAX_BYTES,
   });
 
