@@ -17,16 +17,31 @@
 - No secrets, keys or real personal data in the repository, logs or hub; Firebase values only from environment (`FIREBASE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS` path, `PLATFORM_OWNER_PHONES` comma-separated E.164, `VITE_FIREBASE_*`); made-up documents only until the lawyer's review.
 - Every new route has isolation (other masjid refused) and permission tests; deny by default; every change audited; each writing request is one transaction.
 - Design: tokens only, 48px touch targets, status = icon + word, English and Urdu strings together, `npm run check` green (drift 0 errors).
-- Never push to `main`; branch `feat/<api|staff-web|shared>/<topic>`; PR per phase (A: Tasks 1–6 API, B: Task 7 Firebase server, C: Tasks 8–10 staff-web, D: Task 11 docs).
+- Roles: `president` (one per masjid), `vice_president` (up to two; approval rights only, no member or settings management, no recording money), `treasurer`, `committee`; the matrix, ADR-0003 table, SSOT F-4/F-10/R-3 wording and the permissions package change together.
+- Never push to `main`; branch `feat/<api|staff-web|shared>/<topic>`; PR per phase (A: Tasks 0–6 API, B: Task 7 Firebase server, C: Tasks 8–10 staff-web, D: Task 11 docs).
 
 ## Review Focus
 1. Same phone registers twice, or already has a membership (refused, no second masjid).
 2. A phone with a pending invite for masjid A registers its own masjid B (allowed? decision: refused until the invite is claimed or cancelled, error `INVITE_PENDING`).
 3. Invite for a number that already belongs to a member of the same masjid (refused `ALREADY_MEMBER`); invite phone written with spaces or without `+` (rejected `INVALID_PHONE`, no silent fix).
 4. Pending masjid tries to publish through every route, including a re-publish revision; public page for a pending, rejected or unknown masjid id returns the same "not published" answer (no leak of which exist).
-5. Owner decides on a masjid with no documents submitted; a rejected masjid resubmitting; a revoked president's session after verification.
+5. A vice president tries to invite, revoke, change settings, record money or approve their own voucher (all refused); a third vice president invite (refused); the president away: a vice president plus another approver completes a two-approval voucher.
+6. Owner decides on a masjid with no documents submitted; a rejected masjid resubmitting; a revoked president's session after verification.
 
 ---
+
+### Task 0: Vice president role in the matrix
+
+**Files:** Modify `packages/permissions/src/index.ts`, `apps/api/src/repositories/memberRepository.ts` (`StaffRole` adds `'vice_president'`), `apps/api/src/services/memberService.ts` (`ALLOWED_STAFF_ROLES`), any approval path in `apps/api/src/services` that names the role `president` instead of the right, `documentation/decisions/ADR-0003-authorization-matrix.md` (table gains a Vice president column and an amendment note), `documentation/SSOT.md` (F-4, F-10, R-3 read "the president or a vice president approves"), and the fixtures the E-RBAC document check reads under `evals/`; Test `packages/permissions/test/*.test.ts`, `apps/api/test/vice_president.test.ts`.
+
+**Interfaces:**
+- Produces: `ROLES` gains `'vice_president'`; `ROLE_MATRIX.vice_president`: `manage_households: 'read'`, `read_household_payment_history: 'yes'`, `record_money_create_vouchers: 'no'`, `see_ledger: 'yes'`, `read_beneficiary_names: 'yes'`, `approve_vouchers: 'yes'`, `approve_publish_reports: 'yes'`, `manage_members: 'no'`, `manage_settings: 'no'`, `approve_corrections: 'yes'`, `setup_mosque_first_president: 'no'`, `read_published_reports: 'yes'`.
+
+- [ ] **Step 1: Failing tests:** the matrix row above, cell by cell; at route level a vice president can approve a voucher, a transfer and a correction and publish a report, and gets 403 on `POST /api/v1/members/invites`, revoke, `PUT /api/v1/settings`, `POST /api/v1/ledger/entries` and `POST /api/v1/vouchers`; a two-approval voucher approved by the president and then a vice president completes; the existing document check (ADR-0003 table equals the code matrix) fails until the table is updated.
+- [ ] **Step 2: Run** `npm run test:checks` and `npm --prefix apps/api test`; expect FAIL.
+- [ ] **Step 3: Implement** the role in the package and types; replace literal `'president'` checks in approval paths with the matching right; update the ADR-0003 table with an amendment section "Vice president (2026-12-15, owner)" and the SSOT wording.
+- [ ] **Step 4: Run** `npm run check`, api and staff-web tests; expect PASS, drift 0 errors.
+- [ ] **Step 5: Commit** `feat(shared): vice president role with approval rights`.
 
 ### Task 1: Institution status and registration in the member stores
 
@@ -60,7 +75,7 @@
 **Files:** Modify `apps/api/src/repositories/memberRepository.ts` (+ pg store), `apps/api/src/services/memberService.ts`, `apps/api/src/routes/members.ts`; Test `apps/api/test/invite_edit.test.ts`.
 
 **Interfaces:**
-- Produces: `MemberStore.updateInvite(id: string, institutionId: string, patch: { role?: StaffRole; canApproveVouchers?: boolean }): Promise<InviteRecord | null>` and `cancelInvite(id: string, institutionId: string): Promise<boolean>` (both only while `status === 'pending'`; `InviteRecord.status` gains `'cancelled'`); `inviteMember` now rejects a phone that already has an active membership in that masjid (`ALREADY_MEMBER`, 409) and a second pending invite for the same phone (`INVITE_EXISTS`, 409); routes `PATCH /api/v1/members/invites/:id` body `{ role?, canApproveVouchers? }` and `DELETE /api/v1/members/invites/:id`, both `manage_members`, audited (`invite.update`, `invite.cancel`). A masjid has exactly one president: inviting `role: 'president'` is rejected `ROLE_NOT_ALLOWED` (400).
+- Produces: `MemberStore.updateInvite(id: string, institutionId: string, patch: { role?: StaffRole; canApproveVouchers?: boolean }): Promise<InviteRecord | null>` and `cancelInvite(id: string, institutionId: string): Promise<boolean>` (both only while `status === 'pending'`; `InviteRecord.status` gains `'cancelled'`); `inviteMember` now rejects a phone that already has an active membership in that masjid (`ALREADY_MEMBER`, 409) and a second pending invite for the same phone (`INVITE_EXISTS`, 409); routes `PATCH /api/v1/members/invites/:id` body `{ role?, canApproveVouchers? }` and `DELETE /api/v1/members/invites/:id`, both `manage_members`, audited (`invite.update`, `invite.cancel`). A masjid has exactly one president: inviting `role: 'president'` is rejected `ROLE_NOT_ALLOWED` (400). A masjid holds at most two vice presidents counting active members and pending invites: a third is rejected `VICE_PRESIDENT_LIMIT` (409).
 
 - [ ] **Step 1: Failing tests:** edit changes role and flag; edit after claim returns 404; cancel then `claimInvitesOnSignIn` for that phone joins nothing; a treasurer calling either route gets 403; another masjid's president gets 404/403 for this masjid's invite id; duplicate and already-member cases (Review Focus 3); invalid phone strings with spaces rejected.
 - [ ] **Step 2: Run;** expect FAIL. **Step 3: Implement** store (memory + pg, migration `0010` adds `cancelled` to the invite status check) and routes. **Step 4: Run** full api suite + `npm run test:pg`; expect PASS.
@@ -136,9 +151,9 @@
 **Files:** Create `apps/staff-web/src/offline/members.ts`, `apps/staff-web/src/components/MembersPanel.tsx`, `apps/staff-web/test/members.test.ts`; Modify `apps/staff-web/src/App.tsx` (president sees Members under Funds; add `'members'` to `ActiveTab`/`GROUP_OF`/`VIEWS`/`viewLabel`), `apps/staff-web/src/components/AppChrome.tsx` if segmented labels need it.
 
 **Interfaces:**
-- Produces: `listMembers`, `inviteMember(baseUrl, session, input: { phoneE164: string; role: 'treasurer' | 'committee'; canApproveVouchers: boolean })`, `updateInvite(id, patch)`, `cancelInvite(id)`, `revokeMember(appUserId)`; `buildInviteMessage(input: { mosqueName: string; role: string; link: string; locale: 'en' | 'ur' }): string`; `whatsappLink(phoneE164: string, text: string): string` = `https://wa.me/<digits without +>?text=<encoded>`; `smsLink(phoneE164: string, text: string): string` = `sms:<phoneE164>?body=<encoded>`. The panel lists members and pending invites with role, voucher-approval toggle and Cancel/Revoke; after adding an invite it offers two buttons, "Send on WhatsApp" and "Send by SMS", which open the links; the president cannot invite another president (no such option).
+- Produces: `listMembers`, `inviteMember(baseUrl, session, input: { phoneE164: string; role: 'treasurer' | 'vice_president' | 'committee'; canApproveVouchers: boolean })`, `updateInvite(id, patch)`, `cancelInvite(id)`, `revokeMember(appUserId)`; `buildInviteMessage(input: { mosqueName: string; role: string; link: string; locale: 'en' | 'ur' }): string`; `whatsappLink(phoneE164: string, text: string): string` = `https://wa.me/<digits without +>?text=<encoded>`; `smsLink(phoneE164: string, text: string): string` = `sms:<phoneE164>?body=<encoded>`. The panel lists members and pending invites with role, voucher-approval toggle and Cancel/Revoke; after adding an invite it offers two buttons, "Send on WhatsApp" and "Send by SMS", which open the links; the president cannot invite another president (no such option).
 
-- [ ] **Step 1: Failing tests:** link builders (encoding of spaces, `&`, Urdu text; digits only in the wa.me number); message holds the masjid name and link in both languages and no secret; API helpers call the right method and path with bearer and institution headers; role option list excludes president.
+- [ ] **Step 1: Failing tests:** link builders (encoding of spaces, `&`, Urdu text; digits only in the wa.me number); message holds the masjid name and link in both languages and no secret; API helpers call the right method and path with bearer and institution headers; role options are treasurer, vice president and committee (no president); the voucher-approval toggle is hidden for vice president (always approves) and shown for committee.
 - [ ] **Step 2: Run;** FAIL. **Step 3: Implement.** **Step 4: Run** tests; check in Chrome. **Step 5: Commit** `feat(staff-web): president manages members and sends invites`.
 
 ### Task 11: Guardrails, docs and hub
@@ -150,4 +165,4 @@
 ---
 ## Self-review notes
 - Spec coverage: register (T1–2), pre-set roles and invite edit/cancel (T3), WhatsApp/SMS from the president's phone (T10), public page hold (T4), manual document verification and owner decision (T5–6), real Firebase tokens (T7), sign-in screen (T8), Register and status screens (T9), phone-only and no-Firestore rule (T8, T11).
-- Decisions I took that the spec left open: exactly one president per masjid and no president invites (T3); a phone with a pending invite cannot register its own masjid (T2); the owner is a phone allow-list in `PLATFORM_OWNER_PHONES` (T6); existing seeded masjids stay `verified` (T1).
+- Decisions I took that the spec left open: exactly one president, no president invites and at most two vice presidents (T0, T3); a phone with a pending invite cannot register its own masjid (T2); the owner is a phone allow-list in `PLATFORM_OWNER_PHONES` (T6); existing seeded masjids stay `verified` (T1).

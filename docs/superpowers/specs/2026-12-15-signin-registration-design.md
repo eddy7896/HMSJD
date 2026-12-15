@@ -7,12 +7,15 @@ A president can register their own masjid, set up the committee and staff before
 
 ## Goals
 - A new person signs in with a phone code, taps "Register your masjid", enters the name and town and becomes its president.
-- The president adds members ahead of time with a phone number, a role (treasurer, committee, and so on) and whether they approve vouchers. The president can change or cancel an invite until it is used.
+- The president adds members ahead of time with a phone number, a role (treasurer, vice president, committee) and whether committee members approve vouchers. A masjid has one president and up to two vice presidents. The president can change or cancel an invite until it is used.
 - The app opens WhatsApp or SMS on the president's own phone with a ready message and a link. The president presses send. The invitee signs in with that same number and is joined with the role already set.
 - A masjid starts as **pending**. Money entries, vouchers and reports work as normal; **publishing the public page is blocked until the owner marks the masjid verified**.
 - Verification is manual: the president submits proof documents (for example the registration certificate and the president's ID); the owner reviews them and verifies or rejects with a reason.
 - The staff app has a real sign-in screen (number, then code), a Members screen for the president, and a Register screen; the dev sign-in stays for development only.
 - The server verifies real Firebase ID tokens.
+
+## Vice president (owner decision, 2026-12-15)
+A new role `vice_president`, for when the president is away. It holds the president's **approval** rights (approve vouchers and transfers, approve corrections and opening balances, approve and publish reports) and the read rights needed to approve (ledger, beneficiary names, household payment history, households read-only). It **cannot** invite or remove members, change settings, or record money. Only the president manages members and settings. The maker-checker rules stay: nobody approves their own voucher or transfer, and a vice president counts as one approver in the two-approval rule. Up to two vice presidents per masjid; the president invites them like any member. Amends ADR-0003, SSOT F-4, F-10, R-3.
 
 ## Non-goals
 - Open registration without verification of the public page; passwords; accounts for households or the public.

@@ -11,11 +11,13 @@ ADR-0002 says a president invites members by phone number and the first verified
 ## Decision
 1. **Sign-in is by phone code only.** Google (Gmail) and every other Firebase sign-in method stay off, because an invite is claimed by a verified phone number. Firestore and any other Firebase data product stay off or locked to deny-all (rule 12).
 2. **A signed-in person with a verified phone and no membership can register a masjid.** The masjid is created in the state `pending` and the person becomes its president. One masjid per phone number for now. The action is audited.
-3. **The president sets each member's role and voucher-approval right in the invite**, and can change or cancel an invite until it is used. The role comes from the invite, never from the invitee.
+3. **The president sets each member's role (treasurer, vice president, committee) and voucher-approval right in the invite**, and can change or cancel an invite until it is used. The role comes from the invite, never from the invitee.
 4. **Invites are delivered by the president's own phone:** the app opens WhatsApp or SMS with a ready message and a link; the president presses send. The server sends no SMS or WhatsApp. The link carries no secret; only the verified phone number claims the invite.
 5. **Masjid states are `pending`, `verified`, `rejected`.** A pending masjid uses every staff feature, but publishing the public page is refused and the public page shows "not published" until the owner marks it `verified`.
 6. **Verification is manual.** The president uploads proof documents (images, stored and protected like bill photos, ADR-0021, never in public output). The owner (platform owner identity, allow-listed outside the database) views them and verifies or rejects with a reason, through an owner-only API and a command-line tool first. The president sees the status on Home.
 7. **The server verifies real Firebase ID tokens** with the Firebase Admin SDK, configured only by environment values; production rejects test tokens (as ADR-0002 already requires). Development and tests use the Firebase emulator or test tokens.
+
+8. **A new role, vice president (owner decision, 2026-12-15).** It holds the president's approval rights (vouchers, transfers, corrections, opening balances, approve and publish reports) with the read rights needed to approve, and cannot manage members, change settings or record money. One president and up to two vice presidents per masjid. This amends [ADR-0003](ADR-0003-authorization-matrix.md) and the SSOT rules F-4, F-10 and R-3; the matrix table, the permissions package and those rules change in the same pull request as the code, so the documents and the code never disagree.
 
 ## Alternatives considered
 - **Server sends invites by SMS or WhatsApp:** smoother but needs a paid vendor, Meta template approval and another holder of phone numbers; touches the data-in-India rule.
