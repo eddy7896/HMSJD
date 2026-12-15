@@ -2,39 +2,41 @@
 window.UNSLOP_TOKENS = {
   "meta": {
     "name": "Hamari Masjid",
-    "version": "0.1.1",
-    "status": "approved",
+    "version": "0.2.0",
+    "status": "proposed",
     "owner": "Project owner",
-    "updated": "2026-11-30",
+    "updated": "2026-12-15",
     "personality": [
-      "Trustworthy",
-      "Clear",
-      "Calm"
+      "Calm",
+      "Warm",
+      "Plain"
     ],
     "promise": "Clear accounts for every fund.",
-    "decision": "ADR-0017"
+    "decision": "ADR-0022"
   },
   "color": {
     "light": {
-      "bg": "#f3f5f4",
-      "surface": "#ffffff",
+      "bg": "#ffffff",
+      "surface": "#fbf9f4",
       "surface-raised": "#ffffff",
-      "border": "rgba(0, 0, 0, 0.08)",
-      "border-strong": "#6f7a75",
-      "text": "#17201c",
-      "text-secondary": "#4f5a55",
-      "text-tertiary": "#818c87",
-      "primary": "#0b6b50",
-      "primary-hover": "#08543f",
-      "on-primary": "#ffffff",
-      "primary-soft": "#e3f1ec",
-      "success": "#3a6b12",
+      "border": "#e8e2d3",
+      "border-strong": "#8a8577",
+      "text": "#2b2b2b",
+      "text-secondary": "#5c584e",
+      "text-tertiary": "#8a8577",
+      "primary": "#c5a862",
+      "primary-hover": "#b8994f",
+      "on-primary": "#2b2b2b",
+      "primary-soft": "#f5eedb",
+      "success": "#3f6b4b",
       "on-success": "#ffffff",
       "warning": "#855400",
       "danger": "#b42318",
       "on-danger": "#ffffff",
       "info": "#1d5fa8",
-      "focus": "#0b6b50"
+      "focus": "#7a5f14",
+      "primary-pressed": "#7a5f14",
+      "surface-sunken": "#e8e2d3"
     },
     "contrast": [
       [
@@ -58,6 +60,11 @@ window.UNSLOP_TOKENS = {
         4.5
       ],
       [
+        "text",
+        "surface-sunken",
+        4.5
+      ],
+      [
         "text-secondary",
         "bg",
         4.5
@@ -75,6 +82,11 @@ window.UNSLOP_TOKENS = {
       [
         "text-secondary",
         "primary-soft",
+        4.5
+      ],
+      [
+        "text-secondary",
+        "surface-sunken",
         4.5
       ],
       [
@@ -103,18 +115,33 @@ window.UNSLOP_TOKENS = {
         4.5
       ],
       [
-        "primary",
+        "primary-pressed",
+        "bg",
+        4.5
+      ],
+      [
+        "primary-pressed",
         "surface",
         4.5
       ],
       [
-        "primary",
+        "primary-pressed",
+        "primary-soft",
+        4.5
+      ],
+      [
+        "success",
         "bg",
         4.5
       ],
       [
         "success",
         "surface",
+        4.5
+      ],
+      [
+        "success",
+        "surface-sunken",
         4.5
       ],
       [
@@ -165,10 +192,10 @@ window.UNSLOP_TOKENS = {
     ]
   },
   "font": {
-    "import": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap",
-    "license": "Inter and Noto Nastaliq Urdu: OFL per google/fonts METADATA.pb, checked 2026-11-30 (licence text, OFL 1.1, read for Noto Nastaliq Urdu only)",
+    "import": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap",
+    "license": "Plus Jakarta Sans: OFL, per google/fonts ofl/plusjakartasans METADATA.pb and OFL.txt (SIL OFL 1.1), read 2026-12-15; the font file has the rupee sign (U+20B9) and the tnum feature (checked 2026-12-15 on the web file only; Flutter and PDF unverified). Noto Nastaliq Urdu: OFL per google/fonts METADATA.pb, checked 2026-11-30",
     "family": {
-      "sans": "Inter, 'Noto Nastaliq Urdu', system-ui, -apple-system, 'Segoe UI', sans-serif",
+      "sans": "'Plus Jakarta Sans', 'Noto Nastaliq Urdu', system-ui, -apple-system, 'Segoe UI', sans-serif",
       "mono": "ui-monospace, SFMono-Regular, Menlo, monospace"
     },
     "weight": {
@@ -181,21 +208,13 @@ window.UNSLOP_TOKENS = {
   "type": {
     "display": {
       "role": "heading",
-      "size": 40,
-      "line": 46,
-      "weight": 700,
-      "family": "sans",
-      "tracking": -0.02
-    },
-    "h1": {
-      "role": "heading",
       "size": 32,
       "line": 38,
       "weight": 700,
       "family": "sans",
       "tracking": -0.02
     },
-    "h2": {
+    "h1": {
       "role": "heading",
       "size": 24,
       "line": 28,
@@ -203,10 +222,17 @@ window.UNSLOP_TOKENS = {
       "family": "sans",
       "tracking": -0.01
     },
+    "h2": {
+      "role": "heading",
+      "size": 18,
+      "line": 21,
+      "weight": 500,
+      "family": "sans"
+    },
     "h3": {
       "role": "heading",
-      "size": 20,
-      "line": 24,
+      "size": 16,
+      "line": 19,
       "weight": 600,
       "family": "sans"
     },
@@ -226,12 +252,19 @@ window.UNSLOP_TOKENS = {
     },
     "label": {
       "role": "label",
-      "size": 12,
-      "line": 16,
-      "weight": 600,
+      "size": 13,
+      "line": 18,
+      "weight": 500,
       "family": "sans",
-      "uppercase": true,
-      "tracking": 0.04
+      "uppercase": false,
+      "tracking": 0.02
+    },
+    "button": {
+      "role": "label",
+      "size": 14,
+      "line": 20,
+      "weight": 600,
+      "family": "sans"
     },
     "code": {
       "role": "body",
@@ -292,9 +325,9 @@ window.UNSLOP_TOKENS = {
   },
   "shadow": {
     "light": {
-      "sm": "0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04)",
-      "md": "0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.08)",
-      "lg": "0 2px 4px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.12)"
+      "sm": "0 1px 2px rgba(43, 43, 43, 0.05), 0 2px 8px rgba(43, 43, 43, 0.04)",
+      "md": "0 1px 2px rgba(43, 43, 43, 0.05), 0 8px 24px rgba(43, 43, 43, 0.06)",
+      "lg": "0 2px 4px rgba(43, 43, 43, 0.05), 0 16px 40px rgba(43, 43, 43, 0.10)"
     },
     "dark": {
       "sm": "inset 0 1px 0 rgba(255, 255, 255, 0.1)",

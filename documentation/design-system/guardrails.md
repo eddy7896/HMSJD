@@ -1,7 +1,7 @@
 # Design guardrails: Hamari Masjid
 
 Purpose: which design rules apply here.
-Status: 2026-11-30, proposed with [ADR-0017](../decisions/ADR-0017-design-direction.md). No product code exists yet.
+Status: 2026-12-15, proposed with [ADR-0022](../decisions/ADR-0022-design-direction-warm-gold.md) (replaces ADR-0017 if approved).
 
 **Check:** the design check proves it from the tokens. **Scan:** pattern matching on CSS and web markup; **it does not read Dart**, so the Flutter app relies on review until a Dart rule exists. **Review:** a person or reviewing agent. Exceptions need an ADR or an `unslop-allow ID: reason` comment. Limits are never loosened quietly.
 
@@ -45,7 +45,7 @@ Status: 2026-11-30, proposed with [ADR-0017](../decisions/ADR-0017-design-direct
 |---|---|---|---|---|
 | SRF-1 | Listed contrast pairs pass | Adopted | WCAG AA | Check |
 | SRF-2 | Neutral surface stack | Adopted | Standard practice; no project change | Check, review |
-| SRF-3 | One accent, no gradients or glows | Adapted | Accent is green, close to success: see HM-1 | Check, scan, review |
+| SRF-3 | One accent, no gradients or glows | Adapted | Accent is gold, close to warning: see HM-1 | Check, scan, review |
 | SRF-4 | Realistic elevation | Adapted | Light only; dark values unused | Check |
 | SRF-5 | Blur only on floating chrome | Adopted | Avoid on low-cost phones | Check, review |
 | SRF-6 | No pure black in dark mode | Not applicable | No dark theme | Check when added |
@@ -120,7 +120,7 @@ Semantic HTML, dialog focus, AA contrast and screen reader use also apply (ADR-0
 ## Project rules (new, proposed)
 | ID | Rule | Decision | Reason or change | Enforced by |
 |---|---|---|---|---|
-| HM-1 | Success is never a filled button; every status has an icon and a word; the accent never means a status | Proposed | Keeps the green accent apart from success | Review |
+| HM-1 | Gold is a fill only; gold text, outlines and focus use `primary-pressed`; success is never a filled button; every status has an icon and a word | Proposed | Gold fails contrast as text; gold and amber warning are close in hue (ADR-0022) | Check (pairs), review |
 | HM-2 | Every amount shows its fund; restricted funds are labelled in words | Proposed | Separate funds are the product | Review |
 | HM-3 | The home screen shows no combined total across funds | Proposed | A total can suggest restricted money is spendable | Review |
 | HM-4 | Samples and screenshots use made-up data | Proposed | The repository is public | Review |
