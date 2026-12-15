@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import type { BillPhotoRecord, BillPhotoStore } from '../repositories/billPhotoRepository.ts';
 import type { Phase2Store } from '../repositories/phase2Repository.ts';
 import type { BlobStore } from '../storage/blobStore.ts';
@@ -48,8 +48,20 @@ export async function uploadBillPhoto(
     bytes: Buffer;
   },
 ): Promise<{ created: boolean; photo: BillPhotoView }> {
+  const sha256 = createHash('sha256').update(input.bytes).digest('hex');
+  const blobKey = (ref: string) => `${input.institutionId}/${ref}`.replace(/[^A-Za-z0-9_/-]/g, '');
   const existing = await deps.photos.findByIdempotencyKey(input.institutionId, input.idempotencyKey);
-  if (existing) return { created: false, photo: view(existing) };
+  if (existing) {
+    // The same key with a different file is a mistake, not a retry (ADR-0008).
+    if (existing.sha256 !== sha256) {
+      throw new ServiceError('IDEMPOTENCY_CONFLICT', 409, 'Idempotency-Key reused with a different file');
+    }
+    // Heal a lost file: the row says it was stored, so put the same bytes back if the store has nothing.
+    if (!(await deps.blobs.get(blobKey(existing.ref)))) {
+      await deps.blobs.put(blobKey(existing.ref), input.bytes, existing.contentType);
+    }
+    return { created: false, photo: view(existing) };
+  }
 
   if (input.bytes.length === 0) throw new ServiceError('VALIDATION_FAILED', 400, 'Empty file');
   if (input.bytes.length > deps.maxBytes) throw new ServiceError('FILE_TOO_LARGE', 413, 'File is too large');
@@ -58,14 +70,16 @@ export async function uploadBillPhoto(
     throw new ServiceError('UNSUPPORTED_MEDIA_TYPE', 415, 'Only JPEG, PNG or WebP photos are accepted');
   }
 
-  const ref = randomUUID().replaceAll('-', '');
-  await deps.blobs.put(`${input.institutionId}/${ref}`.replace(/[^A-Za-z0-9_/-]/g, ''), input.bytes, real);
+  // The reference comes from the mosque and the key, so a retry after a crash writes the same file again
+  // instead of leaving a second orphan behind. The file is written before the row; no row means not stored.
+  const ref = createHash('sha256').update(`${input.institutionId}:${input.idempotencyKey}`).digest('hex').slice(0, 32);
+  await deps.blobs.put(blobKey(ref), input.bytes, real);
   const record = await deps.photos.insert({
     ref,
     institutionId: input.institutionId,
     contentType: real,
     sizeBytes: input.bytes.length,
-    sha256: createHash('sha256').update(input.bytes).digest('hex'),
+    sha256,
     createdByUserId: input.actorUserId,
     idempotencyKey: input.idempotencyKey,
   });

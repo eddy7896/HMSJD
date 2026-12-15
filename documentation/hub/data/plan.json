@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T12:00:00Z",
+  "updatedAt": "2026-12-15T18:00:00Z",
   "items": [
     {
       "id": "P0-1",
@@ -244,11 +244,12 @@
       "phaseName": "Cash and spending",
       "milestone": "",
       "order": 18,
-      "status": "doing",
-      "pct": 75,
-      "pr": "#28, #29",
+      "status": "done",
+      "pct": 100,
+      "pr": "#28, #29, #41",
       "adr": "ADR-0021",
-      "owner": ""
+      "owner": "",
+      "doneOn": "2026-12-15"
     },
     {
       "id": "P2-4",

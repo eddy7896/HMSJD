@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /**
@@ -43,8 +43,14 @@ export class LocalDiskBlobStore implements BlobStore {
   async put(key: string, bytes: Buffer, contentType: string): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     const path = this.pathFor(key);
-    await writeFile(path, bytes);
-    await writeFile(`${path}.type`, contentType);
+    // Whole-file writes: the type goes first and the bytes last, each through a temp file and a rename, so a
+    // crash leaves either the old state or the complete new one. A half-written photo is never readable.
+    const tmpType = `${path}.type.tmp`;
+    const tmpBytes = `${path}.tmp`;
+    await writeFile(tmpType, contentType);
+    await rename(tmpType, `${path}.type`);
+    await writeFile(tmpBytes, bytes);
+    await rename(tmpBytes, path);
   }
 
   async get(key: string): Promise<{ bytes: Buffer; contentType: string } | null> {
