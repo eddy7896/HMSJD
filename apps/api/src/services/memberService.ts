@@ -107,6 +107,13 @@ export async function inviteMember(
   return invite;
 }
 
+/** The first-president invite (from setup-mosque) is owner-managed: staff cannot change or cancel it. */
+function assertNotPresidentInvite(invite: InviteRecord): void {
+  if (invite.role === 'president') {
+    throw new ServiceError('ROLE_NOT_ALLOWED', 400, 'The president invite cannot be changed here');
+  }
+}
+
 /**
  * President edits a still-pending invite: its role and voucher approval flag.
  */
@@ -135,6 +142,7 @@ export async function updateInvite(
   if (!current || current.status !== 'pending') {
     throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
   }
+  assertNotPresidentInvite(current);
   const role = input.role ?? current.role;
   const canApproveVouchers = role === 'committee' ? (input.canApproveVouchers ?? current.canApproveVouchers) : false;
   const updated = await store.updateInvite(
@@ -169,6 +177,8 @@ export async function cancelInvite(
   if (!UUID_RE.test(input.inviteId)) {
     throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
   }
+  const current = (await store.listInvites(input.institutionId)).find((i) => i.id === input.inviteId);
+  if (current && current.status === 'pending') assertNotPresidentInvite(current);
   const cancelled = await store.cancelInvite(input.inviteId, input.institutionId);
   if (!cancelled) {
     throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');

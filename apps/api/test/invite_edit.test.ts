@@ -285,3 +285,31 @@ test('claim: two simultaneous claims of one invite create exactly one membership
     await app.close();
   }
 });
+
+test('invite edit: a pending president invite cannot be edited or cancelled', async () => {
+  const { store, app, a, call } = await setup();
+  try {
+    const pres = await store.createInvite({
+      institutionId: a.institution.id,
+      phoneE164: INVITEE4,
+      role: 'president',
+      canApproveVouchers: true,
+      invitedByUserId: null,
+    });
+    const url = `/api/v1/members/invites/${pres.id}`;
+    for (const payload of [{ canApproveVouchers: false }, { role: 'treasurer' }]) {
+      const res = await call('presA', a.institution.id, 'PATCH', url, payload);
+      assert.equal(res.statusCode, 400, res.body);
+      assert.equal(res.json().code, 'ROLE_NOT_ALLOWED');
+    }
+    const del = await call('presA', a.institution.id, 'DELETE', url);
+    assert.equal(del.statusCode, 400, del.body);
+    assert.equal(del.json().code, 'ROLE_NOT_ALLOWED');
+    const still = (await store.listInvites(a.institution.id)).find((i) => i.id === pres.id);
+    assert.equal(still?.status, 'pending');
+    assert.equal(still?.role, 'president');
+    assert.equal(still?.canApproveVouchers, true);
+  } finally {
+    await app.close();
+  }
+});
