@@ -10,7 +10,7 @@
       "pr": "#24",
       "task": "P1-1",
       "images": {
-        "en": "screens/sign-in.jpg"
+        "en": "screens/v2/sign-in.jpg"
       },
       "device": "phone"
     },
@@ -23,7 +23,7 @@
       "pr": "#14",
       "task": "P1-2b",
       "images": {
-        "en": "screens/households.jpg"
+        "en": "screens/v2/households.jpg"
       },
       "device": "phone"
     },
@@ -31,12 +31,12 @@
       "id": "chanda",
       "app": "Staff app",
       "title": "Record chanda",
-      "note": "Record a payment offline; after sync the receipt shows the server's number, the mosque's name and the Hijri date (Umm al-Qura, ±1 day setting)",
+      "note": "Pick a household, record a payment offline; after sync the receipt shows the server's number, the mosque's name, the head's name and the Hijri date. The household list is not kept offline yet",
       "status": "built",
-      "pr": "#14, #20, #35, #39",
+      "pr": "#14, #20, #35, #39, #45",
       "task": "P1-3b",
       "images": {
-        "en": "screens/chanda.jpg"
+        "en": "screens/v2/chanda.jpg"
       },
       "device": "phone"
     },
@@ -49,7 +49,7 @@
       "pr": "#37",
       "task": "P1-3a",
       "images": {
-        "en": "screens/balances.jpg"
+        "en": "screens/v2/balances.jpg"
       },
       "device": "phone"
     },
@@ -62,7 +62,7 @@
       "pr": "#21, #35",
       "task": "P2-1",
       "images": {
-        "en": "screens/cash-count.jpg"
+        "en": "screens/v2/cash-count.jpg"
       },
       "device": "phone"
     },
@@ -75,7 +75,7 @@
       "pr": "#25, #29",
       "task": "P2-4",
       "images": {
-        "en": "screens/voucher.jpg"
+        "en": "screens/v2/voucher.jpg"
       },
       "device": "phone"
     },
@@ -85,10 +85,10 @@
       "title": "Approvals",
       "note": "Approve or reject vouchers; voucher detail with approvals, edit and money-returned; transfers have their own tab",
       "status": "built",
-      "pr": "#25, #27, #35",
+      "pr": "#25, #27, #35, #45",
       "task": "P2-4",
       "images": {
-        "en": "screens/approvals.jpg"
+        "en": "screens/v2/approvals.jpg"
       },
       "device": "phone"
     },
@@ -107,12 +107,12 @@
       "id": "report",
       "app": "Staff app",
       "title": "Monthly report",
-      "note": "Real monthly totals from the server, A4 print, and the president's approve-and-publish with revisions (open pull request)",
+      "note": "Real monthly totals from the server, QR code to the public page, A4 print with fund names, and the president's approve-and-publish with revisions",
       "status": "built",
-      "pr": "#20, #38",
+      "pr": "#20, #38, #42, #45",
       "task": "P3-1",
       "images": {
-        "en": "screens/report.jpg"
+        "en": "screens/v2/report.jpg"
       },
       "device": "phone"
     },
@@ -120,13 +120,13 @@
       "id": "public-month",
       "app": "Public page",
       "title": "Published month",
-      "note": "Approved monthly totals, English and Urdu",
+      "note": "Approved monthly totals, English and Urdu; Zakat, Sadaqat, Fitr and Imdad show as one Welfare funds line (R-6)",
       "status": "built",
-      "pr": "#18",
+      "pr": "#18, #42, #45, #46",
       "task": "P3-3",
       "images": {
-        "en": "screens/public-month.jpg",
-        "ur": "screens/public-month-ur.jpg"
+        "en": "screens/v2/public-month.jpg",
+        "ur": "screens/v2/public-month-ur.jpg"
       },
       "device": "phone"
     },
@@ -135,7 +135,7 @@
       "device": "phone",
       "id": "transfers",
       "images": {
-        "en": "screens/transfers.jpg"
+        "en": "screens/v2/transfers.jpg"
       },
       "note": "Create, list and approve fund transfers (two approvals)",
       "pr": "#27",
@@ -152,7 +152,7 @@
       "pr": "#35",
       "task": "P2-2",
       "images": {
-        "en": "screens/settings.jpg"
+        "en": "screens/v2/settings.jpg"
       },
       "device": "phone"
     }
