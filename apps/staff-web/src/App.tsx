@@ -1,9 +1,20 @@
 import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
 import { hasRight } from '@hmsjd/permissions';
 import { useEffect, useMemo, useState } from 'react';
+import {
+  AppHero,
+  BottomNav,
+  type Group,
+  Section,
+  Segmented,
+  ServiceTile,
+  StatusChip,
+} from './components/AppChrome.tsx';
 import { FundsPanel } from './components/FundsPanel.tsx';
+import { Icon } from './components/Icon.tsx';
 import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
 import { ReportPanel } from './components/ReportPanel.tsx';
+import { toneForStatus } from './components/tone.ts';
 import { API_BASE_URL, PUBLIC_WEB_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
 import {
@@ -26,7 +37,7 @@ import {
 } from './offline/households.ts';
 import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
-import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
+import { buildShareableReceiptText, formatDateWithHijri } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
 import { claimInvites, createDevSession, type Session } from './offline/session.ts';
 import {
@@ -71,7 +82,24 @@ const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
 const DEMO_ACCOUNT_UID = 'local-staff-user';
 const DEMO_INSTITUTION_ID = '11111111-1111-4111-8111-111111111111';
 
-type ActiveTab = 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'funds' | 'report';
+type ActiveTab = 'home' | 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'funds' | 'report';
+
+/** Which bottom item a view belongs to, and the views inside each item. */
+const GROUP_OF: Record<ActiveTab, Group> = {
+  home: 'home',
+  chanda: 'collect',
+  cash: 'collect',
+  vouchers: 'spend',
+  transfers: 'spend',
+  funds: 'funds',
+  report: 'funds',
+};
+const VIEWS: Record<Group, ActiveTab[]> = {
+  home: ['home'],
+  collect: ['chanda', 'cash'],
+  spend: ['vouchers', 'transfers'],
+  funds: ['funds', 'report'],
+};
 
 const CASH_ERRORS = {
   WITNESSES_REQUIRED: 'Enter the recorder and both witnesses.',
@@ -103,6 +131,19 @@ const VOUCHER_ERRORS = {
   INVALID_WELFARE_PURPOSE: 'Welfare vouchers must use one of the listed purposes.',
 } as const;
 
+function viewLabel(id: ActiveTab, locale: Locale): string {
+  const names: Record<ActiveTab, [string, string]> = {
+    home: ['Home', 'ہوم'],
+    chanda: ['Chanda', 'چندہ'],
+    cash: ['Cash count', 'نقد گنتی'],
+    vouchers: ['Vouchers', 'واؤچرز'],
+    transfers: ['Transfers', 'منتقلی'],
+    funds: ['Balances', 'بیلنس'],
+    report: ['A4 report', 'A4 رپورٹ'],
+  };
+  return names[id][locale === 'ur' ? 1 : 0];
+}
+
 export function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const [devPhone, setDevPhone] = useState('');
@@ -112,7 +153,7 @@ export function App() {
   const institutionId = session?.institutionId ?? DEMO_INSTITUTION_ID;
 
   const [locale, setLocale] = useState<Locale>('en');
-  const [activeTab, setActiveTab] = useState<ActiveTab>('chanda');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [pin, setPin] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [pinError, setPinError] = useState('');
@@ -568,14 +609,20 @@ export function App() {
   }
 
   const unsent = queue.getUnsentSummary(accountUid, institutionId);
+  const lastSynced = items.filter((i) => i.status === 'synced').length;
   return (
     <main className="app-shell" dir={direction}>
-      <header className="app-header no-print">
-        <h1>{t(locale, 'app.staffTitle')}</h1>
-        <button type="button" className="btn" onClick={() => setLocale((prev) => (prev === 'en' ? 'ur' : 'en'))}>
-          {locale === 'en' ? t('ur', 'lang.urdu') : t('en', 'lang.english')}
-        </button>
-      </header>
+      <AppHero
+        title={session?.institutionName || t(locale, 'app.staffTitle')}
+        subtitle={locale === 'ur' ? 'عملے کا ایپ' : 'Staff app'}
+        greeting={locale === 'ur' ? 'السلام علیکم' : 'Assalamu Alaikum'}
+        waiting={unsent.count}
+        waitingLabel={locale === 'ur' ? `${unsent.count} بھیجنے کے منتظر` : `${unsent.count} waiting to send`}
+        languageLabel={locale === 'en' ? t('ur', 'lang.urdu') : t('en', 'lang.english')}
+        onLanguage={() => setLocale((prev) => (prev === 'en' ? 'ur' : 'en'))}
+        onBell={() => setActiveTab('home')}
+        compact={unlocked && activeTab !== 'home'}
+      />
 
       {!unlocked && import.meta.env.DEV && (
         <section className="card">
@@ -622,53 +669,78 @@ export function App() {
         </section>
       ) : (
         <>
-          <nav className="tab-bar no-print" aria-label="Staff sections">
-            <button
-              type="button"
-              className={activeTab === 'chanda' ? 'btn btn-primary' : 'btn'}
-              onClick={() => setActiveTab('chanda')}
-            >
-              {locale === 'ur' ? 'گھرانے اور چندہ' : 'Households & Chanda'}
-            </button>
-            <button
-              type="button"
-              className={activeTab === 'cash' ? 'btn btn-primary' : 'btn'}
-              onClick={() => setActiveTab('cash')}
-            >
-              {locale === 'ur' ? 'نقد گنتی' : 'Cash count'}
-            </button>
-            <button
-              type="button"
-              className={activeTab === 'vouchers' ? 'btn btn-primary' : 'btn'}
-              onClick={() => setActiveTab('vouchers')}
-            >
-              {locale === 'ur' ? 'واؤچرز' : 'Vouchers'}
-            </button>
-            <button
-              type="button"
-              className={activeTab === 'transfers' ? 'btn btn-primary' : 'btn'}
-              onClick={() => setActiveTab('transfers')}
-            >
-              {locale === 'ur' ? 'فنڈ منتقلی' : 'Transfers'}
-            </button>
-            <button
-              type="button"
-              className={activeTab === 'funds' ? 'btn btn-primary' : 'btn'}
-              onClick={() => setActiveTab('funds')}
-            >
-              {locale === 'ur' ? 'فنڈز' : 'Funds'}
-            </button>
-            <button
-              type="button"
-              className={activeTab === 'report' ? 'btn btn-primary' : 'btn'}
-              onClick={() => setActiveTab('report')}
-            >
-              {locale === 'ur' ? 'A4 رپورٹ' : 'A4 Report'}
-            </button>
-          </nav>
+          {VIEWS[GROUP_OF[activeTab]].length > 1 && (
+            <Segmented
+              label={locale === 'ur' ? 'منظر' : 'View'}
+              value={activeTab}
+              onChange={setActiveTab}
+              options={VIEWS[GROUP_OF[activeTab]].map((id) => ({ id, label: viewLabel(id, locale) }))}
+            />
+          )}
 
-          {activeTab === 'chanda' && (
+          {activeTab === 'home' && (
             <>
+              <section className="card card-hero">
+                <p className="eyebrow">{locale === 'ur' ? 'آج' : 'Today'}</p>
+                <p className="big-figure">{formatDateWithHijri(todayIso, locale, settings.hijriAdjustDays)}</p>
+                <p>
+                  {unsent.count > 0
+                    ? locale === 'ur'
+                      ? `${unsent.count} اندراجات بھیجنے کے منتظر ہیں`
+                      : `${unsent.count} entries waiting to send`
+                    : locale === 'ur'
+                      ? 'سب کچھ بھیجا جا چکا ہے'
+                      : 'Everything is sent'}
+                </p>
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleSyncNow}
+                    disabled={unsent.count === 0}
+                  >
+                    <Icon name="send" />
+                    {locale === 'ur' ? 'ابھی بھیجیں' : 'Send now'}
+                  </button>
+                </div>
+                {syncMessage && <p role="status">{syncMessage}</p>}
+              </section>
+
+              <Section title={locale === 'ur' ? 'خدمات' : 'Services'}>
+                <div className="tiles">
+                  <ServiceTile
+                    icon="household"
+                    label={locale === 'ur' ? 'چندہ درج کریں' : 'Record chanda'}
+                    onClick={() => setActiveTab('chanda')}
+                  />
+                  <ServiceTile
+                    icon="cash"
+                    label={locale === 'ur' ? 'نقد گنتی' : 'Cash count'}
+                    onClick={() => setActiveTab('cash')}
+                  />
+                  <ServiceTile
+                    icon="voucher"
+                    label={locale === 'ur' ? 'واؤچر' : 'Voucher'}
+                    onClick={() => setActiveTab('vouchers')}
+                  />
+                  <ServiceTile
+                    icon="transfer"
+                    label={locale === 'ur' ? 'فنڈ منتقلی' : 'Transfer'}
+                    onClick={() => setActiveTab('transfers')}
+                  />
+                  <ServiceTile
+                    icon="funds"
+                    label={locale === 'ur' ? 'فنڈز' : 'Funds'}
+                    onClick={() => setActiveTab('funds')}
+                  />
+                  <ServiceTile
+                    icon="report"
+                    label={locale === 'ur' ? 'ماہانہ رپورٹ' : 'Monthly report'}
+                    onClick={() => setActiveTab('report')}
+                  />
+                </div>
+              </Section>
+
               {session && (
                 <SettingsCard
                   key={`${settings.hijriAdjustDays}-${settings.voucherThresholdPaise}`}
@@ -678,12 +750,10 @@ export function App() {
                 />
               )}
               <section className="card">
-                <h2>Sync queue</h2>
-                <p>Unsent items: {unsent.count}</p>
-                <button type="button" className="btn" onClick={handleSyncNow} disabled={unsent.count === 0}>
-                  Send now
-                </button>
-                {syncMessage && <p role="status">{syncMessage}</p>}
+                <h2>{locale === 'ur' ? 'بھیجنے کی قطار' : 'Sent and waiting'}</h2>
+                <p className="hint">
+                  {lastSynced} {locale === 'ur' ? 'بھیجے جا چکے' : 'sent'}
+                </p>
                 <ul className="queue-list">
                   {items.map((item) => (
                     <li key={item.id} className="queue-item">
@@ -702,18 +772,22 @@ export function App() {
                           Receipt
                         </button>
                       )}
-                      <span className="status-pill">
+                      <StatusChip tone={toneForStatus(item.status)}>
                         {item.status === 'waiting'
                           ? t(locale, 'sync.waiting')
                           : item.status === 'synced'
                             ? t(locale, 'sync.synced')
                             : t(locale, 'sync.needsAttention')}
-                      </span>
+                      </StatusChip>
                     </li>
                   ))}
                 </ul>
               </section>
+            </>
+          )}
 
+          {activeTab === 'chanda' && (
+            <>
               <section className="card">
                 <h2>Add household</h2>
                 <form onSubmit={handleAddHousehold} className="field-group">
@@ -1005,7 +1079,7 @@ export function App() {
                         {v.beneficiaryName ? ` · ${v.beneficiaryName}` : ''}
                         {v.status === 'awaiting_approval' ? ` · needs ${v.requiredApprovals} approval(s)` : ''}
                       </span>
-                      <span className="status-pill">{statusLabel(v.status)}</span>
+                      <StatusChip tone={toneForStatus(v.status)}>{statusLabel(v.status)}</StatusChip>
                       {v.billPhotoRef && hasRight(session?.role ?? '', 'read_beneficiary_names') && (
                         <button type="button" className="btn" onClick={() => handleViewBill(v.billPhotoRef as string)}>
                           View bill
@@ -1147,6 +1221,8 @@ export function App() {
               publicBase={PUBLIC_WEB_BASE_URL}
             />
           )}
+
+          <BottomNav active={GROUP_OF[activeTab]} locale={locale} onSelect={(g) => setActiveTab(VIEWS[g][0])} />
         </>
       )}
     </main>

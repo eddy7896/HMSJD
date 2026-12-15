@@ -2,6 +2,20 @@
   "updatedAt": "2026-12-15",
   "items": [
     {
+      "id": "home",
+      "app": "Staff app",
+      "title": "Home",
+      "note": "Arch and pattern header, today's date with Hijri, Send now, six service tiles, four-item bottom bar (Home, Collect, Spend, Funds) with segmented views inside; English and Urdu",
+      "status": "open-pr",
+      "pr": "#51",
+      "task": "P1-3b",
+      "images": {
+        "en": "screens/v3/home.jpg",
+        "ur": "screens/v3/home-ur.jpg"
+      },
+      "device": "phone"
+    },
+    {
       "id": "sign-in",
       "app": "Staff app",
       "title": "Sign in",
@@ -10,7 +24,7 @@
       "pr": "#24",
       "task": "P1-1",
       "images": {
-        "en": "screens/v2/sign-in.jpg"
+        "en": "screens/v3/sign-in.jpg"
       },
       "device": "phone"
     },
@@ -19,11 +33,11 @@
       "app": "Staff app",
       "title": "Households by lane",
       "note": "Enter and find households, offline",
-      "status": "built",
-      "pr": "#14",
+      "status": "open-pr",
+      "pr": "#14, #51",
       "task": "P1-2b",
       "images": {
-        "en": "screens/v2/households.jpg"
+        "en": "screens/v3/collect.jpg"
       },
       "device": "phone"
     },
@@ -32,11 +46,11 @@
       "app": "Staff app",
       "title": "Record chanda",
       "note": "Pick a household, record a payment offline; after sync the receipt shows the server's number, the mosque's name, the head's name and the Hijri date. The household list is not kept offline yet",
-      "status": "built",
-      "pr": "#14, #20, #35, #39, #45",
+      "status": "open-pr",
+      "pr": "#14, #20, #35, #39, #45, #51",
       "task": "P1-3b",
       "images": {
-        "en": "screens/v2/chanda.jpg"
+        "en": "screens/v3/collect.jpg"
       },
       "device": "phone"
     },
@@ -45,11 +59,11 @@
       "app": "Staff app",
       "title": "Funds and ledger",
       "note": "Fund balances, the ledger, reversals and opening balances; the treasurer proposes, the president approves (online only)",
-      "status": "built",
-      "pr": "#37",
+      "status": "open-pr",
+      "pr": "#37, #51",
       "task": "P1-3a",
       "images": {
-        "en": "screens/v2/balances.jpg"
+        "en": "screens/v3/balances.jpg"
       },
       "device": "phone"
     },
@@ -58,11 +72,11 @@
       "app": "Staff app",
       "title": "Cash count",
       "note": "Denominations, two witnesses with drawn signatures, and a saved-counts history",
-      "status": "built",
-      "pr": "#21, #35",
+      "status": "open-pr",
+      "pr": "#21, #35, #51",
       "task": "P2-1",
       "images": {
-        "en": "screens/v2/cash-count.jpg"
+        "en": "screens/v3/cash-count.jpg"
       },
       "device": "phone"
     },
@@ -71,11 +85,11 @@
       "app": "Staff app",
       "title": "New voucher",
       "note": "Expense with bill photo capture, offline",
-      "status": "built",
-      "pr": "#25, #29",
+      "status": "open-pr",
+      "pr": "#25, #29, #51",
       "task": "P2-4",
       "images": {
-        "en": "screens/v2/voucher.jpg"
+        "en": "screens/v3/voucher.jpg"
       },
       "device": "phone"
     },
@@ -84,11 +98,11 @@
       "app": "Staff app",
       "title": "Approvals",
       "note": "Approve or reject vouchers; voucher detail with approvals, edit and money-returned; transfers have their own tab",
-      "status": "built",
-      "pr": "#25, #27, #35, #45",
+      "status": "open-pr",
+      "pr": "#25, #27, #35, #45, #51",
       "task": "P2-4",
       "images": {
-        "en": "screens/v2/approvals.jpg"
+        "en": "screens/v3/approvals.jpg"
       },
       "device": "phone"
     },
@@ -97,10 +111,12 @@
       "app": "Staff app",
       "title": "Sync status",
       "note": "Waiting count and Send now; items that need attention stay visible",
-      "status": "built",
-      "pr": "#14, #23",
+      "status": "open-pr",
+      "pr": "#14, #23, #51",
       "task": "P1-3b",
-      "images": {},
+      "images": {
+        "en": "screens/v3/home.jpg"
+      },
       "device": "phone"
     },
     {
@@ -108,11 +124,11 @@
       "app": "Staff app",
       "title": "Monthly report",
       "note": "Real monthly totals from the server, QR code to the public page, A4 print with fund names, and the president's approve-and-publish with revisions",
-      "status": "built",
-      "pr": "#20, #38, #42, #45",
+      "status": "open-pr",
+      "pr": "#20, #38, #42, #45, #51",
       "task": "P3-1",
       "images": {
-        "en": "screens/v2/report.jpg"
+        "en": "screens/v3/report.jpg"
       },
       "device": "phone"
     },
@@ -121,12 +137,12 @@
       "app": "Public page",
       "title": "Published month",
       "note": "Approved monthly totals, English and Urdu; Zakat, Sadaqat, Fitr and Imdad show as one Welfare funds line (R-6)",
-      "status": "built",
-      "pr": "#18, #42, #45, #46",
+      "status": "open-pr",
+      "pr": "#18, #42, #45, #46, #51",
       "task": "P3-3",
       "images": {
-        "en": "screens/v2/public-month.jpg",
-        "ur": "screens/v2/public-month-ur.jpg"
+        "en": "screens/v3/public-month.jpg",
+        "ur": "screens/v3/public-month-ur.jpg"
       },
       "device": "phone"
     },
@@ -135,11 +151,11 @@
       "device": "phone",
       "id": "transfers",
       "images": {
-        "en": "screens/v2/transfers.jpg"
+        "en": "screens/v3/transfers.jpg"
       },
       "note": "Create, list and approve fund transfers (two approvals)",
-      "pr": "#27",
-      "status": "built",
+      "pr": "#27, #51",
+      "status": "open-pr",
       "task": "P2-5",
       "title": "Fund transfers"
     },
@@ -148,11 +164,11 @@
       "app": "Staff app",
       "title": "Mosque settings",
       "note": "Voucher two-approval amount and Hijri day adjustment; only the president can change them",
-      "status": "built",
-      "pr": "#35",
+      "status": "open-pr",
+      "pr": "#35, #51",
       "task": "P2-2",
       "images": {
-        "en": "screens/v2/settings.jpg"
+        "en": "screens/v3/home.jpg"
       },
       "device": "phone"
     }
