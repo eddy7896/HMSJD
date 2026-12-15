@@ -38,6 +38,15 @@ export default async function PublicMonthlyReportPage({ params, searchParams }: 
           <h2>
             {result.report.institutionName} — {result.report.yearMonth} (v{result.report.revision})
           </h2>
+          <p>
+            {locale === 'ur' ? 'شائع شدہ: ' : 'Published: '}
+            {result.report.publishedAt.slice(0, 10)}
+            {result.report.revision > 1
+              ? locale === 'ur'
+                ? ` — یہ نظر ثانی شدہ رپورٹ ہے (نظر ثانی ${result.report.revision})۔`
+                : ` — revised report (revision ${result.report.revision}); earlier versions are kept.`
+              : ''}
+          </p>
           <table className="totals-table">
             <thead>
               <tr>

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15T18:00:00Z",
+  "updatedAt": "2026-12-15T20:00:00Z",
   "items": [
     {
       "id": "P0-1",
@@ -311,8 +311,8 @@
       "milestone": "",
       "order": 23,
       "status": "doing",
-      "pct": 60,
-      "pr": "#18",
+      "pct": 80,
+      "pr": "#18, #42",
       "adr": "",
       "owner": ""
     },
