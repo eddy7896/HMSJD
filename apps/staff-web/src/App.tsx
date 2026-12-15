@@ -203,6 +203,7 @@ export function App() {
       institutionId: claimed.institutionId,
       role: claimed.role,
       canApproveVouchers: claimed.canApproveVouchers,
+      institutionName: claimed.institutionName,
     };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     setSession(next);
@@ -268,7 +269,7 @@ export function App() {
   function showReceipt(item: QueueItem) {
     setReceiptPreview(
       buildShareableReceiptText({
-        mosqueName: 'Masjid Noor (Demo)',
+        mosqueName: session?.institutionName || 'Masjid Noor (Demo)',
         householdHead: String(item.payload.localReceiptHeadName ?? 'Household'),
         amountPaise: Number(item.payload.amountPaise),
         fundCode: String(item.payload.fundCode),
@@ -337,7 +338,7 @@ export function App() {
     await persistQueue(queue, pin);
     setReceiptPreview(
       buildShareableReceiptText({
-        mosqueName: 'Masjid Noor (Demo)',
+        mosqueName: session?.institutionName || 'Masjid Noor (Demo)',
         householdHead: headName.trim() || 'Household',
         amountPaise: paise,
         fundCode,

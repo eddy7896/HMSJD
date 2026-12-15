@@ -9,6 +9,7 @@ export interface Session {
   institutionId: string | null;
   role?: string;
   canApproveVouchers?: boolean;
+  institutionName?: string;
 }
 
 export function createDevSession(input: { uid: string; phoneE164: string; isDev: boolean }): Session {
@@ -17,7 +18,7 @@ export function createDevSession(input: { uid: string; phoneE164: string; isDev:
 }
 
 export type ClaimResult =
-  | { ok: true; institutionId: string; role: string; canApproveVouchers?: boolean }
+  | { ok: true; institutionId: string; role: string; canApproveVouchers?: boolean; institutionName?: string }
   | { ok: false; reason: string };
 
 async function callApi(
@@ -43,7 +44,7 @@ async function callApi(
 
 function firstMembership(body: Record<string, unknown>): ClaimResult {
   const list = body.memberships as
-    | Array<{ institutionId?: unknown; role?: unknown; canApproveVouchers?: unknown }>
+    | Array<{ institutionId?: unknown; role?: unknown; canApproveVouchers?: unknown; institutionName?: unknown }>
     | undefined;
   const first = list?.[0];
   if (!first || typeof first.institutionId !== 'string') return { ok: false, reason: 'NO_INVITE' };
@@ -52,6 +53,9 @@ function firstMembership(body: Record<string, unknown>): ClaimResult {
     institutionId: first.institutionId,
     role: String(first.role ?? ''),
     canApproveVouchers: first.canApproveVouchers === true,
+    ...(typeof first.institutionName === 'string' && first.institutionName
+      ? { institutionName: first.institutionName }
+      : {}),
   };
 }
 
@@ -86,5 +90,11 @@ export async function claimInvites(
   );
   if (!r.ok) return r;
   const claimed = firstMembership(r.body);
-  return claimed.ok ? claimed : listMyMemberships(baseUrl, session, fetchImpl);
+  if (!claimed.ok) return listMyMemberships(baseUrl, session, fetchImpl);
+  if (claimed.institutionName) return claimed;
+  // The claim answer carries no mosque name; the receipt needs it, so ask once and keep going without it if that fails.
+  const mine = await listMyMemberships(baseUrl, session, fetchImpl);
+  return mine.ok && mine.institutionId === claimed.institutionId && mine.institutionName
+    ? { ...claimed, institutionName: mine.institutionName }
+    : claimed;
 }
