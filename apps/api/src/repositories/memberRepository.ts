@@ -258,7 +258,7 @@ export class InMemoryMemberStore implements MemberStore {
   async revokeMembership(institutionId: string, appUserId: string): Promise<boolean> {
     const key = `${institutionId}:${appUserId}`;
     const existing = this.memberships.get(key);
-    if (!existing || !existing.active) {
+    if (!existing?.active) {
       return false;
     }
     existing.active = false;

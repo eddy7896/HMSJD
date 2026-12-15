@@ -170,7 +170,7 @@ const CARD_TEXT: Record<
   corrections: {
     icon: 'shield',
     en: (n) => `${n} ${n === 1 ? 'correction waits' : 'corrections wait'} for the president or a vice president`,
-    ur: (n) => `${n} درستی صدر کی منتظر`,
+    ur: (n) => `${n} درستی صدر یا نائب صدر کی منتظر`,
     goEn: 'Review',
     goUr: 'دیکھیں',
   },

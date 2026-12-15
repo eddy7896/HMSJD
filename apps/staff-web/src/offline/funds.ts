@@ -40,7 +40,7 @@ export interface CorrectionView {
   decisionReason: string | null;
 }
 
-/** Entry kinds whose reversal waits for the president (F-4). Mirrors the API; the API decides. */
+/** Entry kinds whose reversal waits for the president or a vice president (F-4). Mirrors the API; the API decides. */
 const NEEDS_PRESIDENT = ['cash_count', 'voucher', 'transfer_in', 'transfer_out'];
 
 export function reversalNeedsPresident(entryKind: string): boolean {

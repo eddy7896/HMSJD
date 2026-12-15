@@ -1,5 +1,5 @@
 /**
- * Monthly report: preview the totals, then the president approves and publishes (SSOT R-1 to R-4).
+ * Monthly report: preview the totals, then the president or a vice president approves and publishes (SSOT R-1 to R-4).
  * The API checks everything (waiting vouchers, waiting corrections, who may publish); this file prepares
  * input and words the answers. Needs the internet (R-2).
  */

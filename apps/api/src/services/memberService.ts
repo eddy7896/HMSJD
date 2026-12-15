@@ -139,7 +139,7 @@ export async function updateInvite(
     throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
   }
   const current = (await store.listInvites(input.institutionId)).find((i) => i.id === input.inviteId);
-  if (!current || current.status !== 'pending') {
+  if (current?.status !== 'pending') {
     throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
   }
   assertNotPresidentInvite(current);
