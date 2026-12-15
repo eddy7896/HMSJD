@@ -3,11 +3,16 @@ import { addPaise, type Paise, toPaise } from '../../domain/money.ts';
 import { appendAuditEvent, withTenantTransaction } from '../../db/tenantTx.ts';
 import {
   FUND_DEFINITIONS,
+  type CorrectionDecision,
+  type CorrectionKind,
+  type CorrectionRequestRecord,
+  type CorrectionStatus,
   type FundCode,
   type FundRecord,
   type IdempotencyRecord,
   type LedgerEntryRecord,
   type LedgerStore,
+  type NewCorrectionRequest,
 } from '../ledgerRepository.ts';
 import type { AuditRecord } from '../memberRepository.ts';
 
@@ -68,6 +73,46 @@ const toEntry = (r: EntryRow): LedgerEntryRecord => ({
   receivedAt: r.received_at.toISOString(),
   receiptNumber: r.receipt_number,
   createdByUserId: r.created_by_user_id,
+});
+
+interface CorrectionRow {
+  id: string;
+  institution_id: string;
+  kind: CorrectionKind;
+  status: CorrectionStatus;
+  fund_id: string | null;
+  amount_paise: string | null;
+  target_entry_id: string | null;
+  reason: string | null;
+  business_date: string | null;
+  requested_by_user_id: string;
+  decided_by_user_id: string | null;
+  decided_at: Date | null;
+  decision_reason: string | null;
+  result_entry_id: string | null;
+  created_at: Date;
+}
+
+const CORRECTION_COLS = `id, institution_id, kind, status, fund_id, amount_paise, target_entry_id, reason,
+  business_date::text AS business_date, requested_by_user_id, decided_by_user_id, decided_at, decision_reason,
+  result_entry_id, created_at`;
+
+const toCorrection = (r: CorrectionRow): CorrectionRequestRecord => ({
+  id: r.id,
+  institutionId: r.institution_id,
+  kind: r.kind,
+  status: r.status,
+  fundId: r.fund_id,
+  amountPaise: r.amount_paise === null ? null : toPaise(Number(r.amount_paise)),
+  targetEntryId: r.target_entry_id,
+  reason: r.reason,
+  businessDate: r.business_date,
+  requestedByUserId: r.requested_by_user_id,
+  decidedByUserId: r.decided_by_user_id,
+  decidedAt: r.decided_at ? r.decided_at.toISOString() : null,
+  decisionReason: r.decision_reason,
+  resultEntryId: r.result_entry_id,
+  createdAt: r.created_at.toISOString(),
 });
 
 async function ensureFundsIn(c: PoolClient, institutionId: string): Promise<void> {
@@ -275,5 +320,94 @@ export class PgLedgerStore implements LedgerStore {
 
   async appendAudit(event: AuditRecord): Promise<void> {
     await appendAuditEvent(this.pool, event);
+  }
+
+  async insertCorrectionRequest(input: NewCorrectionRequest): Promise<CorrectionRequestRecord> {
+    return withTenantTransaction(this.pool, input.institutionId, async (c) => {
+      const { rows } = await c.query<CorrectionRow>(
+        `INSERT INTO correction_request (institution_id, kind, fund_id, amount_paise, target_entry_id, reason,
+           business_date, requested_by_user_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${CORRECTION_COLS}`,
+        [
+          input.institutionId,
+          input.kind,
+          input.fundId,
+          input.amountPaise,
+          input.targetEntryId,
+          input.reason,
+          input.businessDate,
+          input.requestedByUserId,
+        ],
+      );
+      return toCorrection(rows[0]);
+    });
+  }
+
+  async findCorrectionRequest(institutionId: string, id: string): Promise<CorrectionRequestRecord | null> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const { rows } = await c.query<CorrectionRow>(
+        `SELECT ${CORRECTION_COLS} FROM correction_request WHERE institution_id = $1 AND id = $2`,
+        [institutionId, id],
+      );
+      return rows[0] ? toCorrection(rows[0]) : null;
+    });
+  }
+
+  async findPendingCorrection(
+    institutionId: string,
+    kind: CorrectionKind,
+    target: { fundId?: string; entryId?: string },
+  ): Promise<CorrectionRequestRecord | null> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const { rows } = await c.query<CorrectionRow>(
+        kind === 'opening_balance'
+          ? `SELECT ${CORRECTION_COLS} FROM correction_request
+             WHERE institution_id = $1 AND kind = $2 AND status = 'pending' AND fund_id = $3`
+          : `SELECT ${CORRECTION_COLS} FROM correction_request
+             WHERE institution_id = $1 AND kind = $2 AND status = 'pending' AND target_entry_id = $3`,
+        [institutionId, kind, kind === 'opening_balance' ? target.fundId : target.entryId],
+      );
+      return rows[0] ? toCorrection(rows[0]) : null;
+    });
+  }
+
+  async listCorrectionRequests(institutionId: string, status?: CorrectionStatus): Promise<CorrectionRequestRecord[]> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const { rows } = status
+        ? await c.query<CorrectionRow>(
+            `SELECT ${CORRECTION_COLS} FROM correction_request WHERE institution_id = $1 AND status = $2
+             ORDER BY created_at, id`,
+            [institutionId, status],
+          )
+        : await c.query<CorrectionRow>(
+            `SELECT ${CORRECTION_COLS} FROM correction_request WHERE institution_id = $1 ORDER BY created_at, id`,
+            [institutionId],
+          );
+      return rows.map(toCorrection);
+    });
+  }
+
+  async decideCorrectionRequest(
+    institutionId: string,
+    id: string,
+    decision: CorrectionDecision,
+  ): Promise<CorrectionRequestRecord | null> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const { rows } = await c.query<CorrectionRow>(
+        `UPDATE correction_request
+         SET status = $3, decided_by_user_id = $4, decided_at = $5, decision_reason = $6, result_entry_id = $7
+         WHERE institution_id = $1 AND id = $2 AND status = 'pending' RETURNING ${CORRECTION_COLS}`,
+        [
+          institutionId,
+          id,
+          decision.status,
+          decision.decidedByUserId,
+          decision.decidedAt,
+          decision.decisionReason,
+          decision.resultEntryId,
+        ],
+      );
+      return rows[0] ? toCorrection(rows[0]) : null;
+    });
   }
 }

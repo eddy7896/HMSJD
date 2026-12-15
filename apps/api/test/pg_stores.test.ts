@@ -791,3 +791,101 @@ test('P1/P2 completion on PostgreSQL: settings, voucher revision, money returned
     await app.close();
   }
 });
+
+test('F-4 / F-10 on PostgreSQL: opening balance and cash count reversal wait for the president, then apply once', {
+  skip,
+}, async () => {
+  const { inst } = await mosque('Corrections Mosque', 'pres-corr', '+15551150001');
+  const treasUser = await stores.memberStore.upsertUser('treas-corr', '+15551150002');
+  await stores.memberStore.upsertMembership({
+    institutionId: inst.id,
+    appUserId: treasUser.id,
+    role: 'treasurer',
+    canApproveVouchers: false,
+  });
+  const h = (uid: string, extra: Record<string, string> = {}) => ({
+    authorization: `Bearer test:${uid}`,
+    'x-institution-id': inst.id,
+    ...extra,
+  });
+  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  try {
+    const proposed = await app.inject({
+      method: 'POST',
+      url: '/api/v1/funds/general/opening-balance',
+      headers: h('treas-corr'),
+      payload: { openingBalancePaise: 700_000 },
+    });
+    assert.equal(proposed.statusCode, 202, proposed.body);
+    const general = await stores.ledgerStore.findFundByCode(inst.id, 'general');
+    assert.equal(general?.openingBalanceSetAt, null, 'not applied while waiting');
+    const dup = await app.inject({
+      method: 'POST',
+      url: '/api/v1/funds/general/opening-balance',
+      headers: h('treas-corr'),
+      payload: { openingBalancePaise: 1 },
+    });
+    assert.equal(dup.statusCode, 409);
+    const denied = await app.inject({
+      method: 'POST',
+      url: `/api/v1/ledger/corrections/${proposed.json().request.id}/decision`,
+      headers: h('treas-corr'),
+      payload: { decision: 'approved' },
+    });
+    assert.equal(denied.statusCode, 403);
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/api/v1/ledger/corrections/${proposed.json().request.id}/decision`,
+      headers: h('pres-corr'),
+      payload: { decision: 'approved' },
+    });
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal(await stores.ledgerStore.getFundBalance(inst.id, general?.id ?? ''), 700_000);
+
+    const cash = await app.inject({
+      method: 'POST',
+      url: '/api/v1/ledger/entries',
+      headers: h('treas-corr', { 'idempotency-key': 'corr-cash' }),
+      payload: { fundCode: 'general', entryKind: 'cash_count', amountPaise: 100_000, businessDate: '2026-12-12' },
+    });
+    const entryId = cash.json().entry.id;
+    const ask = await app.inject({
+      method: 'POST',
+      url: `/api/v1/ledger/entries/${entryId}/reverse`,
+      headers: h('treas-corr', { 'idempotency-key': 'corr-rev' }),
+      payload: { reason: 'Counted twice', businessDate: '2026-12-12' },
+    });
+    assert.equal(ask.statusCode, 202, ask.body);
+    assert.equal(await stores.ledgerStore.getFundBalance(inst.id, general?.id ?? ''), 800_000);
+    const approve = await app.inject({
+      method: 'POST',
+      url: `/api/v1/ledger/corrections/${ask.json().request.id}/decision`,
+      headers: h('pres-corr'),
+      payload: { decision: 'approved' },
+    });
+    assert.equal(approve.statusCode, 200, approve.body);
+    assert.equal(await stores.ledgerStore.getFundBalance(inst.id, general?.id ?? ''), 700_000);
+    const again = await app.inject({
+      method: 'POST',
+      url: `/api/v1/ledger/corrections/${ask.json().request.id}/decision`,
+      headers: h('pres-corr'),
+      payload: { decision: 'approved' },
+    });
+    assert.equal(again.statusCode, 409);
+    const reversals = (await stores.ledgerStore.listLedgerEntries(inst.id)).filter(
+      (e) => e.reversesEntryId === entryId,
+    );
+    assert.equal(reversals.length, 1, 'reversed once');
+
+    // Another mosque's president sees none of it.
+    const { inst: other } = await mosque('Other Corr Mosque', 'pres-other', '+15551150003');
+    const theirs = await app.inject({
+      method: 'GET',
+      url: '/api/v1/ledger/corrections',
+      headers: { authorization: 'Bearer test:pres-other', 'x-institution-id': other.id },
+    });
+    assert.equal(theirs.json().corrections.length, 0);
+  } finally {
+    await app.close();
+  }
+});

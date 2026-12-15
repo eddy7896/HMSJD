@@ -6,7 +6,7 @@ import { InMemoryLedgerStore } from '../src/repositories/ledgerRepository.ts';
 const MOSQUE_A = '11111111-1111-4111-8111-111111111111';
 const HOUSEHOLD_1 = '33333333-3333-4333-8333-333333333333';
 
-test('E-FIN / E-RBAC / E-AUD: opening balance once, idempotent chanda, negative balance guard, reversal once, committee redaction', async () => {
+test('E-FIN / E-RBAC / E-AUD: opening balance proposed, idempotent chanda, negative balance guard, reversal once, committee redaction', async () => {
   const ledgerStore = new InMemoryLedgerStore();
   const app = await buildApp({
     nodeEnv: 'test',
@@ -46,14 +46,14 @@ test('E-FIN / E-RBAC / E-AUD: opening balance once, idempotent chanda, negative 
     assert.equal(fundsRes.statusCode, 200);
     assert.equal(fundsRes.json().funds.length, 7);
 
-    // 2. Opening balance set once, second attempt rejected with 409
+    // 2. Opening balance is proposed; a second open proposal for the same fund is refused with 409
     const open1 = await app.inject({
       method: 'POST',
       url: '/api/v1/funds/zakat/opening-balance',
       headers: { authorization: 'Bearer test:treas-a', 'x-institution-id': MOSQUE_A },
       payload: { openingBalancePaise: 100000 },
     });
-    assert.equal(open1.statusCode, 200);
+    assert.equal(open1.statusCode, 202, 'proposed only; the president approves it (F-10)');
 
     const open2 = await app.inject({
       method: 'POST',
