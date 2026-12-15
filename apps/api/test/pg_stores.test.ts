@@ -167,6 +167,45 @@ test('P5-1: invites are claimed by phone, "my mosques" lists only mine, revoke w
   assert.deepEqual(await s.listActiveMembershipsForUser(uid), []);
 });
 
+test('invites: edit and cancel only while pending and only inside the mosque; counts and member lookup', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const a = await s.createInstitution('Edit Mosque A');
+  const b = await s.createInstitution('Edit Mosque B');
+  const admin = await s.upsertUser(`admin-${randomUUID()}`, null);
+  const phone = `+1556${Math.floor(1000000 + Math.random() * 8999999)}`;
+  const mk = (institutionId: string, p: string, role: 'treasurer' | 'vice_president') =>
+    s.createInvite({ institutionId, phoneE164: p, role, canApproveVouchers: false, invitedByUserId: admin.id });
+  const invite = await mk(a.id, phone, 'treasurer');
+
+  assert.equal(await s.updateInvite(invite.id, b.id, { role: 'committee' }), null);
+  assert.equal(await s.cancelInvite(invite.id, b.id), false);
+  const edited = await s.updateInvite(invite.id, a.id, { role: 'vice_president', canApproveVouchers: false });
+  assert.equal(edited?.role, 'vice_president');
+  assert.equal(await s.countVicePresidents(a.id), 1);
+  assert.equal(await s.countVicePresidents(a.id, invite.id), 0);
+
+  assert.equal(await s.hasActiveMemberWithPhone(a.id, phone), false);
+  assert.equal(await s.cancelInvite(invite.id, a.id), true);
+  assert.equal(await s.cancelInvite(invite.id, a.id), false);
+  assert.equal(await s.updateInvite(invite.id, a.id, { role: 'treasurer' }), null);
+  assert.equal(await s.countVicePresidents(a.id), 0);
+  assert.deepEqual(await s.findPendingInvitesByPhone(phone), []);
+  assert.equal((await s.listInvites(a.id))[0].status, 'cancelled');
+
+  const user = await s.upsertUser(`u-${randomUUID()}`, phone);
+  await s.upsertMembership({
+    institutionId: a.id,
+    appUserId: user.id,
+    role: 'vice_president',
+    canApproveVouchers: false,
+  });
+  assert.equal(await s.hasActiveMemberWithPhone(a.id, phone), true);
+  assert.equal(await s.hasActiveMemberWithPhone(b.id, phone), false);
+  assert.equal(await s.countVicePresidents(a.id), 1);
+});
+
 test('P5-1 / E-FIN, E-SYNC: ledger is append-only, receipts count per month, a repeated event records once', {
   skip,
 }, async () => {

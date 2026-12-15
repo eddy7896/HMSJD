@@ -203,6 +203,56 @@ export class PgMemberStore implements MemberStore {
     });
   }
 
+  async updateInvite(
+    id: string,
+    institutionId: string,
+    patch: { role?: StaffRole; canApproveVouchers?: boolean },
+  ): Promise<InviteRecord | null> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const { rows } = await c.query<InviteRow>(
+        `UPDATE member_invite
+         SET role = COALESCE($3, role), can_approve_vouchers = COALESCE($4, can_approve_vouchers)
+         WHERE id = $1 AND institution_id = $2 AND status = 'pending'
+         RETURNING ${INVITE_COLS}`,
+        [id, institutionId, patch.role ?? null, patch.canApproveVouchers ?? null],
+      );
+      return rows[0] ? toInvite(rows[0]) : null;
+    });
+  }
+
+  async cancelInvite(id: string, institutionId: string): Promise<boolean> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const res = await c.query(
+        `UPDATE member_invite SET status = 'cancelled' WHERE id = $1 AND institution_id = $2 AND status = 'pending'`,
+        [id, institutionId],
+      );
+      return (res.rowCount ?? 0) > 0;
+    });
+  }
+
+  async hasActiveMemberWithPhone(institutionId: string, phoneE164: string): Promise<boolean> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const { rowCount } = await c.query(
+        `SELECT 1 FROM membership m JOIN app_user u ON u.id = m.app_user_id
+         WHERE m.institution_id = $1 AND m.active = true AND u.phone_e164 = $2 LIMIT 1`,
+        [institutionId, phoneE164],
+      );
+      return (rowCount ?? 0) > 0;
+    });
+  }
+
+  async countVicePresidents(institutionId: string, exceptInviteId?: string): Promise<number> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      const { rows } = await c.query<{ n: string }>(
+        `SELECT (SELECT count(*) FROM membership WHERE institution_id = $1 AND active = true AND role = 'vice_president')
+              + (SELECT count(*) FROM member_invite WHERE institution_id = $1 AND status = 'pending'
+                   AND role = 'vice_president' AND ($2::uuid IS NULL OR id <> $2::uuid)) AS n`,
+        [institutionId, exceptInviteId ?? null],
+      );
+      return Number(rows[0].n);
+    });
+  }
+
   async listInvites(institutionId: string): Promise<InviteRecord[]> {
     return withTenantTransaction(this.pool, institutionId, async (c) => {
       const { rows } = await c.query<InviteRow>(

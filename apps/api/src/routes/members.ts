@@ -2,7 +2,14 @@ import { createErrorEnvelope } from '@hmsjd/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { MemberStore, StaffRole } from '../repositories/memberRepository.ts';
 import { registerMasjid } from '../services/registrationService.ts';
-import { claimInvitesOnSignIn, inviteMember, revokeMember, ServiceError } from '../services/memberService.ts';
+import {
+  cancelInvite,
+  claimInvitesOnSignIn,
+  inviteMember,
+  revokeMember,
+  ServiceError,
+  updateInvite,
+} from '../services/memberService.ts';
 
 interface InviteBody {
   phoneE164?: string;
@@ -93,6 +100,63 @@ export async function registerMemberRoutes(app: FastifyInstance, store: MemberSt
           canApproveVouchers: body.canApproveVouchers,
         });
         return reply.code(201).send({ invite });
+      } catch (error) {
+        if (error instanceof ServiceError) {
+          return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.patch<{ Params: { id: string }; Body: InviteBody }>(
+    '/api/v1/members/invites/:id',
+    { config: { right: 'manage_members' } },
+    async (request, reply) => {
+      const auth = request.authContext;
+      if (!auth) {
+        return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
+      }
+      const body = request.body ?? {};
+      if (
+        (body.role !== undefined && typeof body.role !== 'string') ||
+        (body.canApproveVouchers !== undefined && typeof body.canApproveVouchers !== 'boolean')
+      ) {
+        return reply.code(400).send(createErrorEnvelope('VALIDATION_FAILED', request.id));
+      }
+      try {
+        const invite = await updateInvite(store, {
+          institutionId: auth.membership.institutionId,
+          actorUserId: auth.membership.appUserId,
+          inviteId: request.params.id,
+          role: body.role,
+          canApproveVouchers: body.canApproveVouchers,
+        });
+        return { invite };
+      } catch (error) {
+        if (error instanceof ServiceError) {
+          return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/v1/members/invites/:id',
+    { config: { right: 'manage_members' } },
+    async (request, reply) => {
+      const auth = request.authContext;
+      if (!auth) {
+        return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
+      }
+      try {
+        await cancelInvite(store, {
+          institutionId: auth.membership.institutionId,
+          actorUserId: auth.membership.appUserId,
+          inviteId: request.params.id,
+        });
+        return { cancelled: true };
       } catch (error) {
         if (error instanceof ServiceError) {
           return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));

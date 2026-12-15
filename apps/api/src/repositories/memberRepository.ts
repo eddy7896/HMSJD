@@ -28,7 +28,7 @@ export interface InviteRecord {
   role: StaffRole;
   canApproveVouchers: boolean;
   invitedByUserId: string | null;
-  status: 'pending' | 'accepted' | 'revoked';
+  status: 'pending' | 'accepted' | 'revoked' | 'cancelled';
   acceptedByUserId: string | null;
 }
 
@@ -67,6 +67,18 @@ export interface MemberStore {
   listActiveMembershipsForUser(firebaseUid: string): Promise<Array<MembershipRecord & { institutionName: string }>>;
   listInvites(institutionId: string): Promise<InviteRecord[]>;
   revokeMembership(institutionId: string, appUserId: string): Promise<boolean>;
+  /** Changes a still-pending invite of this mosque; null when it is not pending here. */
+  updateInvite(
+    id: string,
+    institutionId: string,
+    patch: { role?: StaffRole; canApproveVouchers?: boolean },
+  ): Promise<InviteRecord | null>;
+  /** Cancels a still-pending invite of this mosque; false when it is not pending here. */
+  cancelInvite(id: string, institutionId: string): Promise<boolean>;
+  /** True when a person with this verified phone holds an active membership in this mosque. */
+  hasActiveMemberWithPhone(institutionId: string, phoneE164: string): Promise<boolean>;
+  /** Active vice presidents plus pending vice president invites, leaving out one invite (an edit). */
+  countVicePresidents(institutionId: string, exceptInviteId?: string): Promise<number>;
   appendAudit(event: AuditRecord): Promise<void>;
   /**
    * Registers a new mosque as `pending` with the caller as its president, in one transaction.
@@ -202,6 +214,52 @@ export class InMemoryMemberStore implements MemberStore {
     }
     existing.active = false;
     return true;
+  }
+
+  async updateInvite(
+    id: string,
+    institutionId: string,
+    patch: { role?: StaffRole; canApproveVouchers?: boolean },
+  ): Promise<InviteRecord | null> {
+    const invite = this.invites.get(id);
+    if (!invite || invite.institutionId !== institutionId || invite.status !== 'pending') {
+      return null;
+    }
+    if (patch.role !== undefined) invite.role = patch.role;
+    if (patch.canApproveVouchers !== undefined) invite.canApproveVouchers = patch.canApproveVouchers;
+    return invite;
+  }
+
+  async cancelInvite(id: string, institutionId: string): Promise<boolean> {
+    const invite = this.invites.get(id);
+    if (!invite || invite.institutionId !== institutionId || invite.status !== 'pending') {
+      return false;
+    }
+    invite.status = 'cancelled';
+    return true;
+  }
+
+  async hasActiveMemberWithPhone(institutionId: string, phoneE164: string): Promise<boolean> {
+    for (const m of this.memberships.values()) {
+      if (m.institutionId !== institutionId || !m.active) continue;
+      const user = [...this.usersByUid.values()].find((u) => u.id === m.appUserId);
+      if (user?.phoneE164 === phoneE164) return true;
+    }
+    return false;
+  }
+
+  async countVicePresidents(institutionId: string, exceptInviteId?: string): Promise<number> {
+    const members = [...this.memberships.values()].filter(
+      (m) => m.institutionId === institutionId && m.active && m.role === 'vice_president',
+    ).length;
+    const invites = [...this.invites.values()].filter(
+      (i) =>
+        i.institutionId === institutionId &&
+        i.status === 'pending' &&
+        i.role === 'vice_president' &&
+        i.id !== exceptInviteId,
+    ).length;
+    return members + invites;
   }
 
   async appendAudit(event: AuditRecord): Promise<void> {

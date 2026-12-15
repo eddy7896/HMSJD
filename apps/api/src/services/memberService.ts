@@ -3,6 +3,7 @@ import type { InstitutionRecord, InviteRecord, MemberStore, StaffRole } from '..
 import { ServiceError } from './serviceError.ts';
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_STAFF_ROLES = new Set<StaffRole>(['treasurer', 'president', 'vice_president', 'committee']);
 
 export { ServiceError };
@@ -69,11 +70,21 @@ export async function inviteMember(
   if (!ALLOWED_STAFF_ROLES.has(input.role)) {
     throw new ServiceError('INVALID_ROLE', 400, 'Role must be treasurer, president, vice president, or committee');
   }
+  if (input.role === 'president') {
+    throw new ServiceError('ROLE_NOT_ALLOWED', 400, 'A mosque has exactly one president');
+  }
   const phone = assertE164(input.phoneE164);
 
+  if (await store.hasActiveMemberWithPhone(input.institutionId, phone)) {
+    throw new ServiceError('ALREADY_MEMBER', 409, 'This person is already a member of this mosque');
+  }
   const existing = await store.findPendingInvite(input.institutionId, phone);
   if (existing) {
     throw new ServiceError('INVITE_EXISTS', 409, 'A pending invite already exists for this phone number');
+  }
+
+  if (input.role === 'vice_president') {
+    await assertVicePresidentRoom(store, input.institutionId);
   }
 
   const canApprove = input.role === 'committee' ? Boolean(input.canApproveVouchers) : false;
@@ -95,6 +106,84 @@ export async function inviteMember(
   });
 
   return invite;
+}
+
+async function assertVicePresidentRoom(store: MemberStore, institutionId: string, exceptInviteId?: string) {
+  if ((await store.countVicePresidents(institutionId, exceptInviteId)) >= 2) {
+    throw new ServiceError('VICE_PRESIDENT_LIMIT', 409, 'A mosque can have at most two vice presidents');
+  }
+}
+
+/**
+ * President edits a still-pending invite: its role and voucher approval flag.
+ */
+export async function updateInvite(
+  store: MemberStore,
+  input: {
+    institutionId: string;
+    actorUserId: string;
+    inviteId: string;
+    role?: StaffRole;
+    canApproveVouchers?: boolean;
+  },
+): Promise<InviteRecord> {
+  if (input.role !== undefined) {
+    if (input.role === 'president') {
+      throw new ServiceError('ROLE_NOT_ALLOWED', 400, 'A mosque has exactly one president');
+    }
+    if (!ALLOWED_STAFF_ROLES.has(input.role)) {
+      throw new ServiceError('INVALID_ROLE', 400, 'Role must be treasurer, vice president, or committee');
+    }
+  }
+  if (!UUID_RE.test(input.inviteId)) {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  const current = (await store.listInvites(input.institutionId)).find((i) => i.id === input.inviteId);
+  if (!current || current.status !== 'pending') {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  const role = input.role ?? current.role;
+  if (role === 'vice_president') {
+    await assertVicePresidentRoom(store, input.institutionId, current.id);
+  }
+  const canApproveVouchers = role === 'committee' ? (input.canApproveVouchers ?? current.canApproveVouchers) : false;
+  const updated = await store.updateInvite(input.inviteId, input.institutionId, { role, canApproveVouchers });
+  if (!updated) {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  await store.appendAudit({
+    institutionId: input.institutionId,
+    actorUserId: input.actorUserId,
+    action: 'invite.update',
+    entityType: 'member_invite',
+    entityId: updated.id,
+    metadata: { role: updated.role, canApproveVouchers: updated.canApproveVouchers },
+  });
+  return updated;
+}
+
+/**
+ * President cancels a still-pending invite; it can no longer be claimed.
+ */
+export async function cancelInvite(
+  store: MemberStore,
+  input: { institutionId: string; actorUserId: string; inviteId: string },
+): Promise<void> {
+  if (!UUID_RE.test(input.inviteId)) {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  const cancelled = await store.cancelInvite(input.inviteId, input.institutionId);
+  if (!cancelled) {
+    throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
+  }
+  await store.appendAudit({
+    institutionId: input.institutionId,
+    actorUserId: input.actorUserId,
+    action: 'invite.cancel',
+    entityType: 'member_invite',
+    entityId: input.inviteId,
+    metadata: {},
+  });
 }
 
 /**
