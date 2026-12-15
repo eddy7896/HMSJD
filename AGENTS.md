@@ -30,6 +30,7 @@ Session state: `documentation/bootstrap_state.json` (until the bootstrap ends) a
 | Drift check, spec evals, golden set, CI, local push guard (`tools`, `evals`, `.github`) | |
 | API PostgreSQL stores, migration runner (`npm run migrate`), each writing request is one transaction (P5-1, P5-2); run on a local Postgres only | Postgres on a server; Firebase sign-in connected |
 | Opening balances and reversals of cash counts, vouchers and transfers wait for the president (F-4, F-10), with a Funds tab in staff-web showing balances, the ledger and these approvals | |
+| Report tab with real monthly totals and president approve-and-publish; the API blocks publishing while vouchers or corrections wait (R-3) | |
 | Per-mosque settings (voucher threshold, Hijri ±1 day), voucher revise and money-returned, cash count history with witness signatures (P1-3c, P2-1, P2-2 done; [ADR-0021](documentation/decisions/ADR-0021-bill-photo-access.md)) | |
 | [Design system](documentation/design-system/design-system.md) 0.1.1 (boards approved) and its check | Flutter theme from the design tokens |
 | pnpm workspace file, Biome format and lint, version check (ADR-0018) | |

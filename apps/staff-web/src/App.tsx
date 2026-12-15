@@ -1,7 +1,7 @@
 import { hasRight } from '@hmsjd/permissions';
 import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
 import { useEffect, useMemo, useState } from 'react';
-import { A4ReportPrintView, type PrintableFundRow } from './components/A4ReportPrintView.tsx';
+import { ReportPanel } from './components/ReportPanel.tsx';
 import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
 import {
   buildCashCountPayload,
@@ -540,23 +540,6 @@ export function App() {
   }
 
   const unsent = queue.getUnsentSummary(accountUid, institutionId);
-  const sampleReportRows: PrintableFundRow[] = [
-    {
-      fundCode: 'general',
-      openingPaise: 1_000_000,
-      totalInPaise: 500_000,
-      totalOutPaise: 200_000,
-      closingPaise: 1_300_000,
-    },
-    {
-      fundCode: 'zakat',
-      openingPaise: 2_500_000,
-      totalInPaise: 1_000_000,
-      totalOutPaise: 600_000,
-      closingPaise: 2_900_000,
-    },
-  ];
-
   return (
     <main className="app-shell" dir={direction}>
       <header className="app-header no-print">
@@ -1112,14 +1095,7 @@ export function App() {
           {activeTab === 'funds' && <FundsPanel session={session} baseUrl={API_BASE_URL} today={todayIso} />}
 
           {activeTab === 'report' && (
-            <A4ReportPrintView
-              locale={locale}
-              mosqueName={locale === 'ur' ? 'مسجد نور (ڈیمو)' : 'Masjid Noor (Demo)'}
-              yearMonth={todayIso.slice(0, 7)}
-              revision={1}
-              generatedDate={todayIso}
-              rows={sampleReportRows}
-            />
+            <ReportPanel session={session} baseUrl={API_BASE_URL} locale={locale} today={todayIso} />
           )}
         </>
       )}
