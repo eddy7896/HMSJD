@@ -1,19 +1,11 @@
 import type { MembershipRecord } from '../plugins/authGuard.ts';
 import type { InstitutionRecord, InviteRecord, MemberStore, StaffRole } from '../repositories/memberRepository.ts';
+import { ServiceError } from './serviceError.ts';
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
 const ALLOWED_STAFF_ROLES = new Set<StaffRole>(['treasurer', 'president', 'vice_president', 'committee']);
 
-export class ServiceError extends Error {
-  readonly code: string;
-  readonly statusCode: number;
-
-  constructor(code: string, statusCode: number, message: string) {
-    super(message);
-    this.code = code;
-    this.statusCode = statusCode;
-  }
-}
+export { ServiceError };
 
 /**
  * Validates an E.164 phone number string.

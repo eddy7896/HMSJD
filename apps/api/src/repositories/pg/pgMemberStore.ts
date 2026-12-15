@@ -1,14 +1,24 @@
 import type { Pool } from 'pg';
-import { appendAuditEvent, queryAmbient, withCallerTransaction, withTenantTransaction } from '../../db/tenantTx.ts';
+import {
+  appendAuditEvent,
+  queryAmbient,
+  withCallerTransaction,
+  withTenantTransaction,
+  writeAuditEvent,
+} from '../../db/tenantTx.ts';
 import type { MembershipRecord } from '../../plugins/authGuard.ts';
 import type {
   AppUserRecord,
   AuditRecord,
   InstitutionRecord,
   InviteRecord,
+  InstitutionStatus,
   MemberStore,
+  RegisterInstitutionInput,
   StaffRole,
 } from '../memberRepository.ts';
+import { alreadyMemberError, invitePendingError } from '../memberRepository.ts';
+import { ServiceError } from '../../services/serviceError.ts';
 
 interface InviteRow {
   id: string;
@@ -66,7 +76,7 @@ export class PgMemberStore implements MemberStore {
       'INSERT INTO institution (name, admin_unit_id) VALUES ($1, $2) RETURNING id',
       [name, adminUnitId],
     );
-    return { id: rows[0].id, name, adminUnitId };
+    return { id: rows[0].id, name, adminUnitId, status: 'verified', statusReason: null };
   }
 
   async upsertUser(firebaseUid: string, phoneE164: string | null): Promise<AppUserRecord> {
@@ -216,5 +226,118 @@ export class PgMemberStore implements MemberStore {
 
   async appendAudit(event: AuditRecord): Promise<void> {
     await appendAuditEvent(this.pool, event);
+  }
+
+  async registerInstitution(
+    input: RegisterInstitutionInput,
+  ): Promise<{ institution: InstitutionRecord; membership: MembershipRecord }> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.firebase_uid', $1, true), set_config('app.phone_e164', $2, true)`, [
+        input.firebaseUid,
+        input.phoneE164,
+      ]);
+      const user = await client.query<{ id: string }>(
+        `INSERT INTO app_user (firebase_uid, phone_e164) VALUES ($1, $2)
+         ON CONFLICT (firebase_uid) DO UPDATE SET phone_e164 = COALESCE(app_user.phone_e164, EXCLUDED.phone_e164)
+         RETURNING id`,
+        [input.firebaseUid, input.phoneE164],
+      );
+      const userId = user.rows[0].id;
+      const active = await client.query('SELECT 1 FROM membership WHERE app_user_id = $1 AND active = true LIMIT 1', [
+        userId,
+      ]);
+      if ((active.rowCount ?? 0) > 0) {
+        throw alreadyMemberError();
+      }
+      const invites = await client.query(
+        `SELECT 1 FROM member_invite WHERE phone_e164 = $1 AND status = 'pending' LIMIT 1`,
+        [input.phoneE164],
+      );
+      if ((invites.rowCount ?? 0) > 0) {
+        throw invitePendingError();
+      }
+      const inst = await client.query<{ id: string }>(
+        `INSERT INTO institution (name, town, status, registered_by_user_id)
+         VALUES ($1, $2, 'pending', $3) RETURNING id`,
+        [input.name, input.town, userId],
+      );
+      const institutionId = inst.rows[0].id;
+      await client.query(`SELECT set_config('app.institution_id', $1, true)`, [institutionId]);
+      const m = await client.query<MembershipRow>(
+        `INSERT INTO membership (institution_id, app_user_id, role, can_approve_vouchers, active)
+         VALUES ($1, $2, 'president', true, true) RETURNING ${MEMBERSHIP_COLS}`,
+        [institutionId, userId],
+      );
+      await writeAuditEvent(client, {
+        institutionId,
+        actorUserId: userId,
+        action: 'institution.register',
+        entityType: 'institution',
+        entityId: institutionId,
+        metadata: { town: input.town },
+      });
+      await client.query('COMMIT');
+      return {
+        institution: {
+          id: institutionId,
+          name: input.name,
+          adminUnitId: null,
+          status: 'pending',
+          statusReason: null,
+        },
+        membership: toMembership(m.rows[0]),
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async setInstitutionStatus(
+    id: string,
+    status: 'verified' | 'rejected',
+    reason: string | null,
+    actorUid: string,
+  ): Promise<void> {
+    await withTenantTransaction(this.pool, id, async (c) => {
+      const actor = await c.query<{ id: string }>('SELECT id FROM app_user WHERE firebase_uid = $1', [actorUid]);
+      if (!actor.rows[0]) {
+        throw new ServiceError('USER_NOT_FOUND', 404, 'Actor not found.');
+      }
+      const res = await c.query('UPDATE institution SET status = $2, status_reason = $3 WHERE id = $1', [
+        id,
+        status,
+        reason,
+      ]);
+      if ((res.rowCount ?? 0) === 0) {
+        throw new ServiceError('INSTITUTION_NOT_FOUND', 404, 'Mosque not found.');
+      }
+      await writeAuditEvent(c, {
+        institutionId: id,
+        actorUserId: actor.rows[0].id,
+        action: status === 'verified' ? 'institution.verify' : 'institution.reject',
+        entityType: 'institution',
+        entityId: id,
+        metadata: { reason },
+      });
+    });
+  }
+
+  async findInstitution(id: string): Promise<InstitutionRecord | null> {
+    const { rows } = await queryAmbient<{
+      id: string;
+      name: string;
+      admin_unit_id: string | null;
+      status: InstitutionStatus;
+      status_reason: string | null;
+    }>(this.pool, 'SELECT id, name, admin_unit_id, status, status_reason FROM institution WHERE id = $1', [id]);
+    const r = rows[0];
+    return r
+      ? { id: r.id, name: r.name, adminUnitId: r.admin_unit_id, status: r.status, statusReason: r.status_reason }
+      : null;
   }
 }

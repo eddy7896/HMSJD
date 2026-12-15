@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { Role } from '@hmsjd/permissions';
 import type { MembershipRecord } from '../plugins/authGuard.ts';
+import { ServiceError } from '../services/serviceError.ts';
 
 export type StaffRole = Extract<Role, 'treasurer' | 'president' | 'vice_president' | 'committee'>;
+
+export type InstitutionStatus = 'pending' | 'verified' | 'rejected';
 
 export interface InstitutionRecord {
   id: string;
   name: string;
   adminUnitId: string | null;
+  status: InstitutionStatus;
+  statusReason: string | null;
 }
 
 export interface AppUserRecord {
@@ -36,6 +41,13 @@ export interface AuditRecord {
   metadata: Record<string, unknown>;
 }
 
+export interface RegisterInstitutionInput {
+  name: string;
+  town: string;
+  firebaseUid: string;
+  phoneE164: string;
+}
+
 export interface MemberStore {
   createInstitution(name: string, adminUnitId?: string | null): Promise<InstitutionRecord>;
   upsertUser(firebaseUid: string, phoneE164: string | null): Promise<AppUserRecord>;
@@ -56,7 +68,26 @@ export interface MemberStore {
   listInvites(institutionId: string): Promise<InviteRecord[]>;
   revokeMembership(institutionId: string, appUserId: string): Promise<boolean>;
   appendAudit(event: AuditRecord): Promise<void>;
+  /**
+   * Registers a new mosque as `pending` with the caller as its president, in one transaction.
+   * Throws ServiceError ALREADY_MEMBER or INVITE_PENDING (409).
+   */
+  registerInstitution(
+    input: RegisterInstitutionInput,
+  ): Promise<{ institution: InstitutionRecord; membership: MembershipRecord }>;
+  setInstitutionStatus(
+    id: string,
+    status: 'verified' | 'rejected',
+    reason: string | null,
+    actorUid: string,
+  ): Promise<void>;
+  findInstitution(id: string): Promise<InstitutionRecord | null>;
 }
+
+export const alreadyMemberError = () =>
+  new ServiceError('ALREADY_MEMBER', 409, 'This person already belongs to a mosque.');
+export const invitePendingError = () =>
+  new ServiceError('INVITE_PENDING', 409, 'An invitation is waiting for this phone number.');
 
 /**
  * In-memory MemberStore for isolated unit and route tests without PostgreSQL.
@@ -69,7 +100,7 @@ export class InMemoryMemberStore implements MemberStore {
   readonly audits: AuditRecord[] = [];
 
   async createInstitution(name: string, adminUnitId: string | null = null): Promise<InstitutionRecord> {
-    const record: InstitutionRecord = { id: randomUUID(), name, adminUnitId };
+    const record: InstitutionRecord = { id: randomUUID(), name, adminUnitId, status: 'verified', statusReason: null };
     this.institutions.set(record.id, record);
     return record;
   }
@@ -175,5 +206,67 @@ export class InMemoryMemberStore implements MemberStore {
 
   async appendAudit(event: AuditRecord): Promise<void> {
     this.audits.push(event);
+  }
+
+  async registerInstitution(
+    input: RegisterInstitutionInput,
+  ): Promise<{ institution: InstitutionRecord; membership: MembershipRecord }> {
+    const existing = this.usersByUid.get(input.firebaseUid);
+    if (existing && [...this.memberships.values()].some((m) => m.appUserId === existing.id && m.active)) {
+      throw alreadyMemberError();
+    }
+    if ((await this.findPendingInvitesByPhone(input.phoneE164)).length > 0) {
+      throw invitePendingError();
+    }
+    const user = await this.upsertUser(input.firebaseUid, input.phoneE164);
+    const institution: InstitutionRecord = {
+      id: randomUUID(),
+      name: input.name,
+      adminUnitId: null,
+      status: 'pending',
+      statusReason: null,
+    };
+    this.institutions.set(institution.id, institution);
+    const membership = await this.upsertMembership({
+      institutionId: institution.id,
+      appUserId: user.id,
+      role: 'president',
+      canApproveVouchers: true,
+    });
+    await this.appendAudit({
+      institutionId: institution.id,
+      actorUserId: user.id,
+      action: 'institution.register',
+      entityType: 'institution',
+      entityId: institution.id,
+      metadata: { town: input.town },
+    });
+    return { institution, membership };
+  }
+
+  async setInstitutionStatus(
+    id: string,
+    status: 'verified' | 'rejected',
+    reason: string | null,
+    actorUid: string,
+  ): Promise<void> {
+    const inst = this.institutions.get(id);
+    if (!inst) {
+      throw new ServiceError('INSTITUTION_NOT_FOUND', 404, 'Mosque not found.');
+    }
+    inst.status = status;
+    inst.statusReason = reason;
+    await this.appendAudit({
+      institutionId: id,
+      actorUserId: this.usersByUid.get(actorUid)?.id ?? actorUid,
+      action: status === 'verified' ? 'institution.verify' : 'institution.reject',
+      entityType: 'institution',
+      entityId: id,
+      metadata: { reason },
+    });
+  }
+
+  async findInstitution(id: string): Promise<InstitutionRecord | null> {
+    return this.institutions.get(id) ?? null;
   }
 }

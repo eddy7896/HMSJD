@@ -889,3 +889,57 @@ test('F-4 / F-10 on PostgreSQL: opening balance and cash count reversal wait for
     await app.close();
   }
 });
+
+test('registration / E-TEN, E-AUD: register creates a pending mosque and president, blocks duplicates, status is audited', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const uid = `reg-${randomUUID()}`;
+  const phone = '+15550200001';
+  const { institution, membership } = await s.registerInstitution({
+    name: 'Reg Mosque',
+    town: 'Testville',
+    firebaseUid: uid,
+    phoneE164: phone,
+  });
+  assert.equal(institution.status, 'pending');
+  assert.equal(membership.role, 'president');
+  assert.equal(membership.canApproveVouchers, true);
+  assert.equal((await s.findInstitution(institution.id))?.status, 'pending');
+  assert.equal((await s.listActiveMembershipsForUser(uid)).length, 1);
+
+  await assert.rejects(
+    s.registerInstitution({ name: 'Second', town: 'T', firebaseUid: uid, phoneE164: phone }),
+    (e: { code?: string; statusCode?: number }) => e.code === 'ALREADY_MEMBER' && e.statusCode === 409,
+  );
+
+  const other = await s.createInstitution('Inviting Mosque');
+  await s.createInvite({
+    institutionId: other.id,
+    phoneE164: '+15550200002',
+    role: 'treasurer',
+    canApproveVouchers: false,
+    invitedByUserId: null,
+  });
+  await assert.rejects(
+    s.registerInstitution({ name: 'Third', town: 'T', firebaseUid: `reg-${randomUUID()}`, phoneE164: '+15550200002' }),
+    (e: { code?: string; statusCode?: number }) => e.code === 'INVITE_PENDING' && e.statusCode === 409,
+  );
+
+  await s.setInstitutionStatus(institution.id, 'rejected', 'not a masjid', uid);
+  const found = await s.findInstitution(institution.id);
+  assert.equal(found?.status, 'rejected');
+  assert.equal(found?.statusReason, 'not a masjid');
+  await s.setInstitutionStatus(institution.id, 'verified', null, uid);
+  assert.equal((await s.findInstitution(institution.id))?.status, 'verified');
+  assert.equal((await s.createInstitution('Seed')).status, 'verified');
+
+  const actions = await withTenantTransaction(pool, institution.id, async (c) => {
+    const { rows } = await c.query<{ action: string }>(
+      'SELECT action FROM audit_event WHERE institution_id = $1 ORDER BY created_at',
+      [institution.id],
+    );
+    return rows.map((r) => r.action);
+  });
+  assert.deepEqual(actions, ['institution.register', 'institution.reject', 'institution.verify']);
+});
