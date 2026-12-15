@@ -11,7 +11,42 @@ export interface PublicReportOutput {
   yearMonth: string;
   revision: number;
   publishedAt: string;
-  funds: PublicFundTotal[];
+  funds: PublicLine[];
+}
+
+/** The welfare funds (SSOT R-6, ADR-0011): they are shown as one line in public, so a small neighbourhood cannot tell who was helped. */
+/** One public line: a fund, or the combined welfare line. */
+export type PublicLine = Omit<PublicFundTotal, 'fundCode'> & { fundCode: PublicFundTotal['fundCode'] | 'welfare' };
+
+const WELFARE_FUND_CODES: readonly string[] = ['zakat', 'sadaqat', 'fitr', 'imdad'];
+export const PUBLIC_WELFARE_CODE = 'welfare';
+
+function combineWelfareLines(funds: PublicFundTotal[]): PublicLine[] {
+  const lines: PublicLine[] = [];
+  let welfare: PublicLine | null = null;
+  for (const f of funds) {
+    if (WELFARE_FUND_CODES.includes(f.fundCode)) {
+      welfare = welfare
+        ? {
+            fundCode: PUBLIC_WELFARE_CODE,
+            openingPaise: addPaise(welfare.openingPaise, f.openingPaise),
+            totalInPaise: addPaise(welfare.totalInPaise, f.totalInPaise),
+            totalOutPaise: addPaise(welfare.totalOutPaise, f.totalOutPaise),
+            closingPaise: addPaise(welfare.closingPaise, f.closingPaise),
+          }
+        : { ...f, fundCode: PUBLIC_WELFARE_CODE };
+    } else {
+      lines.push({
+        fundCode: f.fundCode,
+        openingPaise: f.openingPaise,
+        totalInPaise: f.totalInPaise,
+        totalOutPaise: f.totalOutPaise,
+        closingPaise: f.closingPaise,
+      });
+    }
+  }
+  if (welfare) lines.push(welfare);
+  return lines;
 }
 
 /**
@@ -24,13 +59,7 @@ export function toPublicReportOutput(snapshot: PublishedReportSnapshot): PublicR
     yearMonth: snapshot.yearMonth,
     revision: snapshot.revision,
     publishedAt: snapshot.publishedAt,
-    funds: snapshot.funds.map((f) => ({
-      fundCode: f.fundCode,
-      openingPaise: f.openingPaise,
-      totalInPaise: f.totalInPaise,
-      totalOutPaise: f.totalOutPaise,
-      closingPaise: f.closingPaise,
-    })),
+    funds: combineWelfareLines(snapshot.funds),
   };
 }
 
