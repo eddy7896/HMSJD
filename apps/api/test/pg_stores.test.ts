@@ -1407,3 +1407,40 @@ test('registration: simultaneous registrations by one uid or one phone create ex
     alreadyMember,
   );
 });
+
+test('E-SYNC: a 201 sent with reply.send is visible on another connection the moment the client has it', {
+  skip,
+}, async () => {
+  const { inst } = await mosque('Commit Order', `pres-${randomUUID()}`, rnd());
+  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  app.post('/api/v1/test/household', { config: { right: 'manage_members' } }, async (request, reply) => {
+    await stores.householdStore.create({
+      institutionId: inst.id,
+      headName: 'Sent Head',
+      lane: 'L1',
+      houseOrLandmark: '1',
+      phoneE164: null,
+      pledgePaise: null,
+      welfareFlag: false,
+    });
+    return reply.code(201).send({ ok: true, id: request.id });
+  });
+  try {
+    const user = (await stores.memberStore.listMemberships(inst.id))[0];
+    assert.ok(user);
+    const uid = (
+      await pool.query<{ firebase_uid: string }>('SELECT firebase_uid FROM app_user WHERE id = $1', [user.appUserId])
+    ).rows[0].firebase_uid;
+    for (let i = 1; i <= 15; i++) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/test/household',
+        headers: { authorization: `Bearer test:${uid}`, 'x-institution-id': inst.id },
+      });
+      assert.equal(res.statusCode, 201, res.body);
+      assert.equal(await countRows(inst.id, 'household'), i, 'the answer left before the commit');
+    }
+  } finally {
+    await app.close();
+  }
+});

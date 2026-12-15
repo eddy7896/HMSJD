@@ -95,11 +95,40 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     route.handler = async function wrapped(this: FastifyInstance, request, reply) {
       const institutionId = request.authContext?.membership.institutionId;
       if (!institutionId) return handler.call(this, request, reply);
-      return unitOfWork.run(institutionId, async () => {
-        const result = await handler.call(this, request, reply);
-        if (reply.statusCode >= 400) throw new RollbackWith(result);
-        return result;
-      });
+      // A handler may answer with reply.send(...). Hold that answer back until the unit of work has
+      // finished (committed or rolled back), so no byte leaves before the COMMIT and a failed COMMIT
+      // becomes a 500, never a 201 (E-SYNC). Returned payloads are already sent after this function ends.
+      let held: Parameters<typeof reply.send> | undefined;
+      const realSend = reply.send.bind(reply);
+      reply.send = ((...args: Parameters<typeof reply.send>) => {
+        held = args;
+        return reply;
+      }) as typeof reply.send;
+      // A Fastify reply is awaitable and settles only once it is sent. While the answer is held, hide that,
+      // or a handler's `return reply.send(...)` would wait for a send that waits for the handler.
+      Object.defineProperty(reply, 'then', { value: undefined, configurable: true });
+      let result: unknown;
+      try {
+        result = await unitOfWork.run(institutionId, async () => {
+          const returned = await handler.call(this, request, reply);
+          const out = returned === reply ? undefined : returned;
+          if (reply.statusCode >= 400) throw new RollbackWith(out);
+          return out;
+        });
+      } catch (error) {
+        // The pass-through unit has nothing to undo and lets the marker through; it only means "answer as built".
+        if (!(error instanceof RollbackWith)) throw error;
+        result = error.value;
+      } finally {
+        reply.send = realSend;
+        // biome-ignore lint/performance/noDelete: removes the own property so the reply is awaitable again
+        delete (reply as unknown as { then?: unknown }).then;
+      }
+      if (held) {
+        realSend(...held);
+        return undefined;
+      }
+      return result;
     };
   });
 
