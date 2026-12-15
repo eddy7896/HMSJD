@@ -1,5 +1,6 @@
 import { buildApp } from './app.ts';
 import { createApiPool } from './db/pool.ts';
+import { parsePlatformOwnerPhones } from './plugins/platformOwner.ts';
 import { createPgStores } from './repositories/pg/index.ts';
 
 const port = Number(process.env.API_PORT ?? 3001);
@@ -14,7 +15,10 @@ if (!databaseUrl && process.env.NODE_ENV === 'production') {
 }
 const pool = databaseUrl ? createApiPool(databaseUrl) : null;
 
-const app = await buildApp(pool ? createPgStores(pool) : {});
+// Who may verify masjids: comma-separated E.164 numbers. Unset means nobody. Never logged.
+const platformOwnerPhones = parsePlatformOwnerPhones(process.env.PLATFORM_OWNER_PHONES);
+
+const app = await buildApp({ ...(pool ? createPgStores(pool) : {}), platformOwnerPhones });
 app.addHook('onClose', async () => {
   await pool?.end();
 });

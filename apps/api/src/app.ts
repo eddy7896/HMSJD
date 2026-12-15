@@ -10,6 +10,7 @@ import { InMemoryPhase2Store, type Phase2Store } from './repositories/phase2Repo
 import { InMemorySettingsStore, type SettingsStore } from './repositories/settingsRepository.ts';
 import { type VerificationStore, InMemoryVerificationStore } from './repositories/verificationRepository.ts';
 import { registerVerificationRoutes } from './routes/verification.ts';
+import { registerPlatformRoutes } from './routes/platform.ts';
 import { registerSettingsRoutes } from './routes/settings.ts';
 import { registerBillPhotoRoutes } from './routes/billPhotos.ts';
 import { registerHealthRoutes } from './routes/health.ts';
@@ -41,6 +42,11 @@ export interface BuildAppOptions {
   lookupMembership?: MembershipLookup;
   /** Wraps each writing request in one transaction. Defaults to a pass-through (in-memory stores). */
   unitOfWork?: UnitOfWork;
+  /**
+   * Verified phone numbers (E.164) of the platform owner, who verifies or rejects masjids. Empty or
+   * missing means nobody can reach the platform routes. Read from PLATFORM_OWNER_PHONES in server.ts.
+   */
+  platformOwnerPhones?: string[];
 }
 
 /**
@@ -96,6 +102,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     nodeEnv,
     allowTestTokens,
     lookupMembership,
+    platformOwnerPhones: options.platformOwnerPhones ?? [],
   });
 
   await registerHealthRoutes(app);
@@ -118,6 +125,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     phase2Store,
     memberStore,
     maxBytes: options.billPhotoMaxBytes ?? DEFAULT_BILL_PHOTO_MAX_BYTES,
+  });
+  await registerPlatformRoutes(app, {
+    memberStore,
+    verificationStore,
+    unitOfWork,
+    blobs: blobStore,
   });
 
   return app;

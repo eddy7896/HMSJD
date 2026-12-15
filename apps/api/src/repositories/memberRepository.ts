@@ -13,6 +13,8 @@ export interface InstitutionRecord {
   adminUnitId: string | null;
   status: InstitutionStatus;
   statusReason: string | null;
+  /** Set for masjids registered through the app; older ones have none. */
+  town?: string | null;
 }
 
 export interface AppUserRecord {
@@ -121,6 +123,8 @@ export interface MemberStore {
     actorUid: string,
   ): Promise<void>;
   findInstitution(id: string): Promise<InstitutionRecord | null>;
+  /** Every masjid with the given statuses (no personal data). For the platform owner's queue and CLI only. */
+  listInstitutionsByStatus(statuses: readonly InstitutionStatus[]): Promise<InstitutionRecord[]>;
 }
 
 export const alreadyMemberError = () =>
@@ -370,6 +374,7 @@ export class InMemoryMemberStore implements MemberStore {
       adminUnitId: null,
       status: 'pending',
       statusReason: null,
+      town: input.town,
     };
     this.institutions.set(institution.id, institution);
     const membership = await this.upsertMembership({
@@ -413,5 +418,9 @@ export class InMemoryMemberStore implements MemberStore {
 
   async findInstitution(id: string): Promise<InstitutionRecord | null> {
     return this.institutions.get(id) ?? null;
+  }
+
+  async listInstitutionsByStatus(statuses: readonly InstitutionStatus[]): Promise<InstitutionRecord[]> {
+    return [...this.institutions.values()].filter((i) => statuses.includes(i.status)).map((i) => ({ ...i }));
   }
 }

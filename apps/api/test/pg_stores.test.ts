@@ -1149,3 +1149,165 @@ test('Task 5 / E-TEN, E-PRIV: verification documents on PostgreSQL stay inside o
     await app.close();
   }
 });
+
+test('Task 6 / E-TEN, E-AUD: the owner queue, document read, decision and requeue work on PostgreSQL under RLS', {
+  skip,
+}, async () => {
+  const ownerPhone = '+15550400099';
+  const owner = { authorization: `Bearer test:pv-owner-${randomUUID()}|${ownerPhone}` };
+  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores, platformOwnerPhones: [ownerPhone] });
+  const pres = [
+    [`pv-a-${randomUUID()}`, '+15550400001'],
+    [`pv-b-${randomUUID()}`, '+15550400002'],
+  ] as const;
+  const hdr = (i: number, inst?: string) => ({
+    authorization: `Bearer test:${pres[i][0]}|${pres[i][1]}`,
+    ...(inst ? { 'x-institution-id': inst } : {}),
+  });
+  const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(90, 4)]);
+  const queueIds = async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/v1/platform/verifications?status=pending', headers: owner });
+    assert.equal(r.statusCode, 200, r.body);
+    return r.json().items.map((i: { id: string }) => i.id) as string[];
+  };
+  try {
+    const ids: string[] = [];
+    for (const i of [0, 1]) {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/institutions',
+        headers: hdr(i),
+        payload: { name: `Owner Flow ${i}`, town: 'Nashik' },
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      ids.push(r.json().institution.id);
+    }
+    const [idA, idB] = ids;
+    const upload = async (i: number, inst: string) => {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/verification/documents?kind=president_id',
+        headers: { ...hdr(i, inst), 'content-type': 'image/jpeg', 'idempotency-key': randomUUID() },
+        payload: JPEG,
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      return r.json().document.id as string;
+    };
+    const submit = async (i: number, inst: string) =>
+      assert.equal(
+        (await app.inject({ method: 'POST', url: '/api/v1/verification/submit', headers: hdr(i, inst) })).statusCode,
+        200,
+      );
+    const docA = await upload(0, idA);
+    const docB = await upload(1, idB);
+    await submit(0, idA);
+    await submit(1, idB);
+
+    // The queue lists both masjids (each read in its own masjid-scoped transaction), facts only.
+    const q = await app.inject({ method: 'GET', url: '/api/v1/platform/verifications?status=pending', headers: owner });
+    const mine = q.json().items.filter((i: { id: string }) => ids.includes(i.id));
+    assert.equal(mine.length, 2);
+    assert.equal(mine[0].town, 'Nashik');
+    assert.ok(!/blob|\+1555/.test(q.body));
+    // The owner reads a document from each masjid; a president cannot use the platform route.
+    for (const id of [docA, docB]) {
+      const r = await app.inject({ method: 'GET', url: `/api/v1/platform/documents/${id}`, headers: owner });
+      assert.equal(r.statusCode, 200);
+      assert.deepEqual(r.rawPayload, JPEG);
+    }
+    const asPres = await app.inject({ method: 'GET', url: `/api/v1/platform/documents/${docB}`, headers: hdr(0, idA) });
+    assert.equal(asPres.statusCode, 403);
+    const presDecides = await app.inject({
+      method: 'POST',
+      url: `/api/v1/platform/institutions/${idA}/decision`,
+      headers: hdr(0, idA),
+      payload: { decision: 'verified' },
+    });
+    assert.equal(presDecides.statusCode, 403);
+
+    // Reject A; it leaves the queue, the president sees the reason, the audit names the owner.
+    const rej = await app.inject({
+      method: 'POST',
+      url: `/api/v1/platform/institutions/${idA}/decision`,
+      headers: owner,
+      payload: { decision: 'rejected', reason: 'Photo is blurred' },
+    });
+    assert.equal(rej.statusCode, 200, rej.body);
+    let queued = await queueIds();
+    assert.ok(!queued.includes(idA));
+    assert.ok(queued.includes(idB));
+    const seen = (await app.inject({ method: 'GET', url: '/api/v1/verification', headers: hdr(0, idA) })).json();
+    assert.equal(seen.status, 'rejected');
+    assert.equal(seen.statusReason, 'Photo is blurred');
+    const again = await app.inject({
+      method: 'POST',
+      url: `/api/v1/platform/institutions/${idA}/decision`,
+      headers: owner,
+      payload: { decision: 'verified' },
+    });
+    assert.equal(again.statusCode, 409);
+    assert.equal(again.json().code, 'NOT_SUBMITTED');
+
+    // The president uploads again and resubmits: A is back in the queue.
+    await upload(0, idA);
+    await submit(0, idA);
+    queued = await queueIds();
+    assert.ok(queued.includes(idA), 'a resubmitted masjid is listed again');
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/api/v1/platform/institutions/${idA}/decision`,
+      headers: owner,
+      payload: { decision: 'verified' },
+    });
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal((await stores.memberStore.findInstitution(idA))?.status, 'verified');
+    assert.equal((await stores.memberStore.findInstitution(idA))?.statusReason, null);
+    const publish = await app.inject({
+      method: 'POST',
+      url: '/api/v1/reports/2026-11/publish',
+      headers: hdr(0, idA),
+      payload: {},
+    });
+    assert.equal(publish.statusCode, 201, publish.body);
+
+    const audits = await withTenantTransaction(pool, idA, async (c) => {
+      const { rows } = await c.query<{ action: string; firebase_uid: string; metadata: { reason: string | null } }>(
+        `SELECT a.action, u.firebase_uid, a.metadata FROM audit_event a JOIN app_user u ON u.id = a.actor_user_id
+         WHERE a.institution_id = $1 AND a.action IN ('institution.verify', 'institution.reject') ORDER BY a.created_at`,
+        [idA],
+      );
+      return rows;
+    });
+    assert.deepEqual(
+      audits.map((a) => a.action),
+      ['institution.reject', 'institution.verify'],
+    );
+    assert.ok(audits.every((a) => a.firebase_uid.startsWith('pv-owner-')));
+    assert.equal(audits[0].metadata.reason, 'Photo is blurred');
+
+    // The CLI decides B directly on the database, audited as the fixed CLI actor.
+    const { runVerifyCli } = await import('../src/cli/verify.ts');
+    await runVerifyCli(['reject', idB, 'Name', 'does', 'not', 'match'], {
+      memberStore: stores.memberStore,
+      verificationStore: stores.verificationStore,
+      unitOfWork: stores.unitOfWork,
+      print: () => {},
+    });
+    const b = await stores.memberStore.findInstitution(idB);
+    assert.equal(b?.status, 'rejected');
+    assert.equal(b?.statusReason, 'Name does not match');
+    const cliAudit = await withTenantTransaction(pool, idB, async (c) => {
+      const { rows } = await c.query<{ firebase_uid: string }>(
+        `SELECT u.firebase_uid FROM audit_event a JOIN app_user u ON u.id = a.actor_user_id
+         WHERE a.institution_id = $1 AND a.action = 'institution.reject'`,
+        [idB],
+      );
+      return rows;
+    });
+    assert.deepEqual(cliAudit, [{ firebase_uid: 'platform-owner-cli' }]);
+    assert.ok(!(await queueIds()).includes(idB));
+  } finally {
+    await app.close();
+  }
+});

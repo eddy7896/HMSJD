@@ -419,6 +419,7 @@ export class PgMemberStore implements MemberStore {
           adminUnitId: null,
           status: 'pending',
           statusReason: null,
+          town: input.town,
         },
         membership: toMembership(m.rows[0]),
       };
@@ -461,16 +462,41 @@ export class PgMemberStore implements MemberStore {
   }
 
   async findInstitution(id: string): Promise<InstitutionRecord | null> {
-    const { rows } = await queryAmbient<{
-      id: string;
-      name: string;
-      admin_unit_id: string | null;
-      status: InstitutionStatus;
-      status_reason: string | null;
-    }>(this.pool, 'SELECT id, name, admin_unit_id, status, status_reason FROM institution WHERE id = $1', [id]);
-    const r = rows[0];
-    return r
-      ? { id: r.id, name: r.name, adminUnitId: r.admin_unit_id, status: r.status, statusReason: r.status_reason }
-      : null;
+    const { rows } = await queryAmbient<InstitutionRow>(
+      this.pool,
+      `SELECT ${INSTITUTION_COLS} FROM institution WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ? toInstitution(rows[0]) : null;
+  }
+
+  async listInstitutionsByStatus(statuses: readonly InstitutionStatus[]): Promise<InstitutionRecord[]> {
+    // institution holds no personal data and has no row-level security; hmsjd_api may read it.
+    const { rows } = await queryAmbient<InstitutionRow>(
+      this.pool,
+      `SELECT ${INSTITUTION_COLS} FROM institution WHERE status = ANY($1::text[]) ORDER BY created_at, id`,
+      [statuses],
+    );
+    return rows.map(toInstitution);
   }
 }
+
+interface InstitutionRow {
+  id: string;
+  name: string;
+  admin_unit_id: string | null;
+  status: InstitutionStatus;
+  status_reason: string | null;
+  town: string | null;
+}
+
+const INSTITUTION_COLS = 'id, name, admin_unit_id, status, status_reason, town';
+
+const toInstitution = (r: InstitutionRow): InstitutionRecord => ({
+  id: r.id,
+  name: r.name,
+  adminUnitId: r.admin_unit_id,
+  status: r.status,
+  statusReason: r.status_reason,
+  town: r.town,
+});

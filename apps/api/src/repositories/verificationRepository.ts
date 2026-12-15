@@ -31,12 +31,29 @@ export interface VerificationStore {
   listDocuments(institutionId: string): Promise<DocumentRecord[]>;
   findDocument(institutionId: string, id: string): Promise<DocumentRecord | null>;
   submit(institutionId: string): Promise<void>;
-  getSubmission(institutionId: string): Promise<{ submittedAt: string | null }>;
+  /** When the documents were last sent, and when the owner last decided (null: never). */
+  getSubmission(institutionId: string): Promise<{ submittedAt: string | null; decidedAt: string | null }>;
+  /**
+   * Records the owner's decision time, only when a submission is waiting (sent and not decided since).
+   * False when nothing is waiting. Atomic, so two decisions on one submission cannot both succeed.
+   */
+  markDecided(institutionId: string): Promise<boolean>;
 }
+
+/** A masjid waits for the owner while its latest submission is newer than the latest decision. */
+export const isAwaitingDecision = (s: { submittedAt: string | null; decidedAt: string | null }): boolean =>
+  s.submittedAt !== null && (s.decidedAt === null || Date.parse(s.submittedAt) > Date.parse(s.decidedAt));
 
 export class InMemoryVerificationStore implements VerificationStore {
   private readonly docs: DocumentRecord[] = [];
-  private readonly submissions = new Map<string, string>();
+  private readonly submissions = new Map<string, { submittedAt: string; decidedAt: string | null }>();
+  private lastTick = 0;
+
+  /** Strictly increasing times, so a submit right after a decision is always later (as in PostgreSQL). */
+  private tick(): string {
+    this.lastTick = Math.max(Date.now(), this.lastTick + 1);
+    return new Date(this.lastTick).toISOString();
+  }
 
   async addDocument(input: AddDocumentInput): Promise<DocumentRecord> {
     const row: DocumentRecord = {
@@ -58,10 +75,19 @@ export class InMemoryVerificationStore implements VerificationStore {
   }
 
   async submit(institutionId: string): Promise<void> {
-    this.submissions.set(institutionId, new Date().toISOString());
+    const prev = this.submissions.get(institutionId);
+    this.submissions.set(institutionId, { submittedAt: this.tick(), decidedAt: prev?.decidedAt ?? null });
   }
 
-  async getSubmission(institutionId: string): Promise<{ submittedAt: string | null }> {
-    return { submittedAt: this.submissions.get(institutionId) ?? null };
+  async getSubmission(institutionId: string): Promise<{ submittedAt: string | null; decidedAt: string | null }> {
+    const s = this.submissions.get(institutionId);
+    return { submittedAt: s?.submittedAt ?? null, decidedAt: s?.decidedAt ?? null };
+  }
+
+  async markDecided(institutionId: string): Promise<boolean> {
+    const s = this.submissions.get(institutionId);
+    if (!s || !isAwaitingDecision(s)) return false;
+    s.decidedAt = this.tick();
+    return true;
   }
 }

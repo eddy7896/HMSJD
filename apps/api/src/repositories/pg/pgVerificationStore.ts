@@ -69,20 +69,35 @@ export class PgVerificationStore implements VerificationStore {
   async submit(institutionId: string): Promise<void> {
     await withTenantTransaction(this.pool, institutionId, async (c) => {
       await c.query(
-        `INSERT INTO verification_submission (institution_id, submitted_at) VALUES ($1, now())
-         ON CONFLICT (institution_id) DO UPDATE SET submitted_at = now()`,
+        `INSERT INTO verification_submission (institution_id, submitted_at) VALUES ($1, clock_timestamp())
+         ON CONFLICT (institution_id) DO UPDATE SET submitted_at = clock_timestamp()`,
         [institutionId],
       );
     });
   }
 
-  async getSubmission(institutionId: string): Promise<{ submittedAt: string | null }> {
+  async getSubmission(institutionId: string): Promise<{ submittedAt: string | null; decidedAt: string | null }> {
     return withTenantTransaction(this.pool, institutionId, async (c) => {
-      const { rows } = await c.query<{ submitted_at: Date }>(
-        'SELECT submitted_at FROM verification_submission WHERE institution_id = $1',
+      const { rows } = await c.query<{ submitted_at: Date; decided_at: Date | null }>(
+        'SELECT submitted_at, decided_at FROM verification_submission WHERE institution_id = $1',
         [institutionId],
       );
-      return { submittedAt: rows[0] ? rows[0].submitted_at.toISOString() : null };
+      return {
+        submittedAt: rows[0] ? rows[0].submitted_at.toISOString() : null,
+        decidedAt: rows[0]?.decided_at ? rows[0].decided_at.toISOString() : null,
+      };
+    });
+  }
+
+  async markDecided(institutionId: string): Promise<boolean> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      // One conditional update: the row lock makes a second decision on the same submission find nothing.
+      const res = await c.query(
+        `UPDATE verification_submission SET decided_at = clock_timestamp()
+         WHERE institution_id = $1 AND (decided_at IS NULL OR submitted_at > decided_at)`,
+        [institutionId],
+      );
+      return (res.rowCount ?? 0) > 0;
     });
   }
 }
