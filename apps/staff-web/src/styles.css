@@ -413,6 +413,21 @@ label {
   color: var(--color-text);
 }
 
+.signin-card .btn {
+  inline-size: 100%;
+}
+
+.signin-card .signin-input {
+  text-align: start;
+}
+
+.signin-card .signin-code {
+  text-align: center;
+  letter-spacing: 0.4em;
+  font-size: var(--type-h3-size);
+  line-height: var(--type-h3-line);
+}
+
 .btn-pill {
   min-inline-size: 0;
 }

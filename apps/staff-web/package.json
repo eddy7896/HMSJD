@@ -10,6 +10,8 @@
     "test": "node --test --experimental-strip-types test/**/*.test.ts"
   },
   "dependencies": {
+    "@firebase/app": "^0.16.8",
+    "@firebase/auth": "^1.13.12",
     "@fontsource/noto-nastaliq-urdu": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@hmsjd/i18n": "workspace:*",

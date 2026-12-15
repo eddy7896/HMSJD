@@ -13,10 +13,11 @@ import {
 import { ActionCards, AmountField, HouseholdPicker, Toast } from './components/CollectParts.tsx';
 import { FundsPanel } from './components/FundsPanel.tsx';
 import { Icon } from './components/Icon.tsx';
+import { RECAPTCHA_CONTAINER_ID, SignIn } from './components/SignIn.tsx';
 import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
 import { ReportPanel } from './components/ReportPanel.tsx';
 import { toneForStatus } from './components/tone.ts';
-import { API_BASE_URL, PUBLIC_WEB_BASE_URL } from './config.ts';
+import { API_BASE_URL, FIREBASE_CONFIG, PUBLIC_WEB_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
 import {
   buildCashCountPayload,
@@ -27,6 +28,7 @@ import {
   totalPaise,
   type WitnessSignatures,
 } from './offline/cashCount.ts';
+import { createFirebasePhoneAuth } from './offline/firebaseAuth.ts';
 import { fundLabel } from './offline/funds.ts';
 import { buildActionCards, fetchTodo, type Todo, whatCanApprove } from './offline/todo.ts';
 import {
@@ -48,6 +50,7 @@ import {
   type MosqueSettings,
   saveSettings,
 } from './offline/settings.ts';
+import { signInErrorText } from './offline/signInText.ts';
 import { OfflineQueue, type QueueItem } from './offline/syncQueue.ts';
 import {
   buildTransferPayload,
@@ -149,6 +152,12 @@ export function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const [devPhone, setDevPhone] = useState('');
   const [signInMessage, setSignInMessage] = useState('');
+  // Real phone-code sign-in exists only when the Firebase settings are present; otherwise development builds
+  // keep the dev sign-in form (the demo relies on it).
+  const phoneAuth = useMemo(
+    () => (FIREBASE_CONFIG ? createFirebasePhoneAuth(FIREBASE_CONFIG, RECAPTCHA_CONTAINER_ID) : null),
+    [],
+  );
   // Without a sign-in the app stays in offline demo mode with the sample account.
   const accountUid = session?.uid ?? DEMO_ACCOUNT_UID;
   const institutionId = session?.institutionId ?? DEMO_INSTITUTION_ID;
@@ -223,9 +232,45 @@ export function App() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once for a restored session
   useEffect(() => {
     if (session) {
-      void loadSettings(session);
+      // A restored session's token may have expired while the page was closed: refresh it first.
+      void withFreshToken(session).then((fresh) => {
+        if (fresh !== session) keepSession(fresh);
+        void loadSettings(fresh);
+      });
     }
   }, []);
+
+  // Firebase ID tokens last about an hour. Renew the stored token now, every 45 minutes, and when the phone comes
+  // back online or the app is shown again, so calls that read session.token stay valid. The sync queue asks for a
+  // fresh token for each send (see handleSyncNow), so queued items sent after a long offline spell still go through.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: depends on who is signed in, not on the token itself
+  useEffect(() => {
+    if (!phoneAuth || !session) return;
+    const uid = session.uid;
+    const renew = () => {
+      void phoneAuth.getToken().then((token) => {
+        if (!token) return;
+        setSession((prev) => {
+          if (!prev || prev.uid !== uid || prev.token === token) return prev;
+          const next = { ...prev, token };
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+          return next;
+        });
+      });
+    };
+    renew();
+    const timer = setInterval(renew, 45 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') renew();
+    };
+    window.addEventListener('online', renew);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', renew);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [phoneAuth, session?.uid]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -240,6 +285,48 @@ export function App() {
     const envelope = await encryptWithPin(activePin, allItems);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
     setItems(allItems);
+  }
+
+  function keepSession(next: Session) {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    setSession(next);
+  }
+
+  async function withFreshToken(s: Session): Promise<Session> {
+    const token = phoneAuth ? await phoneAuth.getToken() : null;
+    return token && token !== s.token ? { ...s, token } : s;
+  }
+
+  /** After the phone code is accepted: bind any pending invite, then load the memberships (ADR-0023). */
+  async function handlePhoneSignedIn(fresh: Session) {
+    setSignInMessage('');
+    const claimed = await claimInvites(API_BASE_URL, fresh);
+    if (!claimed.ok && claimed.reason !== 'NO_INVITE') {
+      setSignInMessage(signInErrorText(locale, 'NETWORK'));
+      await phoneAuth?.signOut();
+      return;
+    }
+    // No membership: the session is kept with no mosque, and the "no masjid yet" card shows below.
+    const next: Session = claimed.ok
+      ? {
+          ...fresh,
+          institutionId: claimed.institutionId,
+          role: claimed.role,
+          canApproveVouchers: claimed.canApproveVouchers,
+          institutionName: claimed.institutionName,
+        }
+      : fresh;
+    keepSession(next);
+    if (next.institutionId) {
+      void loadSettings(next);
+      void loadHouseholds(next, pin);
+    }
+  }
+
+  async function handleSignOut() {
+    await phoneAuth?.signOut();
+    sessionStorage.removeItem(SESSION_KEY);
+    setSession(null);
   }
 
   async function handleDevSignIn(event: React.FormEvent) {
@@ -632,7 +719,9 @@ export function App() {
       institutionId,
       createApiSender({
         baseUrl: API_BASE_URL,
-        getToken: async () => session?.token ?? null,
+        // A fresh ID token for every send; offline or signed-in-by-dev falls back to the stored one, and a stale
+        // token only makes the server answer 401, which the sender treats as retry (the item is never dropped).
+        getToken: async () => (phoneAuth ? await phoneAuth.getToken() : null) ?? session?.token ?? null,
         vault: photoVault,
         getPin: () => pin,
       }),
@@ -659,7 +748,29 @@ export function App() {
         compact={unlocked}
       />
 
-      {!unlocked && import.meta.env.DEV && (
+      {phoneAuth && !session && (
+        <>
+          <SignIn locale={locale} auth={phoneAuth} onSignedIn={handlePhoneSignedIn} />
+          {signInMessage && <p role="alert">{signInMessage}</p>}
+        </>
+      )}
+
+      {/* Placeholder until the register-a-masjid screen exists; it will replace this card. */}
+      {phoneAuth && session && !session.institutionId && (
+        <section className="card">
+          <h2>{locale === 'ur' ? 'ابھی کوئی مسجد نہیں' : 'No masjid yet'}</h2>
+          <p>
+            {locale === 'ur'
+              ? 'اس نمبر کو ابھی کسی مسجد میں مدعو نہیں کیا گیا۔ اپنی مسجد کے منتظم سے دعوت مانگیں۔'
+              : 'This number has not been invited to a masjid yet. Ask your masjid administrator to invite you.'}
+          </p>
+          <button type="button" className="btn btn-quiet" onClick={() => void handleSignOut()}>
+            {locale === 'ur' ? 'سائن آؤٹ' : 'Sign out'}
+          </button>
+        </section>
+      )}
+
+      {!phoneAuth && !unlocked && import.meta.env.DEV && (
         <section className="card">
           <h2>Sign in (development only)</h2>
           {session?.institutionId ? (

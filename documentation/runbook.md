@@ -58,6 +58,12 @@ Status: draft written 2026-12-11 for task P4-3. **Nothing here has been run.** T
 - A rejected masjid can upload again and resubmit; it then appears in the list again.
 - Verification documents are personal data: use only made-up documents until the lawyer's review (rule 10).
 
+### Try phone sign-in on your machine (Firebase Auth emulator)
+- Staff-web phone sign-in is on only when the four `VITE_FIREBASE_*` settings in `.env.example` are filled in (in `apps/staff-web/.env.local`, which is not committed). With them empty, `npm run demo` and `npm run dev` keep the dev sign-in form.
+- Start the emulator (needs the Firebase CLI and Java; nothing leaves your machine): `firebase emulators:start --only auth --project hmsjd-local`. It listens on `127.0.0.1:9099`.
+- In `apps/staff-web/.env.local` set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_APP_ID` to any made-up text, `VITE_FIREBASE_PROJECT_ID=hmsjd-local`, and `VITE_FIREBASE_AUTH_EMULATOR_URL=http://127.0.0.1:9099`. Start the API with `FIREBASE_PROJECT_ID=hmsjd-local` and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099`.
+- Open staff-web, enter a made-up Indian mobile number, and read the six-digit code from the emulator's terminal output (or `http://127.0.0.1:4000/auth` if the emulator UI is on). The emulator URL is ignored in production builds, and the API refuses the emulator in production.
+
 ### Unknown problem
 - Capture the time, the request ID and the screen. Stop changes. Check disk space, memory and the last deployment. If it began right after a deployment, roll back to the previous tag (ADR-0012: deploys are by hand from a tag, so the previous tag is the rollback).
 
