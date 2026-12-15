@@ -34,6 +34,7 @@ const FUND_LABELS: Record<Locale, Record<string, string>> = {
     sadaqat: 'Sadaqat',
     fitr: 'Fitr',
     imdad: 'Imdad',
+    welfare: 'Welfare funds',
   },
   ur: {
     general: 'عمومی فنڈ',
@@ -43,6 +44,7 @@ const FUND_LABELS: Record<Locale, Record<string, string>> = {
     sadaqat: 'صدقات',
     fitr: 'فطرانہ',
     imdad: 'امداد',
+    welfare: 'فلاحی فنڈ',
   },
 };
 

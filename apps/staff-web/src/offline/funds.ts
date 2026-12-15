@@ -213,6 +213,7 @@ const FUND_LABELS: Record<string, string> = {
   sadaqat: 'Sadaqat',
   fitr: 'Fitr',
   imdad: 'Imdad',
+  welfare: 'Welfare funds (combined)',
 };
 
 /** The name a person reads for a fund code; an unknown code is shown as is unless a fallback is given. */
