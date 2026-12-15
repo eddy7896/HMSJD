@@ -1,7 +1,7 @@
 # Module: Households and chanda
 
 Purpose: the plan for households and chanda.
-Status: plan, nothing built (2026-11-30).
+Status: built in the API and staff-web (2026-12-15): households entered offline by lane, chanda recorded against a household picked from a list (the list comes from the server and the last copy is kept on the phone, encrypted with the app PIN like the queue), shareable receipt with the server's number after sync. A household added offline shows in the picker after the next send. Not built: the web page itself still needs a service worker before it opens with no connection at all.
 
 ## What the owner asked for
 Digitise households by lane and record monthly contributions.
