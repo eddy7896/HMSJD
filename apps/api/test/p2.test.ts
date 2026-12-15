@@ -181,6 +181,22 @@ test('E-CASH / E-VCH / E-FIN / E-PRIV: cash count witnesses, voucher threshold &
     assert.equal(badTransfer.statusCode, 403);
     assert.equal(badTransfer.json().code, 'RESTRICTED_FUND_TRANSFER');
 
+    // 3b. Money cannot move into a restricted fund either (F-6: only between General and Property income)
+    const intoRestricted = await app.inject({
+      method: 'POST',
+      url: '/api/v1/transfers',
+      headers: { authorization: 'Bearer test:treas-a', 'x-institution-id': MOSQUE_A },
+      payload: {
+        fromFundCode: 'general',
+        toFundCode: 'zakat',
+        amountPaise: 10000,
+        reason: 'Zakat top-up',
+        businessDate: '2026-12-11',
+      },
+    });
+    assert.equal(intoRestricted.statusCode, 403);
+    assert.equal(intoRestricted.json().code, 'RESTRICTED_FUND_TRANSFER');
+
     // 4. Unrestricted transfer (general -> property_income) needs 2 approvals
     const okTransfer = await app.inject({
       method: 'POST',

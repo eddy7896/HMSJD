@@ -18,7 +18,8 @@ export const FUND_OPTIONS = [
 ] as const;
 
 export const SOURCE_FUNDS: readonly string[] = FUND_OPTIONS.filter((f) => !f.restricted).map((f) => f.code);
-export const DESTINATION_FUNDS: readonly string[] = FUND_OPTIONS.map((f) => f.code);
+/** Money moves only between General and Property income (ADR-0007, SSOT F-6); restricted funds never receive it. */
+export const DESTINATION_FUNDS: readonly string[] = FUND_OPTIONS.filter((f) => !f.restricted).map((f) => f.code);
 
 export type TransferStatus = 'awaiting_approval' | 'approved' | 'rejected';
 
@@ -54,6 +55,7 @@ export function buildTransferPayload(input: {
   businessDate: string;
 }): TransferBuildResult {
   if (!SOURCE_FUNDS.includes(input.fromFundCode)) return { ok: false, code: 'RESTRICTED_FUND_TRANSFER' };
+  if (!DESTINATION_FUNDS.includes(input.toFundCode)) return { ok: false, code: 'RESTRICTED_FUND_TRANSFER' };
   if (input.fromFundCode === input.toFundCode) return { ok: false, code: 'SAME_FUND' };
   const amountPaise = parseRupeesToPaise(input.rupees);
   if (!amountPaise) return { ok: false, code: 'INVALID_MONEY' };
@@ -74,7 +76,7 @@ export function buildTransferPayload(input: {
 export function transferMessage(code: string): string {
   switch (code) {
     case 'RESTRICTED_FUND_TRANSFER':
-      return 'Money cannot be moved out of a restricted fund (Zakat, Sadaqat, Fitr, Imdad, Capital).';
+      return 'Money moves only between General and Property income. Restricted funds (Zakat, Sadaqat, Fitr, Imdad, Capital) neither send nor receive it.';
     case 'SAME_FUND':
       return 'Choose two different funds.';
     case 'INVALID_MONEY':
