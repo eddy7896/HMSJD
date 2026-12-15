@@ -1,6 +1,8 @@
 import { createErrorEnvelope } from '@hmsjd/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { LedgerStore } from '../repositories/ledgerRepository.ts';
+import type { MemberStore } from '../repositories/memberRepository.ts';
+import type { Phase2Store } from '../repositories/phase2Repository.ts';
 import type { ReportStore } from '../repositories/reportRepository.ts';
 import { ServiceError } from '../services/memberService.ts';
 import { computeMonthlyFundTotals, publishMonthlyReport, toPublicReportOutput } from '../services/reportService.ts';
@@ -12,6 +14,8 @@ export async function registerReportRoutes(
   app: FastifyInstance,
   reportStore: ReportStore,
   ledgerStore: LedgerStore,
+  phase2Store: Phase2Store,
+  memberStore: MemberStore,
 ): Promise<void> {
   app.get<{ Params: { yearMonth: string } }>(
     '/api/v1/reports/:yearMonth/preview',
@@ -25,7 +29,11 @@ export async function registerReportRoutes(
           auth.membership.institutionId,
           request.params.yearMonth,
         );
-        return { yearMonth: request.params.yearMonth, funds };
+        const mine = await memberStore.listActiveMembershipsForUser(request.verifiedIdentity?.uid ?? '');
+        const institutionName =
+          mine.find((m) => m.institutionId === auth.membership.institutionId)?.institutionName ?? '';
+        const published = await reportStore.listSnapshots(auth.membership.institutionId, request.params.yearMonth);
+        return { yearMonth: request.params.yearMonth, institutionName, publishedRevisions: published.length, funds };
       } catch (error) {
         if (error instanceof ServiceError) {
           return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
@@ -42,12 +50,25 @@ export async function registerReportRoutes(
     const auth = request.authContext;
     if (!auth) return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
     try {
+      // The server looks for waiting vouchers itself (SSOT R-3); the client's word is never enough.
+      const institutionId = auth.membership.institutionId;
+      const vouchers = await phase2Store.listVouchers(institutionId);
+      const waiting = vouchers.some(
+        (v) => v.status === 'awaiting_approval' && v.businessDate.slice(0, 7) === request.params.yearMonth,
+      );
+      // A correction the president has not decided yet could still change the totals.
+      if ((await ledgerStore.listCorrectionRequests(institutionId, 'pending')).length > 0) {
+        throw new ServiceError('CORRECTIONS_PENDING', 409, 'Decide the waiting corrections before publishing');
+      }
+      // The public page shows this name, so it comes from the mosque's own record, not from the request.
+      const mine = await memberStore.listActiveMembershipsForUser(request.verifiedIdentity?.uid ?? '');
+      const recordedName = mine.find((m) => m.institutionId === institutionId)?.institutionName ?? '';
       const snapshot = await publishMonthlyReport(reportStore, ledgerStore, {
         institutionId: auth.membership.institutionId,
-        institutionName: request.body?.institutionName ?? 'Mosque',
+        institutionName: recordedName || (request.body?.institutionName ?? 'Mosque'),
         actorUserId: auth.membership.appUserId,
         yearMonth: request.params.yearMonth,
-        hasAwaitingVouchers: request.body?.hasAwaitingVouchers,
+        hasAwaitingVouchers: waiting || request.body?.hasAwaitingVouchers === true,
       });
       return reply.code(201).send({ report: toPublicReportOutput(snapshot) });
     } catch (error) {

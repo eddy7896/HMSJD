@@ -284,8 +284,8 @@
       "milestone": "",
       "order": 21,
       "status": "doing",
-      "pct": 60,
-      "pr": "#17",
+      "pct": 80,
+      "pr": "#17, #38",
       "adr": "",
       "owner": ""
     },

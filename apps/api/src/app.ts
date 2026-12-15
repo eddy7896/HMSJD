@@ -99,7 +99,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await registerMemberRoutes(app, memberStore);
   await registerHouseholdRoutes(app, householdStore);
   await registerLedgerRoutes(app, ledgerStore);
-  await registerReportRoutes(app, reportStore, ledgerStore);
+  await registerReportRoutes(app, reportStore, ledgerStore, phase2Store, memberStore);
   await registerSettingsRoutes(app, settingsStore);
   await registerPhase2Routes(app, phase2Store, ledgerStore, settingsStore);
   await registerBillPhotoRoutes(app, {
