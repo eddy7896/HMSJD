@@ -46,7 +46,15 @@ import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText, formatDateWithHijri } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
-import { claimInvites, createDevSession, listMyMemberships, type Session } from './offline/session.ts';
+import {
+  canShowWork,
+  claimInvites,
+  createDevSession,
+  endSession,
+  listMyMemberships,
+  type Session,
+  sessionIsStale,
+} from './offline/session.ts';
 import {
   canChangeSettings,
   DEFAULT_SETTINGS,
@@ -163,7 +171,6 @@ export function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const [devPhone, setDevPhone] = useState('');
   const [signInMessage, setSignInMessage] = useState('');
-  const [signInKey, setSignInKey] = useState(0);
   // Real phone-code sign-in exists only when the Firebase settings are present; otherwise development builds
   // keep the dev sign-in form (the demo relies on it).
   const phoneAuth = useMemo(
@@ -171,8 +178,10 @@ export function App() {
     [],
   );
   // Without a sign-in the app stays in offline demo mode with the sample account.
-  const accountUid = session?.uid ?? DEMO_ACCOUNT_UID;
-  const institutionId = session?.institutionId ?? DEMO_INSTITUTION_ID;
+  // With real sign-in there is no sample account: without a session or masjid the work tabs never show (rule 6).
+  const accountUid = phoneAuth ? (session?.uid ?? '') : (session?.uid ?? DEMO_ACCOUNT_UID);
+  const institutionId = phoneAuth ? (session?.institutionId ?? '') : (session?.institutionId ?? DEMO_INSTITUTION_ID);
+  const showWork = canShowWork(Boolean(phoneAuth), session);
 
   const [locale, setLocale] = useState<Locale>('en');
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
@@ -252,6 +261,19 @@ export function App() {
     }
   }, []);
 
+  // A stored app session whose Firebase user is gone (finished restoring, no user) is dropped: show sign-in.
+  // Unknown (offline, SDK not loaded) keeps the session so offline work continues.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for a restored session
+  useEffect(() => {
+    if (!phoneAuth || !session) return;
+    void phoneAuth.currentUid().then((uid) => {
+      if (sessionIsStale(session.uid, uid)) {
+        sessionStorage.removeItem(SESSION_KEY);
+        window.location.reload();
+      }
+    });
+  }, []);
+
   // Firebase ID tokens last about an hour. Renew the stored token now, every 45 minutes, and when the phone comes
   // back online or the app is shown again, so calls that read session.token stay valid. The sync queue asks for a
   // fresh token for each send (see handleSyncNow), so queued items sent after a long offline spell still go through.
@@ -292,6 +314,11 @@ export function App() {
     }
   }, [locale, direction]);
 
+  // The screen's list follows who is signed in and which masjid, not only the moments the queue is saved.
+  useEffect(() => {
+    setItems(queue.listForAccount(accountUid, institutionId));
+  }, [queue, accountUid, institutionId]);
+
   async function persistQueue(nextQueue: OfflineQueue, activePin: string) {
     // Store everyone's items (rule 6): another person's waiting items are never overwritten. Only the screen and
     // the sync are limited to the signed-in person and mosque.
@@ -316,7 +343,6 @@ export function App() {
     if (!claimed.ok && claimed.reason !== 'NO_INVITE') {
       // Back to the number step with the error shown inside the card.
       await phoneAuth?.signOut();
-      setSignInKey((k) => k + 1);
       return 'NETWORK';
     }
     // No membership: the session is kept with no mosque, and the "no masjid yet" card shows below.
@@ -350,10 +376,11 @@ export function App() {
       );
       if (!ok) return;
     }
-    await phoneAuth?.signOut();
-    sessionStorage.removeItem(SESSION_KEY);
-    setSession(null);
-    setSignInKey((k) => k + 1);
+    await endSession({
+      signOut: async () => phoneAuth?.signOut(),
+      removeSession: () => sessionStorage.removeItem(SESSION_KEY),
+      reload: () => window.location.reload(),
+    });
   }
 
   async function handleDevSignIn(event: React.FormEvent) {
@@ -801,11 +828,7 @@ export function App() {
         compact={unlocked}
       />
 
-      {phoneAuth && !session && (
-        <>
-          <SignIn key={signInKey} locale={locale} auth={phoneAuth} onSignedIn={handlePhoneSignedIn} />
-        </>
-      )}
+      {phoneAuth && !session && <SignIn locale={locale} auth={phoneAuth} onSignedIn={handlePhoneSignedIn} />}
 
       {/* A signed-in person with no masjid can register one (online only), or wait to be invited. */}
       {session && !session.institutionId && (
@@ -846,7 +869,7 @@ export function App() {
         </section>
       )}
 
-      {!unlocked ? (
+      {showWork && !unlocked ? (
         <section className="card">
           <h2>Offline PIN</h2>
           <form onSubmit={handleUnlock} className="field-group">
@@ -865,7 +888,7 @@ export function App() {
             </button>
           </form>
         </section>
-      ) : (
+      ) : showWork ? (
         <>
           {viewsFor(GROUP_OF[activeTab], session?.role).length > 1 && (
             <Segmented
@@ -1441,7 +1464,7 @@ export function App() {
           <Toast message={toast} onDone={() => setToast('')} />
           <BottomNav active={GROUP_OF[activeTab]} locale={locale} onSelect={(g) => setActiveTab(VIEWS[g][0])} />
         </>
-      )}
+      ) : null}
     </main>
   );
 }

@@ -4,6 +4,7 @@
  * no token, no code and no other personal data.
  */
 import { type Locale, t } from '@hmsjd/i18n';
+import { hasRight } from '@hmsjd/permissions';
 import type { Tone } from '../components/tone.ts';
 import type { Session } from './session.ts';
 import { authedCall, type VoucherCallResult } from './voucher.ts';
@@ -33,7 +34,7 @@ const ur = (locale: Locale) => (locale === 'ur' ? 1 : 0);
 
 /** Only the president manages members; the vice president and everyone else never see this screen. */
 export function canManageMembers(role: string | undefined): boolean {
-  return role === 'president';
+  return hasRight(role ?? '', 'manage_members');
 }
 
 /** A vice president always approves; only a committee member has the switch. */
@@ -57,6 +58,7 @@ export const roleLabel = (role: string, locale: Locale): string => (ROLE_LABEL[r
 export function inviteStateLabel(status: InviteView['status'], locale: Locale): { tone: Tone; text: string } {
   if (status === 'pending') return { tone: 'wait', text: ['Invited', 'مدعو'][ur(locale)] };
   if (status === 'accepted') return { tone: 'ok', text: ['Joined', 'شامل ہو گیا'][ur(locale)] };
+  if (status === 'revoked') return { tone: 'bad', text: ['Revoked', 'واپس لی گئی'][ur(locale)] };
   return { tone: 'bad', text: ['Cancelled', 'منسوخ'][ur(locale)] };
 }
 

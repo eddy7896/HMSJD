@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   buildInviteMessage,
@@ -6,6 +7,7 @@ import {
   canChangeRole,
   canManageMembers,
   INVITE_ROLES,
+  inviteStateLabel,
   inviteMember,
   listMembers,
   memberMessage,
@@ -188,4 +190,16 @@ test('an empty or blank VITE_APP_URL falls back to the page origin', () => {
   assert.equal(resolveAppUrl('   ', 'https://here.test'), 'https://here.test');
   assert.equal(resolveAppUrl(undefined, 'https://here.test'), 'https://here.test');
   assert.equal(resolveAppUrl(' https://app.test ', 'https://here.test'), 'https://app.test');
+});
+
+test('revoked invites are labelled Revoked, cancelled ones Cancelled, in both languages', () => {
+  assert.equal(inviteStateLabel('revoked', 'en').text, 'Revoked');
+  assert.equal(inviteStateLabel('cancelled', 'en').text, 'Cancelled');
+  assert.notEqual(inviteStateLabel('revoked', 'ur').text, inviteStateLabel('cancelled', 'ur').text);
+  assert.match(inviteStateLabel('revoked', 'ur').text, /[؀-ۿ]/);
+});
+
+test('canManageMembers follows the manage_members right', () => {
+  const src = readFileSync(new URL('../src/offline/members.ts', import.meta.url), 'utf8');
+  assert.match(src, /hasRight\(role \?\? '', 'manage_members'\)/);
 });

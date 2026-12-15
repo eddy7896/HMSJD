@@ -118,3 +118,40 @@ export async function claimInvites(
       }
     : claimed;
 }
+
+/**
+ * Whether the PIN card and the work tabs may show. With real sign-in they need a masjid: a signed-out or
+ * no-masjid person must never record money into a queue that would never sync (rule 6). Only demo mode (no
+ * phone sign-in configured) keeps the sample account.
+ */
+export function canShowWork(hasPhoneAuth: boolean, session: Session | null): boolean {
+  return !hasPhoneAuth || Boolean(session?.institutionId);
+}
+
+/**
+ * True when the app session no longer matches Firebase: Firebase finished restoring and reports no user (null) or
+ * another person. `undefined` means unknown (for example offline, SDK not loaded): the session is kept.
+ */
+export function sessionIsStale(sessionUid: string, firebaseUid: string | null | undefined): boolean {
+  return firebaseUid !== undefined && firebaseUid !== sessionUid;
+}
+
+/**
+ * Ends the session. Per-person screen state (money lists, forms, PIN, unlocked flag) lives in many React states, so
+ * instead of resetting each one the page is reloaded: the next person starts from the PIN gate and sign-in with
+ * nothing of the previous person in memory. The encrypted queue is already saved on every change, so nothing is
+ * lost. A failing Firebase sign-out still clears the session and reloads.
+ */
+export async function endSession(deps: {
+  signOut: () => Promise<void>;
+  removeSession: () => void;
+  reload: () => void;
+}): Promise<void> {
+  try {
+    await deps.signOut();
+  } catch {
+    // Clear and reload anyway; the stored session is gone, so the Firebase user cannot be used by the app.
+  }
+  deps.removeSession();
+  deps.reload();
+}

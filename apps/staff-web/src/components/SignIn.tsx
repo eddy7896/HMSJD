@@ -88,7 +88,11 @@ export function SignIn({
         return;
       }
       const failure = await onSignedIn(r);
-      if (failure) setError(failure);
+      if (failure) {
+        // Back to the number step with the error shown here; the card is not remounted, so the error stays.
+        setError(failure);
+        setStep('number');
+      }
     } finally {
       setBusy(false);
     }

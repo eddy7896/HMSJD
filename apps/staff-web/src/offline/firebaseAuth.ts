@@ -33,13 +33,15 @@ export interface PhoneAuthDeps {
 }
 
 export type SendError = 'INVALID_PHONE' | 'TOO_MANY' | 'NETWORK';
-export type ConfirmError = 'WRONG_CODE' | 'EXPIRED' | 'NETWORK';
+export type ConfirmError = 'WRONG_CODE' | 'EXPIRED' | 'TOO_MANY' | 'NETWORK';
 
 export interface PhoneAuth {
   sendCode(phoneE164: string): Promise<'sent' | { error: SendError }>;
   confirmCode(code: string): Promise<Session | { error: ConfirmError }>;
   /** A fresh ID token for API calls, or null when signed out or the token cannot be refreshed (offline). */
   getToken(expectedUid?: string): Promise<string | null>;
+  /** The restored Firebase user's uid, null when Firebase finished and has no user, undefined when unknown (offline). */
+  currentUid(): Promise<string | null | undefined>;
   signOut(): Promise<void>;
 }
 
@@ -56,6 +58,7 @@ function sendErrorFor(code: string): SendError {
 
 function confirmErrorFor(code: string): ConfirmError {
   if (code === 'auth/invalid-verification-code') return 'WRONG_CODE';
+  if (code === 'auth/too-many-requests' || code === 'auth/quota-exceeded') return 'TOO_MANY';
   if (code === 'auth/code-expired' || code === 'auth/invalid-verification-id' || code === 'auth/session-expired') {
     return 'EXPIRED';
   }
@@ -106,6 +109,14 @@ export function createPhoneAuth(deps: PhoneAuthDeps): PhoneAuth {
       }
     },
 
+    async currentUid() {
+      try {
+        return (signedIn ?? (await deps.currentUser()))?.uid ?? null;
+      } catch {
+        return undefined;
+      }
+    },
+
     async signOut() {
       pending = null;
       signedIn = null;
@@ -131,7 +142,8 @@ export function createFirebasePhoneAuth(config: FirebaseWebConfig, recaptchaCont
   let authPromise: Promise<import('@firebase/auth').Auth> | null = null;
 
   function getAuthInstance() {
-    authPromise ??= (async () => {
+    if (authPromise) return authPromise;
+    const p: Promise<import('@firebase/auth').Auth> = (async () => {
       const [{ initializeApp }, authSdk] = await Promise.all([import('@firebase/app'), import('@firebase/auth')]);
       const app = initializeApp({
         apiKey: config.apiKey,
@@ -144,7 +156,12 @@ export function createFirebasePhoneAuth(config: FirebaseWebConfig, recaptchaCont
       if (config.emulatorUrl) authSdk.connectAuthEmulator(auth, config.emulatorUrl, { disableWarnings: true });
       return auth;
     })();
-    return authPromise;
+    authPromise = p;
+    // A failed SDK load (offline) must not be cached forever: the next call tries again.
+    p.catch(() => {
+      if (authPromise === p) authPromise = null;
+    });
+    return p;
   }
 
   return createPhoneAuth({

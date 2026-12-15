@@ -33,7 +33,11 @@ export interface VerificationView {
 
 const ur = (locale: Locale) => (locale === 'ur' ? 1 : 0);
 
-/** Only the president handles verification; vice president and everyone else never see it. */
+/**
+ * Only the president handles verification; vice president and everyone else never see it (design spec
+ * 2026-12-15-signin-registration: a vice president never manages verification). Kept president-only on purpose,
+ * not derived from manage_members.
+ */
 export function canSeeVerification(role: string | undefined): boolean {
   return role === 'president';
 }
