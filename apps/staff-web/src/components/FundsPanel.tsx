@@ -1,32 +1,23 @@
 import { formatInrPaise } from '@hmsjd/i18n';
 import { useState } from 'react';
 import {
+  type CorrectionView,
   canApproveCorrections,
   canProposeOpening,
   canProposeReversal,
-  type CorrectionView,
   correctionMessage,
   decideCorrection,
   type FundView,
+  fundLabel,
   type LedgerRow,
   listCorrections,
   listFunds,
   listLedger,
   proposeOpeningBalance,
-  reverseEntry,
   reversalNeedsPresident,
+  reverseEntry,
 } from '../offline/funds.ts';
 import type { Session } from '../offline/session.ts';
-
-const FUND_LABELS: Record<string, string> = {
-  general: 'General',
-  property_income: 'Property income',
-  capital: 'Capital',
-  zakat: 'Zakat',
-  sadaqat: 'Sadaqat',
-  fitr: 'Fitr',
-  imdad: 'Imdad',
-};
 
 /** Fund balances, the ledger, and corrections that wait for the president (SSOT F-4, F-10). */
 export function FundsPanel({ session, baseUrl, today }: { session: Session | null; baseUrl: string; today: string }) {
@@ -40,7 +31,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
   const [reverseReason, setReverseReason] = useState('');
   const [decisionReason, setDecisionReason] = useState('');
 
-  const code = (fundId: string) => FUND_LABELS[funds.find((f) => f.id === fundId)?.code ?? ''] ?? 'Fund';
+  const code = (fundId: string) => fundLabel(funds.find((f) => f.id === fundId)?.code ?? '', 'Fund');
 
   async function refresh() {
     if (!session) {
@@ -104,7 +95,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
           {funds.map((f) => (
             <li key={f.id} className="queue-item">
               <span>
-                {FUND_LABELS[f.code] ?? f.code}
+                {fundLabel(f.code)}
                 {f.restricted ? ' (restricted)' : ''}: <strong>{formatInrPaise(f.balancePaise)}</strong>
                 {f.openingBalanceSetAt === null ? ' · opening balance not set' : ''}
               </span>
@@ -145,10 +136,11 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
                     : `Reverse an entry in ${code(c.fundId ?? '')}: ${c.reason ?? ''}`}
                 </span>
                 {canApproveCorrections(session?.role) && (
-                  <span>
+                  <span className="row-actions">
+                    <label htmlFor={`reason-${c.id}`}>Reason (optional)</label>
                     <input
+                      id={`reason-${c.id}`}
                       className="field-input"
-                      aria-label="Reason (optional)"
                       value={decisionReason}
                       onChange={(e) => setDecisionReason(e.target.value)}
                     />

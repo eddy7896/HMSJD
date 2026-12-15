@@ -1,8 +1,11 @@
-import { hasRight } from '@hmsjd/permissions';
 import { formatInrPaise, getDirection, type Locale, t } from '@hmsjd/i18n';
+import { hasRight } from '@hmsjd/permissions';
 import { useEffect, useMemo, useState } from 'react';
+import { FundsPanel } from './components/FundsPanel.tsx';
+import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
 import { ReportPanel } from './components/ReportPanel.tsx';
-import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
+import { API_BASE_URL, PUBLIC_WEB_BASE_URL } from './config.ts';
+import { createApiSender } from './offline/apiSender.ts';
 import {
   buildCashCountPayload,
   type CashCountView,
@@ -12,8 +15,13 @@ import {
   totalPaise,
   type WitnessSignatures,
 } from './offline/cashCount.ts';
-import { FundsPanel } from './components/FundsPanel.tsx';
-import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
+import { fundLabel } from './offline/funds.ts';
+import { chandaHouseholdFields, fetchHouseholds, type HouseholdOption, householdLabel } from './offline/households.ts';
+import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
+import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
+import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
+import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
+import { claimInvites, createDevSession, type Session } from './offline/session.ts';
 import {
   canChangeSettings,
   DEFAULT_SETTINGS,
@@ -21,13 +29,12 @@ import {
   type MosqueSettings,
   saveSettings,
 } from './offline/settings.ts';
-import { API_BASE_URL, PUBLIC_WEB_BASE_URL } from './config.ts';
-import { createApiSender } from './offline/apiSender.ts';
+import { OfflineQueue, type QueueItem } from './offline/syncQueue.ts';
 import {
   buildTransferPayload,
   createTransfer,
-  decideTransfer,
   DESTINATION_FUNDS,
+  decideTransfer,
   FUND_OPTIONS,
   listTransfers,
   SOURCE_FUNDS,
@@ -35,9 +42,6 @@ import {
   transferMessage,
   transferStatusLabel,
 } from './offline/transfer.ts';
-import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
-import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
-import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
 import {
   buildVoucherPayload,
   canDecideVouchers,
@@ -55,8 +59,6 @@ import {
   type VoucherView,
   WELFARE_PURPOSES,
 } from './offline/voucher.ts';
-import { claimInvites, createDevSession, type Session } from './offline/session.ts';
-import { OfflineQueue, type QueueItem } from './offline/syncQueue.ts';
 
 const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
 const DEMO_ACCOUNT_UID = 'local-staff-user';
@@ -123,6 +125,8 @@ export function App() {
   const [houseOrLandmark, setHouseOrLandmark] = useState('');
 
   // Chanda form state
+  const [households, setHouseholds] = useState<HouseholdOption[]>([]);
+  const [chandaHouseholdId, setChandaHouseholdId] = useState('');
   const [fundCode, setFundCode] = useState('general');
   const [rupeesInput, setRupeesInput] = useState('');
 
@@ -166,7 +170,10 @@ export function App() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once for a restored session
   useEffect(() => {
-    if (session) void loadSettings(session);
+    if (session) {
+      void loadSettings(session);
+      void loadHouseholds(session);
+    }
   }, []);
 
   useEffect(() => {
@@ -209,11 +216,17 @@ export function App() {
     setSession(next);
     setSignInMessage(`Signed in as ${claimed.role}.`);
     void loadSettings(next);
+    void loadHouseholds(next);
   }
 
   async function loadSettings(s: Session) {
     const r = await fetchSettings(API_BASE_URL, s);
     if (r.ok) setSettings(r.settings);
+  }
+
+  async function loadHouseholds(s: Session) {
+    const r = await fetchHouseholds(API_BASE_URL, s);
+    if (r.ok) setHouseholds(r.households);
   }
 
   async function handleSaveSettings(next: MosqueSettings): Promise<string> {
@@ -272,7 +285,7 @@ export function App() {
         mosqueName: session?.institutionName || 'Masjid Noor (Demo)',
         householdHead: String(item.payload.localReceiptHeadName ?? 'Household'),
         amountPaise: Number(item.payload.amountPaise),
-        fundCode: String(item.payload.fundCode),
+        fundCode: fundLabel(String(item.payload.fundCode)),
         businessDate: String(item.payload.businessDate),
         receiptNumber: item.receiptNumber ?? null,
         hijriAdjustDays: settings.hijriAdjustDays,
@@ -332,16 +345,16 @@ export function App() {
         entryKind: 'chanda',
         amountPaise: paise,
         businessDate: todayIso,
-        localReceiptHeadName: headName.trim() || 'Household',
+        ...chandaHouseholdFields(households, chandaHouseholdId),
       },
     });
     await persistQueue(queue, pin);
     setReceiptPreview(
       buildShareableReceiptText({
         mosqueName: session?.institutionName || 'Masjid Noor (Demo)',
-        householdHead: headName.trim() || 'Household',
+        householdHead: chandaHouseholdFields(households, chandaHouseholdId).localReceiptHeadName,
         amountPaise: paise,
-        fundCode,
+        fundCode: fundLabel(fundCode),
         businessDate: todayIso,
         receiptNumber: null,
         hijriAdjustDays: settings.hijriAdjustDays,
@@ -536,6 +549,7 @@ export function App() {
       }),
     );
     await persistQueue(queue, pin);
+    void loadHouseholds(session);
     const left = result.filter((i) => i.status !== 'synced').length;
     setSyncMessage(left === 0 ? 'All items sent.' : `${left} item(s) not sent yet. They are kept safely.`);
   }
@@ -720,6 +734,21 @@ export function App() {
               <section className="card">
                 <h2>Record chanda</h2>
                 <form onSubmit={handleRecordChanda} className="field-group">
+                  <label htmlFor="household-select">Household</label>
+                  <select
+                    id="household-select"
+                    className="field-input"
+                    value={chandaHouseholdId}
+                    onChange={(e) => setChandaHouseholdId(e.target.value)}
+                  >
+                    <option value="">No household (walk-in)</option>
+                    {households.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {householdLabel(h)}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="hint">A household you just added shows here after the next send.</p>
                   <label htmlFor="fund-select">Fund</label>
                   <select
                     id="fund-select"

@@ -59,3 +59,18 @@ body {
   border-block-end: 1px solid var(--color-border);
   text-align: start;
 }
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+@media (max-width: 480px) {
+  .totals-table {
+    font-size: 0.8125rem;
+  }
+
+  .totals-table th,
+  .totals-table td {
+    padding-inline: var(--space-micro-2);
+  }
+}

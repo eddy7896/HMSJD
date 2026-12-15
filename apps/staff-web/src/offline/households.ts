@@ -1,0 +1,41 @@
+/**
+ * Households the chanda form can pick from. The list comes from the server (only synced households have an id
+ * a payment can point at); a household still waiting to send appears after the next send.
+ */
+import type { Session } from './session.ts';
+import { authedCall, type VoucherCallResult } from './voucher.ts';
+
+export interface HouseholdOption {
+  id: string;
+  headName: string;
+  lane: string;
+  houseOrLandmark: string;
+}
+
+export async function fetchHouseholds(
+  baseUrl: string,
+  session: Session,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VoucherCallResult<{ households: HouseholdOption[] }>> {
+  const r = await authedCall(baseUrl, session, '/api/v1/households', { method: 'GET' }, fetchImpl);
+  if (!r.ok) return r;
+  const raw = (r.body.households as (HouseholdOption & { active?: boolean })[] | undefined) ?? [];
+  const households = raw
+    .filter((h) => h.active !== false)
+    .map(({ id, headName, lane, houseOrLandmark }) => ({ id, headName, lane, houseOrLandmark }))
+    .sort((a, b) => a.lane.localeCompare(b.lane) || a.headName.localeCompare(b.headName));
+  return { ok: true, households };
+}
+
+export function householdLabel(h: HouseholdOption): string {
+  return `${h.headName} (${h.lane}, ${h.houseOrLandmark})`;
+}
+
+/** What goes on a chanda entry: the household id for the server, the head's name for the receipt on this phone. */
+export function chandaHouseholdFields(
+  options: HouseholdOption[],
+  selectedId: string,
+): { householdId?: string; localReceiptHeadName: string } {
+  const h = options.find((o) => o.id === selectedId);
+  return h ? { householdId: h.id, localReceiptHeadName: h.headName } : { localReceiptHeadName: 'Household' };
+}

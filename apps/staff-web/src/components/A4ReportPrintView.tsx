@@ -1,4 +1,5 @@
 import { formatInrPaise, getDirection, type Locale } from '@hmsjd/i18n';
+import { fundLabel } from '../offline/funds.ts';
 import { formatDateWithHijri } from '../offline/receiptAndHijri.ts';
 
 export interface PrintableFundRow {
@@ -61,7 +62,7 @@ export function A4ReportPrintView({
         <tbody>
           {rows.map((row) => (
             <tr key={row.fundCode}>
-              <td>{row.fundCode}</td>
+              <td>{fundLabel(row.fundCode)}</td>
               <td>{formatInrPaise(row.openingPaise)}</td>
               <td>{formatInrPaise(row.totalInPaise)}</td>
               <td>{formatInrPaise(row.totalOutPaise)}</td>
