@@ -3,11 +3,15 @@
   "status": [
     {
       "tone": "ok",
-      "text": "Pull requests 1 to 37 are merged into main."
+      "text": "Pull requests 1 to 56 and 58 to 61 are merged into main."
     },
     {
       "tone": "bad",
-      "text": "Pull requests 38 (monthly report tab, publish guards) and 39 (real mosque name on receipts) are open for owner review."
+      "text": "Pull request 62 (staff-web phone sign-in, register, verification card, Members) and 57 (offline fonts) are open for owner review."
+    },
+    {
+      "tone": "bad",
+      "text": "ADR-0023 is still Proposed; real Firebase is not connected; the emulator and phone passes are not done."
     },
     {
       "tone": "bad",
@@ -19,37 +23,198 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests 1 to 37)",
+      "purpose": "Releasable code (includes pull requests up to 61, except 57)",
       "ahead": "",
       "behind": ""
     },
     {
-      "name": "feat/staff-web/report-approve-publish",
+      "name": "feat/staff-web/phone-signin",
       "owner": "agent",
-      "purpose": "Open pull request 38",
-      "ahead": 1,
+      "purpose": "Open pull request 62",
+      "ahead": 37,
       "behind": 0
     },
     {
-      "name": "fix/staff-web/p1-3c-mosque-name",
+      "name": "fix/staff-web/offline-fonts",
       "owner": "agent",
-      "purpose": "Open pull request 39",
+      "purpose": "Open pull request 57",
       "ahead": 1,
-      "behind": 0
+      "behind": 5
     }
   ],
   "ledger": [
     {
+      "pr": "#62",
+      "title": "feat(staff-web): phone sign-in, register a masjid, verification and members",
+      "state": "open",
+      "branch": "feat/staff-web/phone-signin",
+      "task": ""
+    },
+    {
+      "pr": "#61",
+      "title": "feat(api): verify real Firebase ID tokens",
+      "state": "merged",
+      "branch": "feat/api/firebase-verifier",
+      "task": ""
+    },
+    {
+      "pr": "#60",
+      "title": "chore(shared): narrow the banned Firebase dependency rule to data products",
+      "state": "merged",
+      "branch": "chore/shared/narrow-firebase-ban",
+      "task": ""
+    },
+    {
+      "pr": "#59",
+      "title": "feat(api): masjid registration, invites, vice president role and verification",
+      "state": "merged",
+      "branch": "feat/shared/vice-president-role",
+      "task": ""
+    },
+    {
+      "pr": "#58",
+      "title": "docs: ADR-0023 and design for sign-in, masjid registration and invitations",
+      "state": "merged",
+      "branch": "docs/shared/signin-registration-design",
+      "task": ""
+    },
+    {
+      "pr": "#57",
+      "title": "fix(staff-web): fonts are kept for the offline start",
+      "state": "open",
+      "branch": "fix/staff-web/offline-fonts",
+      "task": ""
+    },
+    {
+      "pr": "#56",
+      "title": "test(api): a whole day on real PostgreSQL",
+      "state": "merged",
+      "branch": "test/api/postgres-day",
+      "task": ""
+    },
+    {
+      "pr": "#55",
+      "title": "fix: bundle the design fonts, centre titles, consistent form controls",
+      "state": "merged",
+      "branch": "fix/staff-web/alignment-typography",
+      "task": ""
+    },
+    {
+      "pr": "#54",
+      "title": "fix(staff-web): Urdu labels on chanda form, softer skyline",
+      "state": "merged",
+      "branch": "fix/staff-web/urdu-collect-home",
+      "task": ""
+    },
+    {
+      "pr": "#53",
+      "title": "feat(staff-web): new chanda flow and action-card Home",
+      "state": "merged",
+      "branch": "feat/staff-web/chanda-flow-action-home",
+      "task": ""
+    },
+    {
+      "pr": "#52",
+      "title": "chore(dev): npm run demo, one command to run everything with made-up data",
+      "state": "merged",
+      "branch": "chore/shared/one-click-demo",
+      "task": ""
+    },
+    {
+      "pr": "#51",
+      "title": "feat: redesign staff app and public page to the proposed design system (stacked on #50)",
+      "state": "merged",
+      "branch": "feat/staff-web/redesign-screens",
+      "task": ""
+    },
+    {
+      "pr": "#50",
+      "title": "docs(design): proposed warm sand and gold direction (ADR-0022), tokens 0.2.0",
+      "state": "merged",
+      "branch": "chore/shared/design-gold-alabaster",
+      "task": ""
+    },
+    {
+      "pr": "#49",
+      "title": "feat(staff-web): service worker so the app opens offline, plus app icons",
+      "state": "merged",
+      "branch": "feat/staff-web/service-worker-icons",
+      "task": ""
+    },
+    {
+      "pr": "#48",
+      "title": "feat(staff-web): household picker works offline (list kept encrypted with the PIN)",
+      "state": "merged",
+      "branch": "feat/staff-web/offline-household-list",
+      "task": ""
+    },
+    {
+      "pr": "#47",
+      "title": "chore(hub): screens retaken after the UI fixes",
+      "state": "merged",
+      "branch": "chore/shared/hub-screens-v2",
+      "task": ""
+    },
+    {
+      "pr": "#46",
+      "title": "fix(api): public report shows one combined welfare line (R-6)",
+      "state": "merged",
+      "branch": "fix/api/r6-welfare-line",
+      "task": ""
+    },
+    {
+      "pr": "#45",
+      "title": "fix: household picker on Record chanda, plus UI fixes from the browser pass",
+      "state": "merged",
+      "branch": "fix/staff-web/household-picker-and-ui",
+      "task": ""
+    },
+    {
+      "pr": "#44",
+      "title": "chore(hub): real screenshots on the Screens tab",
+      "state": "merged",
+      "branch": "chore/shared/hub-screens-images",
+      "task": ""
+    },
+    {
+      "pr": "#43",
+      "title": "fix: transfers only between General and Property income; close P2-4 and P2-5",
+      "state": "merged",
+      "branch": "chore/shared/close-p2-4-p2-5",
+      "task": ""
+    },
+    {
+      "pr": "#42",
+      "title": "feat: QR code with logo for the public month page, revision mark (P3-3)",
+      "state": "merged",
+      "branch": "feat/public-web/p3-3-qr-and-revisions",
+      "task": ""
+    },
+    {
+      "pr": "#41",
+      "title": "feat(api): P2-3 interrupted bill photo upload recovers",
+      "state": "merged",
+      "branch": "feat/api/p2-3-upload-recovery",
+      "task": ""
+    },
+    {
+      "pr": "#40",
+      "title": "chore(shared): hub data after PR #37",
+      "state": "merged",
+      "branch": "chore/shared/hub-after-pr37",
+      "task": ""
+    },
+    {
       "pr": "#39",
       "title": "fix(staff-web): receipt shows the real mosque name (P1-3c)",
-      "state": "open",
+      "state": "merged",
       "branch": "fix/staff-web/p1-3c-mosque-name",
       "task": "P1-3c"
     },
     {
       "pr": "#38",
       "title": "feat: monthly report tab and server-side publish guards (P3-1)",
-      "state": "open",
+      "state": "merged",
       "branch": "feat/staff-web/report-approve-publish",
       "task": "P3-1"
     },
@@ -79,6 +244,13 @@
       "title": "chore(shared): hub screens and flows reflect what is built",
       "state": "merged",
       "branch": "chore/shared/hub-screens-flows",
+      "task": ""
+    },
+    {
+      "pr": "#33",
+      "title": "chore(shared): hub data after PR #32",
+      "state": "merged",
+      "branch": "chore/shared/hub-after-pr32",
       "task": ""
     },
     {
@@ -313,7 +485,11 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Merge pull requests 38 and 39.",
+    "Review and merge pull request 62 (phone sign-in, register, verification card, Members) and 57.",
+    "Decide ADR-0023 (Proposed): accept it or say what to change.",
+    "Decide whether Firebase sign-in survives closing the app (tab-only today) or persists on the phone (ADR-0002 item 7).",
+    "Connect a real Firebase project: Phone only, Google off, Firestore deleted or deny-all, Blaze budget alert, SMS India only, authorized domains (runbook).",
+    "Try sign-in, register, verification and Members on a phone and with the Firebase emulator.",
     "Read the draft runbook (documentation/runbook.md) and say what is wrong or missing; it has never been run.",
     "Decide what to do with the untracked apps/public-web/AGENTS.md (it has not been read or committed).",
     "Later, if wanted: protect main (steps in the Gate 5 report).",

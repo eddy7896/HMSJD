@@ -40,7 +40,7 @@ export function ReportPanel({
     const r = await previewReport(baseUrl, session, month);
     if (!r.ok) {
       setPreview(null);
-      setMessage(reportMessage(r.reason));
+      setMessage(reportMessage(r.reason, locale));
       return null;
     }
     setPreview(r.preview);
@@ -51,7 +51,7 @@ export function ReportPanel({
   async function publish() {
     if (!session) return;
     const r = await publishReport(baseUrl, session, month);
-    if (!r.ok) return setMessage(reportMessage(r.reason));
+    if (!r.ok) return setMessage(reportMessage(r.reason, locale));
     await load();
     setMessage(`Published revision ${r.report.revision} of ${r.report.yearMonth}. It is now frozen and public.`);
   }

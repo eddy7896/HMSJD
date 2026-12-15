@@ -4,6 +4,7 @@ packages:
 
 allowBuilds:
   esbuild: true
+  "@firebase/util": false
 
 # firebase-admin lists Firestore and Cloud Storage as optional dependencies. We verify sign-in tokens only
 # (ADR-0023: no Firestore), so remove them from the install.

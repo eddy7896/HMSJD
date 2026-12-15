@@ -136,6 +136,19 @@ function firestoreImport(root, add) {
   });
 }
 
+// ADR-0023, ADR-0002: sign-in is by phone code only; no Google or other OAuth sign-in
+function googleSignin(root, add) {
+  // Bare tokens on any non-comment line, so multi-line imports, references and require() are caught.
+  const pattern = /\bGoogleAuthProvider\b|\bsignInWith(Popup|Redirect)\b|\bOAuthProvider\s*\(\s*['"]google\.com|@react-oauth\/google|package:google_sign_in\/|\bGoogleSignIn\s*\(/;
+  // The only exception: the staff-web test that proves these names are banned and names them in a regex.
+  const exempt = 'apps/staff-web/test/firebase_auth.test.ts';
+  const files = codeFiles(root, /\.(ts|tsx|js|mjs|dart)$/).filter((f) => f !== exempt);
+  eachLine(root, files, (line, f, n) => {
+    if (/^\s*(\/\/|\/\*|\*)/.test(line)) return;
+    if (pattern.test(line)) add('error', 'google-signin', `Google or pop-up sign-in used on line ${n}; sign-in is by phone code only`, f);
+  });
+}
+
 // G6, ADR-0007: money is integer paise
 function moneyFloat(root, add) {
   const money = '(?:amount|paise|balance|price|fee|pledge|total|threshold)';
@@ -181,6 +194,7 @@ export function runProjectRules(root, config = {}) {
   hubFresh(root, config, add);
   clientDb(root, add);
   firestoreImport(root, add);
+  googleSignin(root, add);
   moneyFloat(root, add);
   rtlPhysical(root, add);
   personalData(root, add);

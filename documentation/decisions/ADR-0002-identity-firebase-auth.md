@@ -35,7 +35,7 @@ Staff sign in by SMS one-time code. Checked 2026-11-28: the [privacy page](https
 | No Firebase database or storage SDK in the repo | Drift rule `banned-dependency` (by package name in manifests; in `pnpm-lock.yaml` only direct dependencies under `importers:` count, so transitive internals of `firebase-admin` such as `@firebase/database` are accepted) and project rule `firestore-import` (by import of the Firestore, Realtime Database, Storage and Analytics entry points). Web sign-in uses `@firebase/app` and `@firebase/auth` directly. |
 
 ## Open decisions
-None.
+- Flagged 2026-12-15, not decided: item 7 says the app unlocks offline after sign-in, but staff-web keeps the Firebase session for the browser tab only (`browserSessionPersistence`), so closing the app needs a new SMS code and a cold start with no internet cannot sign in. Whether to persist the Firebase session on the phone is the owner's decision (see [ADR-0023](ADR-0023-masjid-registration-invitations.md)). This note does not change the decision.
 
 ## Status of the work
 Not built.

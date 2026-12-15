@@ -38,7 +38,7 @@ test('E-FIN (document): fails when the documents disagree', () => {
   assert.ok(fundProblems(change(adr7, 'The fund list is fixed: General, Property income, Capital,', 'The fund list is fixed: General, Property income,'), ssot).length);
 });
 
-const LIVE = ['client-db', 'banned-dependency', 'role-matrix', 'money-float', 'fund-rules', 'secrets-ignored', 'personal-data', 'firestore-import'];
+const LIVE = ['client-db', 'banned-dependency', 'role-matrix', 'money-float', 'fund-rules', 'secrets-ignored', 'personal-data', 'firestore-import', 'google-signin'];
 const agents = read('AGENTS.md');
 const coverage = json('evals/rules-coverage.json');
 const taskIds = ['documentation/phase0_plan.md', 'documentation/implementation_plan.md'].flatMap((f) => parseTasks(read(f), f)).map((t) => t.id);

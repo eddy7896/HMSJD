@@ -58,6 +58,30 @@ Status: draft written 2026-12-11 for task P4-3. **Nothing here has been run.** T
 - A rejected masjid can upload again and resubmit; it then appears in the list again.
 - Verification documents are personal data: use only made-up documents until the lawyer's review (rule 10).
 
+### Try phone sign-in on your machine (Firebase Auth emulator)
+- Staff-web phone sign-in is on only when the four `VITE_FIREBASE_*` settings in `.env.example` are filled in (in `apps/staff-web/.env.local`, which is not committed). With them empty, `npm run demo` and `npm run dev` keep the dev sign-in form.
+- Start the emulator (needs the Firebase CLI and Java; nothing leaves your machine): `firebase emulators:start --only auth --project hmsjd-local`. It listens on `127.0.0.1:9099`.
+- In `apps/staff-web/.env.local` set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_APP_ID` to any made-up text, `VITE_FIREBASE_PROJECT_ID=hmsjd-local`, and `VITE_FIREBASE_AUTH_EMULATOR_URL=http://127.0.0.1:9099`. Start the API with `FIREBASE_PROJECT_ID=hmsjd-local` and `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099`.
+- In `npm run demo` the sign-in numbers include `+910000000009`, a made-up person with no masjid: signing in with it shows "Register your masjid". A masjid registered in the demo stays pending and cannot be verified there: verifying needs the platform owner, and the API refuses owner phones while test tokens are on (ADR-0023 review item M6). The demo has no verify shortcut. To see the verified state, use the `verify:masjid` command against a real database (above).
+- Registering a masjid and uploading verification documents work online only. Documents are held in memory until uploaded and are never saved on the phone or in the waiting queue.
+- Open staff-web, enter a made-up Indian mobile number, and read the six-digit code from the emulator's terminal output (or `http://127.0.0.1:4000/auth` if the emulator UI is on). Firebase sign-in is kept for the browser tab only (`browserSessionPersistence`, matching the app's session storage), so closing the tab signs the person out; the offline queue stays on the phone (encrypted with the app PIN, kept for every person who used the phone, so one person's waiting items are never overwritten by another's) and sends only after that same person signs in again. Members can sign out from the Home tab (Account). The emulator URL is ignored in production builds, and the API refuses the emulator in production.
+
+### Sign-in limits to know (staff-web)
+- The app PIN belongs to the device for now: the waiting queue on the phone is one encrypted store. A second person who tries a different PIN cannot unlock it. Per-person PINs are not built yet.
+- Closing the app (the tab) signs the person out (`browserSessionPersistence`; this ruling is unchanged and goes to the owner). A cold start with no internet therefore cannot sign in: signing in needs the internet. Work already saved stays on the phone and sends after the same person signs in again.
+- Signing out reloads the page, so the next person starts from sign-in with nothing of the previous person in memory.
+
+### Firebase owner steps before real sign-in (the owner's job; unverified until done)
+The real Firebase project is not connected to this code yet (unverified: nothing here has been run against it). In the Firebase console, check each of these before any real person signs in:
+- Authentication > Sign-in method: only **Phone** is enabled. **Google** and every other provider (email, anonymous and the rest) are disabled (ADR-0023 item 1). The code has no Google sign-in and `npm run check` fails if it appears (`google-signin`).
+- **Firestore** (and Realtime Database and Storage): do not create them. If a Firestore database already exists, delete it, or set its rules to deny all (`allow read, write: if false;`). The app never uses these products (rule 12).
+- Blaze plan budget alert: set a small budget alert before turning on SMS sign-in (SMS costs money; prices unverified).
+- SMS region policy: allow India only, so SMS cannot be sent to other regions.
+- Authorized domains: add the staff app's domain in Authentication settings, and remove any you do not use.
+- Test phone numbers: add made-up test numbers with fixed codes only for trials, and remove them before real use (a leftover test number is a way in with a known code). Real numbers are never put there.
+- Content Security Policy: if the host sets one, allow `www.google.com` and `www.gstatic.com` (reCAPTCHA), `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` (sign-in calls), and frames from the project's `authDomain`.
+- Then set the API's Firebase Admin settings (see `apps/api/.env.example`), `NODE_ENV=production` and `PLATFORM_OWNER_PHONES`, and the four `VITE_FIREBASE_*` settings for the staff-web build.
+
 ### Unknown problem
 - Capture the time, the request ID and the screen. Stop changes. Check disk space, memory and the last deployment. If it began right after a deployment, roll back to the previous tag (ADR-0012: deploys are by hand from a tag, so the previous tag is the rollback).
 
