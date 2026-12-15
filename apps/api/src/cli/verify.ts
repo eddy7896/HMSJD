@@ -1,4 +1,5 @@
 import { createApiPool } from '../db/pool.ts';
+import { isMainModule } from './isMain.ts';
 import type { MemberStore } from '../repositories/memberRepository.ts';
 import { PgMemberStore } from '../repositories/pg/pgMemberStore.ts';
 import { PgUnitOfWork } from '../repositories/pg/pgUnitOfWork.ts';
@@ -61,7 +62,7 @@ export async function runVerifyCli(argv: string[], deps: VerifyCliDeps): Promise
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url, process.argv[1])) {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     console.error('DATABASE_URL is required.');

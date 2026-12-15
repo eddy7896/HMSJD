@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import Fastify from 'fastify';
+import type { VerifiedIdentity } from '../src/auth/verifyToken.ts';
 import { buildApp } from '../src/app.ts';
 import { runVerifyCli } from '../src/cli/verify.ts';
-import { parsePlatformOwnerPhones } from '../src/plugins/platformOwner.ts';
+import { isMainModule } from '../src/cli/isMain.ts';
+import { registerAuthGuard } from '../src/plugins/authGuard.ts';
+import { assertPlatformOwnerConfig, parsePlatformOwnerPhones } from '../src/plugins/platformOwner.ts';
 import { InMemoryMemberStore } from '../src/repositories/memberRepository.ts';
 import { InMemoryPhase2Store } from '../src/repositories/phase2Repository.ts';
 import { InMemoryReportStore } from '../src/repositories/reportRepository.ts';
@@ -17,8 +26,15 @@ const PRES_A = ['pv-pres-a', '+910000000041'] as const;
 const PRES_B = ['pv-pres-b', '+910000000042'] as const;
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100, 7)]);
 
+// Test tokens can never be on while owner phones are set, so these tests use a stand-in verifier
+// (the place Firebase verification plugs in): `fake:<uid>|<phone>`.
+const fakeVerifier = async (token: string): Promise<VerifiedIdentity> => {
+  if (!token.startsWith('fake:')) throw new Error('bad token');
+  const [uid, phone] = token.slice(5).split('|');
+  return phone ? { uid, phoneNumber: phone } : { uid };
+};
 const auth = (uid: string, phone?: string, inst?: string) => ({
-  authorization: `Bearer test:${uid}${phone ? `|${phone}` : ''}`,
+  authorization: `Bearer fake:${uid}${phone ? `|${phone}` : ''}`,
   ...(inst ? { 'x-institution-id': inst } : {}),
 });
 
@@ -31,7 +47,8 @@ async function setup(platformOwnerPhones: string[] | null = [OWNER_PHONE]) {
   const blobStore = new InMemoryBlobStore();
   const app = await buildApp({
     nodeEnv: 'test',
-    allowTestTokens: true,
+    allowTestTokens: false,
+    tokenVerifier: fakeVerifier,
     memberStore,
     phase2Store,
     reportStore,
@@ -335,5 +352,97 @@ test('platform CLI: list, show, approve and reject call the stores directly and 
     await assert.rejects(runVerifyCli(['approve', s.idA], deps), /NOT_SUBMITTED|submitted/i);
   } finally {
     await s.app.close();
+  }
+});
+
+test('startup: owner phones together with test tokens are refused, and the error never prints a number', async () => {
+  for (const env of ['test', 'development']) {
+    await assert.rejects(
+      buildApp({ nodeEnv: env, allowTestTokens: true, platformOwnerPhones: [OWNER_PHONE] }),
+      (error: Error) => /ALLOW_TEST_TOKENS/.test(error.message) && !error.message.includes(OWNER_PHONE),
+    );
+  }
+  assert.throws(
+    () => assertPlatformOwnerConfig([OWNER_PHONE], true),
+    (error: Error) => /PLATFORM_OWNER_PHONES/.test(error.message) && !error.message.includes(OWNER_PHONE),
+  );
+  // Test tokens without owners, or owners without test tokens, start normally.
+  await (await buildApp({ nodeEnv: 'test', allowTestTokens: true })).close();
+  await (await buildApp({ nodeEnv: 'test', allowTestTokens: false, platformOwnerPhones: [OWNER_PHONE] })).close();
+});
+
+test('startup: every owner entry must be strict E.164; the error names the position, never the number', async () => {
+  for (const bad of ['910000000099', '+91 0000000099', '+0123456789', '+12', 'owner', '+910000000099x']) {
+    assert.throws(
+      () => parsePlatformOwnerPhones(`+910000000098,${bad}`),
+      (error: Error) => /entry 2/.test(error.message) && !error.message.includes(bad),
+      bad,
+    );
+    await assert.rejects(
+      buildApp({ nodeEnv: 'test', allowTestTokens: false, platformOwnerPhones: [bad] }),
+      (error: Error) => /entry 1/.test(error.message) && !error.message.includes(bad),
+    );
+  }
+  // Blanks are dropped before the check, so their position still counts in the message.
+  assert.throws(() => parsePlatformOwnerPhones(' , bad'), /entry 2/);
+});
+
+test('guard: a route flagged platformOwner but missing from the allow-list fails closed (403) for owner and member', async () => {
+  const app = Fastify();
+  registerAuthGuard(app, {
+    nodeEnv: 'test',
+    verifier: fakeVerifier,
+    lookupMembership: async () => null,
+    platformOwnerPhones: [OWNER_PHONE],
+  });
+  app.get('/api/v1/platform/not-listed', { config: { platformOwner: true } }, async () => ({ leaked: true }));
+  try {
+    for (const who of [OWNER, PRES_A]) {
+      const r = await app.inject({ method: 'GET', url: '/api/v1/platform/not-listed', headers: auth(...who) });
+      assert.equal(r.statusCode, 403, `${who[0]}: ${r.body}`);
+      assert.ok(!r.body.includes('leaked'));
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('guard: an allow-listed platform path whose route lacks the platformOwner flag fails closed (403) for owner and member', async () => {
+  const app = Fastify();
+  registerAuthGuard(app, {
+    nodeEnv: 'test',
+    verifier: fakeVerifier,
+    lookupMembership: async () => null,
+    platformOwnerPhones: [OWNER_PHONE],
+  });
+  app.get('/api/v1/platform/verifications', async () => ({ leaked: true }));
+  try {
+    for (const who of [OWNER, PRES_A]) {
+      const r = await app.inject({ method: 'GET', url: '/api/v1/platform/verifications', headers: auth(...who) });
+      assert.equal(r.statusCode, 403, `${who[0]}: ${r.body}`);
+      assert.ok(!r.body.includes('leaked'));
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('CLI entry check: matches the running file through a path with a space and a symlink', () => {
+  const real = new URL('../src/cli/verify.ts', import.meta.url);
+  const dir = mkdtempSync(join(tmpdir(), 'hmsjd cli '));
+  try {
+    const link = join(dir, 'verify link.ts');
+    symlinkSync(real, link);
+    assert.equal(isMainModule(real.href, link), true);
+    assert.equal(isMainModule(pathToFileURL(join(dir, 'other.ts')).href, link), false);
+    assert.equal(isMainModule(real.href, undefined), false);
+    // The CLI main really runs when started through that path: it stops on the missing DATABASE_URL.
+    const env = { ...process.env };
+    delete env.DATABASE_URL;
+    const run = spawnSync(process.execPath, ['--experimental-strip-types', link, 'list'], { env, encoding: 'utf8' });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, /DATABASE_URL is required/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

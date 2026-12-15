@@ -1,6 +1,8 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerCors, resolveCorsOrigins } from './plugins/cors.ts';
 import { type MembershipLookup, registerAuthGuard } from './plugins/authGuard.ts';
+import { assertPlatformOwnerConfig, normalizeOwnerPhones } from './plugins/platformOwner.ts';
+import type { TokenVerifier } from './auth/verifyToken.ts';
 import { type HouseholdStore, InMemoryHouseholdStore } from './repositories/householdRepository.ts';
 import { type BillPhotoStore, InMemoryBillPhotoStore } from './repositories/billPhotoRepository.ts';
 import { InMemoryLedgerStore, type LedgerStore } from './repositories/ledgerRepository.ts';
@@ -47,6 +49,8 @@ export interface BuildAppOptions {
    * missing means nobody can reach the platform routes. Read from PLATFORM_OWNER_PHONES in server.ts.
    */
   platformOwnerPhones?: string[];
+  /** Verifies real (non-test) bearer tokens, e.g. Firebase ID tokens. */
+  tokenVerifier?: TokenVerifier;
 }
 
 /**
@@ -56,6 +60,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const nodeEnv = options.nodeEnv ?? process.env.NODE_ENV ?? 'development';
   const allowTestTokens =
     options.allowTestTokens ?? (nodeEnv !== 'production' && process.env.ALLOW_TEST_TOKENS === 'true');
+  // Stop at start-up on a bad owner list, or on owner phones with test tokens on (anyone could claim one).
+  const platformOwnerPhones = normalizeOwnerPhones(options.platformOwnerPhones ?? []);
+  assertPlatformOwnerConfig(platformOwnerPhones, allowTestTokens);
   const memberStore = options.memberStore ?? new InMemoryMemberStore();
   const householdStore = options.householdStore ?? new InMemoryHouseholdStore();
   const ledgerStore = options.ledgerStore ?? new InMemoryLedgerStore();
@@ -102,7 +109,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     nodeEnv,
     allowTestTokens,
     lookupMembership,
-    platformOwnerPhones: options.platformOwnerPhones ?? [],
+    platformOwnerPhones,
+    verifier: options.tokenVerifier,
   });
 
   await registerHealthRoutes(app);

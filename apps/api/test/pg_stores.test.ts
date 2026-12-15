@@ -1154,14 +1154,25 @@ test('Task 6 / E-TEN, E-AUD: the owner queue, document read, decision and requeu
   skip,
 }, async () => {
   const ownerPhone = '+15550400099';
-  const owner = { authorization: `Bearer test:pv-owner-${randomUUID()}|${ownerPhone}` };
-  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores, platformOwnerPhones: [ownerPhone] });
+  const owner = { authorization: `Bearer fake:pv-owner-${randomUUID()}|${ownerPhone}` };
+  // Owner phones and test tokens may never be on together, so this app verifies a stand-in token.
+  const app = await buildApp({
+    nodeEnv: 'test',
+    allowTestTokens: false,
+    tokenVerifier: async (token: string) => {
+      if (!token.startsWith('fake:')) throw new Error('bad token');
+      const [uid, phoneNumber] = token.slice(5).split('|');
+      return { uid, phoneNumber };
+    },
+    ...stores,
+    platformOwnerPhones: [ownerPhone],
+  });
   const pres = [
     [`pv-a-${randomUUID()}`, '+15550400001'],
     [`pv-b-${randomUUID()}`, '+15550400002'],
   ] as const;
   const hdr = (i: number, inst?: string) => ({
-    authorization: `Bearer test:${pres[i][0]}|${pres[i][1]}`,
+    authorization: `Bearer fake:${pres[i][0]}|${pres[i][1]}`,
     ...(inst ? { 'x-institution-id': inst } : {}),
   });
   const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(90, 4)]);
