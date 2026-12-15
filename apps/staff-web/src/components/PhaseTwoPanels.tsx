@@ -56,14 +56,14 @@ export function SignaturePad({
   }
 
   return (
-    <div className="field-group">
+    <div className="field-group signature-group">
       <span>{label}</span>
       <canvas
         ref={canvasRef}
         width={300}
         height={100}
         aria-label={label}
-        style={{ border: '1px solid #888', touchAction: 'none', width: 300, height: 100, background: '#fff' }}
+        className="signature-pad"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drawing.current = true;

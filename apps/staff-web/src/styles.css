@@ -11,6 +11,13 @@ a {
   color: var(--color-primary-pressed);
 }
 
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
 h1,
 h2,
 h3 {
@@ -239,6 +246,7 @@ h3 {
 }
 
 .block-title {
+  text-align: center;
   font-size: var(--type-h2-size);
   line-height: var(--type-h2-line);
   font-weight: var(--type-h2-weight);
@@ -255,6 +263,7 @@ h3 {
 }
 
 .card h2 {
+  text-align: center;
   font-size: var(--type-h2-size);
   line-height: var(--type-h2-line);
   font-weight: var(--type-h2-weight);
@@ -710,4 +719,62 @@ fieldset.chips {
   padding: 0;
   margin: 0;
   min-inline-size: 0;
+}
+
+/* One rule for alignment: titles and summary cards are centred; form labels and fields start-align. */
+.card-hero,
+.action-clear {
+  text-align: center;
+  justify-items: center;
+  justify-content: center;
+}
+
+.signature-group {
+  justify-items: center;
+}
+
+.signature-pad {
+  inline-size: 300px;
+  block-size: 100px;
+  touch-action: none;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-raised);
+}
+
+input[type="file"] {
+  inline-size: 100%;
+  padding-block: var(--space-1);
+}
+
+input[type="file"]::file-selector-button {
+  margin-inline-end: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-primary-pressed);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface-raised);
+  color: var(--color-primary-pressed);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+}
+
+label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+input[type="checkbox"] {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  accent-color: var(--color-primary-pressed);
+}
+
+.denomination-row {
+  grid-template-columns: 1fr 1fr;
+}
+
+.queue-item,
+.row-actions {
+  justify-content: space-between;
 }
