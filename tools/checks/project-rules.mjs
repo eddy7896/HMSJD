@@ -138,8 +138,13 @@ function firestoreImport(root, add) {
 
 // ADR-0023, ADR-0002: sign-in is by phone code only; no Google or other OAuth sign-in
 function googleSignin(root, add) {
-  const pattern = /\bnew\s+GoogleAuthProvider\b|\bGoogleAuthProvider\s*(\(|\.)|import\b[^;]*\bGoogleAuthProvider\b|\bsignInWith(Popup|Redirect)\s*\(|package:google_sign_in\/|\bGoogleSignIn\s*\(/;
-  eachLine(root, codeFiles(root, /\.(ts|tsx|js|mjs|dart)$/), (line, f, n) => {
+  // Bare tokens on any non-comment line, so multi-line imports, references and require() are caught.
+  const pattern = /\bGoogleAuthProvider\b|\bsignInWith(Popup|Redirect)\b|\bOAuthProvider\s*\(\s*['"]google\.com|@react-oauth\/google|package:google_sign_in\/|\bGoogleSignIn\s*\(/;
+  // The only exception: the staff-web test that proves these names are banned and names them in a regex.
+  const exempt = 'apps/staff-web/test/firebase_auth.test.ts';
+  const files = codeFiles(root, /\.(ts|tsx|js|mjs|dart)$/).filter((f) => f !== exempt);
+  eachLine(root, files, (line, f, n) => {
+    if (/^\s*(\/\/|\/\*|\*)/.test(line)) return;
     if (pattern.test(line)) add('error', 'google-signin', `Google or pop-up sign-in used on line ${n}; sign-in is by phone code only`, f);
   });
 }
