@@ -4,6 +4,7 @@ import { ServiceError } from './serviceError.ts';
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_VICE_PRESIDENTS = 2;
 const ALLOWED_STAFF_ROLES = new Set<StaffRole>(['treasurer', 'president', 'vice_president', 'committee']);
 
 export { ServiceError };
@@ -12,11 +13,10 @@ export { ServiceError };
  * Validates an E.164 phone number string.
  */
 export function assertE164(phoneE164: string): string {
-  const trimmed = phoneE164.trim();
-  if (!E164_RE.test(trimmed)) {
+  if (!E164_RE.test(phoneE164)) {
     throw new ServiceError('INVALID_PHONE', 400, 'Phone number must be in E.164 format');
   }
-  return trimmed;
+  return phoneE164;
 }
 
 /**
@@ -83,18 +83,17 @@ export async function inviteMember(
     throw new ServiceError('INVITE_EXISTS', 409, 'A pending invite already exists for this phone number');
   }
 
-  if (input.role === 'vice_president') {
-    await assertVicePresidentRoom(store, input.institutionId);
-  }
-
   const canApprove = input.role === 'committee' ? Boolean(input.canApproveVouchers) : false;
-  const invite = await store.createInvite({
-    institutionId: input.institutionId,
-    phoneE164: phone,
-    role: input.role,
-    canApproveVouchers: canApprove,
-    invitedByUserId: input.actorUserId,
-  });
+  const invite = await store.createInvite(
+    {
+      institutionId: input.institutionId,
+      phoneE164: phone,
+      role: input.role,
+      canApproveVouchers: canApprove,
+      invitedByUserId: input.actorUserId,
+    },
+    { maxVicePresidents: MAX_VICE_PRESIDENTS },
+  );
 
   await store.appendAudit({
     institutionId: input.institutionId,
@@ -106,12 +105,6 @@ export async function inviteMember(
   });
 
   return invite;
-}
-
-async function assertVicePresidentRoom(store: MemberStore, institutionId: string, exceptInviteId?: string) {
-  if ((await store.countVicePresidents(institutionId, exceptInviteId)) >= 2) {
-    throw new ServiceError('VICE_PRESIDENT_LIMIT', 409, 'A mosque can have at most two vice presidents');
-  }
 }
 
 /**
@@ -143,11 +136,15 @@ export async function updateInvite(
     throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
   }
   const role = input.role ?? current.role;
-  if (role === 'vice_president') {
-    await assertVicePresidentRoom(store, input.institutionId, current.id);
-  }
   const canApproveVouchers = role === 'committee' ? (input.canApproveVouchers ?? current.canApproveVouchers) : false;
-  const updated = await store.updateInvite(input.inviteId, input.institutionId, { role, canApproveVouchers });
+  const updated = await store.updateInvite(
+    input.inviteId,
+    input.institutionId,
+    { role, canApproveVouchers },
+    {
+      maxVicePresidents: MAX_VICE_PRESIDENTS,
+    },
+  );
   if (!updated) {
     throw new ServiceError('INVITE_NOT_FOUND', 404, 'Pending invite not found');
   }
@@ -199,20 +196,27 @@ export async function claimInvitesOnSignIn(
 
   const bound: MembershipRecord[] = [];
   for (const invite of pending) {
-    const membership = await store.upsertMembership({
-      institutionId: invite.institutionId,
-      appUserId: user.id,
-      role: invite.role,
-      canApproveVouchers: invite.canApproveVouchers,
-    });
-    await store.markInviteAccepted(invite.id, user.id);
+    // One transaction per invite: a cancelled or edited invite is honoured, and it can only be claimed once.
+    // A claim that would make a third vice president is skipped and the invite stays pending.
+    let membership: MembershipRecord | null;
+    try {
+      membership = await store.claimInvite(invite.id, invite.institutionId, user.id);
+    } catch (error) {
+      if (error instanceof ServiceError && error.code === 'VICE_PRESIDENT_LIMIT') {
+        continue;
+      }
+      throw error;
+    }
+    if (!membership) {
+      continue;
+    }
     await store.appendAudit({
       institutionId: invite.institutionId,
       actorUserId: user.id,
       action: 'member.invite_claimed',
       entityType: 'membership',
       entityId: invite.id,
-      metadata: { role: invite.role },
+      metadata: { role: membership.role },
     });
     bound.push(membership);
   }

@@ -10,6 +10,7 @@ import { toPaise } from '../src/domain/money.ts';
 import { createPgStores } from '../src/repositories/pg/index.ts';
 import { PgLedgerStore } from '../src/repositories/pg/pgLedgerStore.ts';
 import { PgPhase2Store } from '../src/repositories/pg/pgPhase2Store.ts';
+import { claimInvitesOnSignIn, inviteMember } from '../src/services/memberService.ts';
 
 // Needs a PostgreSQL server where the connection may create databases and roles (the local
 // docker-compose one). Skipped when TEST_DATABASE_URL is not set, so `npm test` works without it.
@@ -204,6 +205,65 @@ test('invites: edit and cancel only while pending and only inside the mosque; co
   assert.equal(await s.hasActiveMemberWithPhone(a.id, phone), true);
   assert.equal(await s.hasActiveMemberWithPhone(b.id, phone), false);
   assert.equal(await s.countVicePresidents(a.id), 1);
+});
+
+const rnd = () => `+1557${Math.floor(1000000 + Math.random() * 8999999)}`;
+
+test('invites: two simultaneous vice president invites with one slot left, exactly one wins', { skip }, async () => {
+  const s = stores.memberStore;
+  const { inst, user } = await mosque('VP Race', `pres-${randomUUID()}`, rnd());
+  const base = { institutionId: inst.id, actorUserId: user.id, role: 'vice_president' as const };
+  await inviteMember(s, { ...base, phoneE164: rnd() });
+  const results = await Promise.allSettled([
+    inviteMember(s, { ...base, phoneE164: rnd() }),
+    inviteMember(s, { ...base, phoneE164: rnd() }),
+  ]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+  assert.equal(failed.reason.code, 'VICE_PRESIDENT_LIMIT');
+  assert.equal(failed.reason.statusCode, 409);
+  assert.equal(await s.countVicePresidents(inst.id), 2);
+});
+
+test('invites: two simultaneous invites for one phone give 409 INVITE_EXISTS, not a 500', { skip }, async () => {
+  const s = stores.memberStore;
+  const { inst, user } = await mosque('Dup Race', `pres-${randomUUID()}`, rnd());
+  const phone = rnd();
+  const input = { institutionId: inst.id, actorUserId: user.id, role: 'treasurer' as const, phoneE164: phone };
+  const results = await Promise.allSettled([inviteMember(s, input), inviteMember(s, input)]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+  assert.equal(failed.reason.code, 'INVITE_EXISTS');
+  assert.equal(failed.reason.statusCode, 409);
+});
+
+test('claim: a cancelled or edited invite is honoured, and two simultaneous claims make one membership', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const { inst, user } = await mosque('Claim Race', `pres-${randomUUID()}`, rnd());
+  const base = { institutionId: inst.id, actorUserId: user.id };
+
+  const gone = rnd();
+  const cancelled = await inviteMember(s, { ...base, phoneE164: gone, role: 'treasurer' });
+  await s.cancelInvite(cancelled.id, inst.id);
+  assert.deepEqual(await claimInvitesOnSignIn(s, { firebaseUid: `u-${randomUUID()}`, phoneE164: gone }), []);
+  const late = await s.upsertUser(`u-${randomUUID()}`, gone);
+  assert.equal(await s.claimInvite(cancelled.id, inst.id, late.id), null);
+  assert.equal(await s.hasActiveMemberWithPhone(inst.id, gone), false);
+
+  const phone = rnd();
+  const invite = await inviteMember(s, { ...base, phoneE164: phone, role: 'treasurer' });
+  await s.updateInvite(invite.id, inst.id, { role: 'committee', canApproveVouchers: true });
+  const results = await Promise.all([
+    claimInvitesOnSignIn(s, { firebaseUid: `u-${randomUUID()}`, phoneE164: phone }),
+    claimInvitesOnSignIn(s, { firebaseUid: `u-${randomUUID()}`, phoneE164: phone }),
+  ]);
+  const joined = results.flat();
+  assert.equal(joined.length, 1);
+  assert.equal(joined[0].role, 'committee');
+  assert.equal(joined[0].canApproveVouchers, true);
+  assert.equal((await s.listMemberships(inst.id)).filter((m) => m.role === 'committee').length, 1);
 });
 
 test('P5-1 / E-FIN, E-SYNC: ledger is append-only, receipts count per month, a repeated event records once', {

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import {
   appendAuditEvent,
   queryAmbient,
@@ -11,13 +11,19 @@ import type {
   AppUserRecord,
   AuditRecord,
   InstitutionRecord,
+  InviteLimitOptions,
   InviteRecord,
   InstitutionStatus,
   MemberStore,
   RegisterInstitutionInput,
   StaffRole,
 } from '../memberRepository.ts';
-import { alreadyMemberError, invitePendingError } from '../memberRepository.ts';
+import {
+  alreadyMemberError,
+  inviteExistsError,
+  invitePendingError,
+  vicePresidentLimitError,
+} from '../memberRepository.ts';
 import { ServiceError } from '../../services/serviceError.ts';
 
 interface InviteRow {
@@ -62,6 +68,21 @@ const INVITE_COLS =
   'id, institution_id, phone_e164, role, can_approve_vouchers, invited_by_user_id, status, accepted_by_user_id';
 const MEMBERSHIP_COLS = 'institution_id, app_user_id, role, can_approve_vouchers, active';
 
+/** Serialises the writes that change a mosque's roster, so a count and the write after it cannot interleave. */
+async function lockInstitution(c: PoolClient, institutionId: string): Promise<void> {
+  await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [institutionId]);
+}
+
+async function countVicePresidentsIn(c: PoolClient, institutionId: string, exceptInviteId?: string): Promise<number> {
+  const { rows } = await c.query<{ n: string }>(
+    `SELECT (SELECT count(*) FROM membership WHERE institution_id = $1 AND active = true AND role = 'vice_president')
+          + (SELECT count(*) FROM member_invite WHERE institution_id = $1 AND status = 'pending'
+               AND role = 'vice_president' AND ($2::uuid IS NULL OR id <> $2::uuid)) AS n`,
+    [institutionId, exceptInviteId ?? null],
+  );
+  return Number(rows[0].n);
+}
+
 /** MemberStore on PostgreSQL. Every query runs under row-level security as the API role. */
 export class PgMemberStore implements MemberStore {
   private readonly pool: Pool;
@@ -100,14 +121,69 @@ export class PgMemberStore implements MemberStore {
     });
   }
 
-  async createInvite(input: Omit<InviteRecord, 'id' | 'status' | 'acceptedByUserId'>): Promise<InviteRecord> {
-    return withTenantTransaction(this.pool, input.institutionId, async (c) => {
+  async createInvite(
+    input: Omit<InviteRecord, 'id' | 'status' | 'acceptedByUserId'>,
+    opts: InviteLimitOptions = {},
+  ): Promise<InviteRecord> {
+    try {
+      return await withTenantTransaction(this.pool, input.institutionId, async (c) => {
+        await lockInstitution(c, input.institutionId);
+        if (input.role === 'vice_president' && opts.maxVicePresidents !== undefined) {
+          if ((await countVicePresidentsIn(c, input.institutionId)) >= opts.maxVicePresidents) {
+            throw vicePresidentLimitError();
+          }
+        }
+        const { rows } = await c.query<InviteRow>(
+          `INSERT INTO member_invite (institution_id, phone_e164, role, can_approve_vouchers, invited_by_user_id)
+           VALUES ($1, $2, $3, $4, $5) RETURNING ${INVITE_COLS}`,
+          [input.institutionId, input.phoneE164, input.role, input.canApproveVouchers, input.invitedByUserId],
+        );
+        return toInvite(rows[0]);
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') {
+        throw inviteExistsError();
+      }
+      throw error;
+    }
+  }
+
+  async claimInvite(inviteId: string, institutionId: string, appUserId: string): Promise<MembershipRecord | null> {
+    return withTenantTransaction(this.pool, institutionId, async (c) => {
+      await lockInstitution(c, institutionId);
       const { rows } = await c.query<InviteRow>(
-        `INSERT INTO member_invite (institution_id, phone_e164, role, can_approve_vouchers, invited_by_user_id)
-         VALUES ($1, $2, $3, $4, $5) RETURNING ${INVITE_COLS}`,
-        [input.institutionId, input.phoneE164, input.role, input.canApproveVouchers, input.invitedByUserId],
+        `UPDATE member_invite SET status = 'accepted', accepted_by_user_id = $3, accepted_at = now()
+         WHERE id = $1 AND institution_id = $2 AND status = 'pending'
+         RETURNING ${INVITE_COLS}`,
+        [inviteId, institutionId, appUserId],
       );
-      return toInvite(rows[0]);
+      if (!rows[0]) {
+        return null;
+      }
+      const invite = toInvite(rows[0]);
+      if (invite.role === 'vice_president') {
+        // Pending invites (this one is now accepted) and other active vice presidents hold the two slots.
+        const { rows: n } = await c.query<{ n: string }>(
+          `SELECT (SELECT count(*) FROM membership WHERE institution_id = $1 AND active = true
+                     AND role = 'vice_president' AND app_user_id <> $2)
+                + (SELECT count(*) FROM member_invite WHERE institution_id = $1 AND status = 'pending'
+                     AND role = 'vice_president') AS n`,
+          [institutionId, appUserId],
+        );
+        if (Number(n[0].n) >= 2) {
+          throw vicePresidentLimitError();
+        }
+      }
+      const m = await c.query<MembershipRow>(
+        `INSERT INTO membership (institution_id, app_user_id, role, can_approve_vouchers, active)
+         VALUES ($1, $2, $3, $4, true)
+         ON CONFLICT (institution_id, app_user_id)
+         DO UPDATE SET role = EXCLUDED.role, can_approve_vouchers = EXCLUDED.can_approve_vouchers, active = true,
+                       version = membership.version + 1
+         RETURNING ${MEMBERSHIP_COLS}`,
+        [institutionId, appUserId, invite.role, invite.canApproveVouchers],
+      );
+      return toMembership(m.rows[0]);
     });
   }
 
@@ -207,8 +283,15 @@ export class PgMemberStore implements MemberStore {
     id: string,
     institutionId: string,
     patch: { role?: StaffRole; canApproveVouchers?: boolean },
+    opts: InviteLimitOptions = {},
   ): Promise<InviteRecord | null> {
     return withTenantTransaction(this.pool, institutionId, async (c) => {
+      await lockInstitution(c, institutionId);
+      if (patch.role === 'vice_president' && opts.maxVicePresidents !== undefined) {
+        if ((await countVicePresidentsIn(c, institutionId, id)) >= opts.maxVicePresidents) {
+          throw vicePresidentLimitError();
+        }
+      }
       const { rows } = await c.query<InviteRow>(
         `UPDATE member_invite
          SET role = COALESCE($3, role), can_approve_vouchers = COALESCE($4, can_approve_vouchers)
@@ -242,15 +325,9 @@ export class PgMemberStore implements MemberStore {
   }
 
   async countVicePresidents(institutionId: string, exceptInviteId?: string): Promise<number> {
-    return withTenantTransaction(this.pool, institutionId, async (c) => {
-      const { rows } = await c.query<{ n: string }>(
-        `SELECT (SELECT count(*) FROM membership WHERE institution_id = $1 AND active = true AND role = 'vice_president')
-              + (SELECT count(*) FROM member_invite WHERE institution_id = $1 AND status = 'pending'
-                   AND role = 'vice_president' AND ($2::uuid IS NULL OR id <> $2::uuid)) AS n`,
-        [institutionId, exceptInviteId ?? null],
-      );
-      return Number(rows[0].n);
-    });
+    return withTenantTransaction(this.pool, institutionId, (c) =>
+      countVicePresidentsIn(c, institutionId, exceptInviteId),
+    );
   }
 
   async listInvites(institutionId: string): Promise<InviteRecord[]> {

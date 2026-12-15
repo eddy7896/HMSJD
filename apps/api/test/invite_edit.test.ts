@@ -226,3 +226,62 @@ test('invite: phone strings with spaces or a missing plus are rejected, not fixe
     await app.close();
   }
 });
+
+test('invite: surrounding whitespace in a phone is rejected, not trimmed', async () => {
+  const { store, app, invite } = await setup();
+  try {
+    for (const bad of [' +910000000038', '+910000000038 ', '+910000000038\n']) {
+      const res = await invite(bad, 'treasurer');
+      assert.equal(res.statusCode, 400, JSON.stringify(bad));
+      assert.equal(res.json().code, 'INVALID_PHONE');
+    }
+    assert.equal(store.invites.size, 2);
+  } finally {
+    await app.close();
+  }
+});
+
+test('claim: an invite edited before the claim joins with the edited role', async () => {
+  const { store, app, a, call, invite } = await setup();
+  try {
+    const id = (await invite(INVITEE, 'treasurer')).json().invite.id;
+    await call('presA', a.institution.id, 'PATCH', `/api/v1/members/invites/${id}`, { role: 'vice_president' });
+    const [m] = await claimInvitesOnSignIn(store, { firebaseUid: 'inv1', phoneE164: INVITEE });
+    assert.equal(m.role, 'vice_president');
+  } finally {
+    await app.close();
+  }
+});
+
+test('claim: an invite cancelled between the read and the write joins nothing', async () => {
+  const { store, app, a, invite } = await setup();
+  try {
+    const id = (await invite(INVITEE, 'treasurer')).json().invite.id;
+    const racing = Object.create(store) as InMemoryMemberStore;
+    racing.findPendingInvitesByPhone = async (phone: string) => {
+      const found = await store.findPendingInvitesByPhone(phone);
+      await store.cancelInvite(id, a.institution.id);
+      return found;
+    };
+    const joined = await claimInvitesOnSignIn(racing, { firebaseUid: 'inv1', phoneE164: INVITEE });
+    assert.deepEqual(joined, []);
+    assert.equal([...store.memberships.values()].filter((m) => m.role === 'treasurer').length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('claim: two simultaneous claims of one invite create exactly one membership', async () => {
+  const { store, app, invite } = await setup();
+  try {
+    await invite(INVITEE, 'treasurer');
+    const results = await Promise.all([
+      claimInvitesOnSignIn(store, { firebaseUid: 'inv1', phoneE164: INVITEE }),
+      claimInvitesOnSignIn(store, { firebaseUid: 'inv2', phoneE164: INVITEE }),
+    ]);
+    assert.equal(results.flat().length, 1);
+    assert.equal([...store.memberships.values()].filter((m) => m.role === 'treasurer').length, 1);
+  } finally {
+    await app.close();
+  }
+});

@@ -48,11 +48,35 @@ export interface RegisterInstitutionInput {
   phoneE164: string;
 }
 
+export interface InviteLimitOptions {
+  maxVicePresidents?: number;
+}
+
+export const vicePresidentLimitError = () =>
+  new ServiceError('VICE_PRESIDENT_LIMIT', 409, 'A mosque can have at most two vice presidents');
+export const inviteExistsError = () =>
+  new ServiceError('INVITE_EXISTS', 409, 'A pending invite already exists for this phone number');
+
 export interface MemberStore {
   createInstitution(name: string, adminUnitId?: string | null): Promise<InstitutionRecord>;
   upsertUser(firebaseUid: string, phoneE164: string | null): Promise<AppUserRecord>;
   findPendingInvite(institutionId: string, phoneE164: string): Promise<InviteRecord | null>;
-  createInvite(input: Omit<InviteRecord, 'id' | 'status' | 'acceptedByUserId'>): Promise<InviteRecord>;
+  /**
+   * Creates a pending invite. With `maxVicePresidents` the limit is checked and the row written in one
+   * locked transaction (ServiceError VICE_PRESIDENT_LIMIT 409); a second pending invite for the same
+   * phone is ServiceError INVITE_EXISTS 409.
+   */
+  createInvite(
+    input: Omit<InviteRecord, 'id' | 'status' | 'acceptedByUserId'>,
+    opts?: InviteLimitOptions,
+  ): Promise<InviteRecord>;
+  /**
+   * Accepts one still-pending invite and creates or reactivates the membership with the role and flag the
+   * invite holds at that moment, in one transaction. Null when the invite is no longer pending here
+   * (cancelled, edited away, or already claimed). Throws VICE_PRESIDENT_LIMIT (invite stays pending) when
+   * the claim would make a third vice president.
+   */
+  claimInvite(inviteId: string, institutionId: string, appUserId: string): Promise<MembershipRecord | null>;
   findPendingInvitesByPhone(phoneE164: string): Promise<InviteRecord[]>;
   markInviteAccepted(inviteId: string, appUserId: string): Promise<void>;
   upsertMembership(input: {
@@ -72,6 +96,7 @@ export interface MemberStore {
     id: string,
     institutionId: string,
     patch: { role?: StaffRole; canApproveVouchers?: boolean },
+    opts?: InviteLimitOptions,
   ): Promise<InviteRecord | null>;
   /** Cancels a still-pending invite of this mosque; false when it is not pending here. */
   cancelInvite(id: string, institutionId: string): Promise<boolean>;
@@ -139,7 +164,20 @@ export class InMemoryMemberStore implements MemberStore {
     return null;
   }
 
-  async createInvite(input: Omit<InviteRecord, 'id' | 'status' | 'acceptedByUserId'>): Promise<InviteRecord> {
+  async createInvite(
+    input: Omit<InviteRecord, 'id' | 'status' | 'acceptedByUserId'>,
+    opts: InviteLimitOptions = {},
+  ): Promise<InviteRecord> {
+    if (await this.findPendingInvite(input.institutionId, input.phoneE164)) {
+      throw inviteExistsError();
+    }
+    if (
+      input.role === 'vice_president' &&
+      opts.maxVicePresidents !== undefined &&
+      (await this.countVicePresidents(input.institutionId)) >= opts.maxVicePresidents
+    ) {
+      throw vicePresidentLimitError();
+    }
     const record: InviteRecord = {
       ...input,
       id: randomUUID(),
@@ -220,14 +258,57 @@ export class InMemoryMemberStore implements MemberStore {
     id: string,
     institutionId: string,
     patch: { role?: StaffRole; canApproveVouchers?: boolean },
+    opts: InviteLimitOptions = {},
   ): Promise<InviteRecord | null> {
     const invite = this.invites.get(id);
     if (!invite || invite.institutionId !== institutionId || invite.status !== 'pending') {
       return null;
     }
+    if (
+      patch.role === 'vice_president' &&
+      opts.maxVicePresidents !== undefined &&
+      (await this.countVicePresidents(institutionId, id)) >= opts.maxVicePresidents
+    ) {
+      throw vicePresidentLimitError();
+    }
     if (patch.role !== undefined) invite.role = patch.role;
     if (patch.canApproveVouchers !== undefined) invite.canApproveVouchers = patch.canApproveVouchers;
     return invite;
+  }
+
+  async claimInvite(inviteId: string, institutionId: string, appUserId: string): Promise<MembershipRecord | null> {
+    const invite = this.invites.get(inviteId);
+    if (!invite || invite.institutionId !== institutionId || invite.status !== 'pending') {
+      return null;
+    }
+    if (invite.role === 'vice_president') {
+      const others = [...this.memberships.values()].filter(
+        (m) =>
+          m.institutionId === institutionId && m.active && m.role === 'vice_president' && m.appUserId !== appUserId,
+      ).length;
+      const pendingOthers = await this.countPendingVicePresidentInvites(institutionId, inviteId);
+      if (others + pendingOthers >= 2) {
+        throw vicePresidentLimitError();
+      }
+    }
+    invite.status = 'accepted';
+    invite.acceptedByUserId = appUserId;
+    return this.upsertMembership({
+      institutionId,
+      appUserId,
+      role: invite.role,
+      canApproveVouchers: invite.canApproveVouchers,
+    });
+  }
+
+  private async countPendingVicePresidentInvites(institutionId: string, exceptInviteId: string): Promise<number> {
+    return [...this.invites.values()].filter(
+      (i) =>
+        i.institutionId === institutionId &&
+        i.status === 'pending' &&
+        i.role === 'vice_president' &&
+        i.id !== exceptInviteId,
+    ).length;
   }
 
   async cancelInvite(id: string, institutionId: string): Promise<boolean> {
