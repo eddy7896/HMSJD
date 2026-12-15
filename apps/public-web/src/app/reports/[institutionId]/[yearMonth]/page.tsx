@@ -47,28 +47,30 @@ export default async function PublicMonthlyReportPage({ params, searchParams }: 
                 : ` — revised report (revision ${result.report.revision}); earlier versions are kept.`
               : ''}
           </p>
-          <table className="totals-table">
-            <thead>
-              <tr>
-                <th>{locale === 'ur' ? 'فنڈ' : 'Fund'}</th>
-                <th>{locale === 'ur' ? 'ابتدائی بیلنس' : 'Opening'}</th>
-                <th>{locale === 'ur' ? 'کل آمدنی' : 'Total In'}</th>
-                <th>{locale === 'ur' ? 'کل خرچ' : 'Total Out'}</th>
-                <th>{locale === 'ur' ? 'اختتامی بیلنس' : 'Closing'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {formatReportRows(result.report, locale).map((row) => (
-                <tr key={row.fundCode}>
-                  <td>{row.fundCode}</td>
-                  <td>{row.openingFormatted}</td>
-                  <td>{row.totalInFormatted}</td>
-                  <td>{row.totalOutFormatted}</td>
-                  <td>{row.closingFormatted}</td>
+          <div className="table-scroll">
+            <table className="totals-table">
+              <thead>
+                <tr>
+                  <th>{locale === 'ur' ? 'فنڈ' : 'Fund'}</th>
+                  <th>{locale === 'ur' ? 'ابتدائی بیلنس' : 'Opening'}</th>
+                  <th>{locale === 'ur' ? 'کل آمدنی' : 'Total In'}</th>
+                  <th>{locale === 'ur' ? 'کل خرچ' : 'Total Out'}</th>
+                  <th>{locale === 'ur' ? 'اختتامی بیلنس' : 'Closing'}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {formatReportRows(result.report, locale).map((row) => (
+                  <tr key={row.fundCode}>
+                    <td>{row.fundCode}</td>
+                    <td>{row.openingFormatted}</td>
+                    <td>{row.totalInFormatted}</td>
+                    <td>{row.totalOutFormatted}</td>
+                    <td>{row.closingFormatted}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </main>

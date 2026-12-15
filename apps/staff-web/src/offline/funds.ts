@@ -204,3 +204,18 @@ export async function decideCorrection(
   );
   return r.ok ? { ok: true, correction: r.body.correction as CorrectionView } : r;
 }
+
+const FUND_LABELS: Record<string, string> = {
+  general: 'General',
+  property_income: 'Property income',
+  capital: 'Capital',
+  zakat: 'Zakat',
+  sadaqat: 'Sadaqat',
+  fitr: 'Fitr',
+  imdad: 'Imdad',
+};
+
+/** The name a person reads for a fund code; an unknown code is shown as is unless a fallback is given. */
+export function fundLabel(code: string, fallback?: string): string {
+  return FUND_LABELS[code] ?? fallback ?? code;
+}

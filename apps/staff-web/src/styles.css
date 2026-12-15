@@ -93,6 +93,7 @@ body {
 
 .queue-item {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-1);
@@ -163,4 +164,23 @@ body {
 .bill-image {
   max-width: 100%;
   height: auto;
+}
+
+.queue-item > span:first-child {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
