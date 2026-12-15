@@ -1,7 +1,7 @@
 # Module: Offline and sync
 
 Purpose: the plan for offline and sync.
-Status: plan, nothing built (2026-11-30).
+Status: built in staff-web (2026-12-15): an encrypted offline queue with idempotency keys, send-now with retry, a needs-attention state, and a service worker (`apps/staff-web/public/sw.js`, no library) that keeps the app itself on the phone so it opens with no connection; it never touches `/api` or other addresses. The service worker is registered only in the built app. Checked in Chrome against the built app (offline reload works); not checked on a real phone or on iOS. The icons are placeholders made from the draft logo mark; the owner's trademark check is still open.
 
 ## What the owner asked for
 Record without a connection and never lose or double an entry.
