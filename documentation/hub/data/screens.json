@@ -9,7 +9,9 @@
       "status": "planned",
       "pr": "#24",
       "task": "P1-1",
-      "images": {},
+      "images": {
+        "en": "screens/sign-in.jpg"
+      },
       "device": "phone"
     },
     {
@@ -20,7 +22,9 @@
       "status": "built",
       "pr": "#14",
       "task": "P1-2b",
-      "images": {},
+      "images": {
+        "en": "screens/households.jpg"
+      },
       "device": "phone"
     },
     {
@@ -31,7 +35,9 @@
       "status": "built",
       "pr": "#14, #20, #35, #39",
       "task": "P1-3b",
-      "images": {},
+      "images": {
+        "en": "screens/chanda.jpg"
+      },
       "device": "phone"
     },
     {
@@ -42,7 +48,9 @@
       "status": "built",
       "pr": "#37",
       "task": "P1-3a",
-      "images": {},
+      "images": {
+        "en": "screens/balances.jpg"
+      },
       "device": "phone"
     },
     {
@@ -53,7 +61,9 @@
       "status": "built",
       "pr": "#21, #35",
       "task": "P2-1",
-      "images": {},
+      "images": {
+        "en": "screens/cash-count.jpg"
+      },
       "device": "phone"
     },
     {
@@ -64,7 +74,9 @@
       "status": "built",
       "pr": "#25, #29",
       "task": "P2-4",
-      "images": {},
+      "images": {
+        "en": "screens/voucher.jpg"
+      },
       "device": "phone"
     },
     {
@@ -75,7 +87,9 @@
       "status": "built",
       "pr": "#25, #27, #35",
       "task": "P2-4",
-      "images": {},
+      "images": {
+        "en": "screens/approvals.jpg"
+      },
       "device": "phone"
     },
     {
@@ -97,7 +111,9 @@
       "status": "built",
       "pr": "#20, #38",
       "task": "P3-1",
-      "images": {},
+      "images": {
+        "en": "screens/report.jpg"
+      },
       "device": "phone"
     },
     {
@@ -108,14 +124,19 @@
       "status": "built",
       "pr": "#18",
       "task": "P3-3",
-      "images": {},
+      "images": {
+        "en": "screens/public-month.jpg",
+        "ur": "screens/public-month-ur.jpg"
+      },
       "device": "phone"
     },
     {
       "app": "Staff app",
       "device": "phone",
       "id": "transfers",
-      "images": {},
+      "images": {
+        "en": "screens/transfers.jpg"
+      },
       "note": "Create, list and approve fund transfers (two approvals)",
       "pr": "#27",
       "status": "built",
@@ -130,7 +151,9 @@
       "status": "built",
       "pr": "#35",
       "task": "P2-2",
-      "images": {},
+      "images": {
+        "en": "screens/settings.jpg"
+      },
       "device": "phone"
     }
   ]
