@@ -53,7 +53,7 @@ Status: draft written 2026-12-11 for task P4-3. **Nothing here has been run.** T
 ### A masjid asks to be verified (the owner's job)
 - The owner is whoever's verified phone numbers are in `PLATFORM_OWNER_PHONES` (comma separated, with country code, no spaces, for example `+911234567890`). Empty or unset means nobody can use the platform routes.
 - **Owner phones cannot be set while test tokens are on.** The API refuses to start if `PLATFORM_OWNER_PHONES` is set together with `ALLOW_TEST_TOKENS=true`, because anyone could then pretend to be the owner. On a real server leave `ALLOW_TEST_TOKENS` unset.
-- **Set `NODE_ENV=production` on the server.** If it is unset the API runs as `development`, which is only safe on your own machine.
+- **Set `NODE_ENV=production` on the server.** If it is unset the API runs as `development`, which is only safe on your own machine. `NODE_ENV=production` is also what makes the API refuse test tokens and `FIREBASE_AUTH_EMULATOR_HOST`, so check it on every deploy, along with `FIREBASE_PROJECT_ID` and the server's Firebase Admin credentials.
 - From a terminal with `DATABASE_URL` set (the API's own database user): `npm run verify:masjid -- list` shows masjids waiting; `show <id>` shows one and its documents; `approve <id>` verifies it; `reject <id> "<reason>"` rejects it with a reason the president can read. Each decision is audited as `platform-owner-cli`.
 - A rejected masjid can upload again and resubmit; it then appears in the list again.
 - Verification documents are personal data: use only made-up documents until the lawyer's review (rule 10).

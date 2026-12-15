@@ -52,7 +52,7 @@ test('production without FIREBASE_PROJECT_ID is refused', () => {
   );
 });
 
-test('production with a project id is enabled and never allows test tokens', () => {
+test('production with a project id is enabled', () => {
   const config = resolveFirebaseConfig({ NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'p', ALLOW_TEST_TOKENS: 'true' });
   assert.deepEqual(config, { enabled: true, projectId: 'p', emulatorHost: undefined });
 });
@@ -72,4 +72,46 @@ test('the emulator host is refused in production', () => {
       resolveFirebaseConfig({ NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'p', FIREBASE_AUTH_EMULATOR_HOST: 'x:1' }),
     /FIREBASE_AUTH_EMULATOR_HOST/,
   );
+});
+
+test('a whitespace-only emulator host is still refused in production', () => {
+  assert.throws(
+    () =>
+      resolveFirebaseConfig({ NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'p', FIREBASE_AUTH_EMULATOR_HOST: '  ' }),
+    /FIREBASE_AUTH_EMULATOR_HOST/,
+  );
+  // An empty string is the same as unset.
+  assert.equal(
+    resolveFirebaseConfig({ NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'p', FIREBASE_AUTH_EMULATOR_HOST: '' })
+      .enabled,
+    true,
+  );
+});
+
+test('a test token is refused in production even with a verifier present', async () => {
+  const { auth, calls } = fakeAuth({ uid: 'u1' });
+  const verifier = createFirebaseVerifier({ auth });
+  const identity = await verifyBearerHeader('Bearer test:u1|+15550000001', {
+    nodeEnv: 'production',
+    allowTestTokens: true,
+    verifier,
+  });
+  assert.equal(identity, null);
+  assert.equal(calls.length, 0);
+});
+
+test('a failed SDK load fails closed and is retried on the next request', async () => {
+  let loads = 0;
+  const { auth } = fakeAuth({ uid: 'u1' });
+  const verify = createFirebaseVerifier({
+    projectId: 'p',
+    loadAuth: async () => {
+      loads += 1;
+      if (loads === 1) throw new Error('load failed');
+      return auth;
+    },
+  });
+  await assert.rejects(() => verify('tok'), /load failed/);
+  assert.deepEqual(await verify('tok'), { uid: 'u1' });
+  assert.equal(loads, 2);
 });
