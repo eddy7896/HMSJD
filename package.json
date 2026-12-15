@@ -9,6 +9,7 @@
   "scripts": {
     "build": "pnpm -r build",
     "dev": "node tools/dev/run-all.mjs",
+    "demo": "node tools/dev/run-all.mjs --demo",
     "check:drift": "node tools/checks/drift-check.mjs",
     "check:drift:strict": "node tools/checks/drift-check.mjs --strict",
     "eval": "node --test evals/*.test.mjs",

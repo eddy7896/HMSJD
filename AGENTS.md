@@ -52,6 +52,7 @@ Need Node 26.13.1 (`nvm use` reads `.nvmrc`) and pnpm 12.18.0. Run `pnpm install
 - Grade an agent's answers: `node evals/grade-answers.mjs evals/hallucination-golden.json <answers.json>`
 
 - `npm run build`: build all workspace packages and apps (`pnpm -r build`)
+- `npm run demo`: one click, no Docker: the API with made-up data in memory, staff-web and public-web, then opens both in the browser and prints the sign-in numbers (`--no-open` to skip the browser)
 - `npm run dev`: start PostgreSQL (if Docker is running) and all apps (`api` on `:3001`, `staff-web` on `:5173`, `public-web` on `:3000`) via `tools/dev/run-all.mjs`
 
 ## Non-negotiable rules
