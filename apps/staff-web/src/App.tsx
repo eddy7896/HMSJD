@@ -16,7 +16,14 @@ import {
   type WitnessSignatures,
 } from './offline/cashCount.ts';
 import { fundLabel } from './offline/funds.ts';
-import { chandaHouseholdFields, fetchHouseholds, type HouseholdOption, householdLabel } from './offline/households.ts';
+import {
+  chandaHouseholdFields,
+  fetchHouseholds,
+  type HouseholdOption,
+  householdLabel,
+  loadHouseholdCache,
+  saveHouseholdCache,
+} from './offline/households.ts';
 import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText } from './offline/receiptAndHijri.ts';
@@ -172,7 +179,6 @@ export function App() {
   useEffect(() => {
     if (session) {
       void loadSettings(session);
-      void loadHouseholds(session);
     }
   }, []);
 
@@ -216,7 +222,7 @@ export function App() {
     setSession(next);
     setSignInMessage(`Signed in as ${claimed.role}.`);
     void loadSettings(next);
-    void loadHouseholds(next);
+    void loadHouseholds(next, pin);
   }
 
   async function loadSettings(s: Session) {
@@ -224,9 +230,15 @@ export function App() {
     if (r.ok) setSettings(r.settings);
   }
 
-  async function loadHouseholds(s: Session) {
+  async function loadHouseholds(s: Session, activePin: string) {
+    if (s.institutionId) {
+      const cached = await loadHouseholdCache(localStorage, activePin, s.institutionId);
+      if (cached.length > 0) setHouseholds((current) => (current.length > 0 ? current : cached));
+    }
     const r = await fetchHouseholds(API_BASE_URL, s);
-    if (r.ok) setHouseholds(r.households);
+    if (!r.ok) return;
+    setHouseholds(r.households);
+    if (s.institutionId) await saveHouseholdCache(localStorage, activePin, s.institutionId, r.households);
   }
 
   async function handleSaveSettings(next: MosqueSettings): Promise<string> {
@@ -309,6 +321,7 @@ export function App() {
         await persistQueue(queue, pin);
       }
       setUnlocked(true);
+      if (session) void loadHouseholds(session, pin);
     } catch {
       setPinError('Invalid PIN or minimum 4 characters required');
     }
@@ -549,7 +562,7 @@ export function App() {
       }),
     );
     await persistQueue(queue, pin);
-    void loadHouseholds(session);
+    if (session) void loadHouseholds(session, pin);
     const left = result.filter((i) => i.status !== 'synced').length;
     setSyncMessage(left === 0 ? 'All items sent.' : `${left} item(s) not sent yet. They are kept safely.`);
   }
