@@ -151,3 +151,31 @@ test('E-TEN: the new president manages their own masjid and is refused on anothe
     await app.close();
   }
 });
+
+test('register: control characters, missing body and over-length town are 400', async () => {
+  const { app } = await setup();
+  try {
+    const post = (payload: unknown) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/institutions',
+        headers: auth('reg7', PHONE),
+        payload: payload as never,
+      });
+    const cases: Array<[unknown, string]> = [
+      [{ name: 'Masjid\nNoor', town: 'Pune' }, 'INVALID_NAME'],
+      [{ name: 'Masjid\u0000Noor', town: 'Pune' }, 'INVALID_NAME'],
+      [{ name: 'Masjid Noor', town: 'Pu\tne' }, 'INVALID_TOWN'],
+      [{ name: 'Masjid Noor', town: 'x'.repeat(61) }, 'INVALID_TOWN'],
+      [undefined, 'INVALID_NAME'],
+      [[], 'INVALID_NAME'],
+    ];
+    for (const [payload, code] of cases) {
+      const res = await post(payload);
+      assert.equal(res.statusCode, 400, code);
+      assert.equal(res.json().code, code);
+    }
+  } finally {
+    await app.close();
+  }
+});
