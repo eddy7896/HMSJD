@@ -382,10 +382,10 @@ export function App() {
   }
 
   /** After registering: read the memberships again so the new president enters the app. */
-  async function handleRegistered() {
-    if (!session) return;
+  async function handleRegistered(): Promise<boolean> {
+    if (!session) return false;
     const mine = await listMyMemberships(API_BASE_URL, session);
-    if (!mine.ok) return;
+    if (!mine.ok) return false;
     const next: Session = {
       ...session,
       institutionId: mine.institutionId,
@@ -397,6 +397,7 @@ export function App() {
     keepSession(next);
     void loadSettings(next);
     void loadHouseholds(next, pin);
+    return true;
   }
 
   async function loadSettings(s: Session) {
@@ -812,7 +813,11 @@ export function App() {
         <section className="card">
           <h2>Sign in (development only)</h2>
           {session ? (
-            <p role="status">Signed in. Items will send to the API.</p>
+            <p role="status">
+              {session.institutionId
+                ? 'Signed in. Items will send to the API.'
+                : 'Signed in, no masjid yet. Register one above, or ask a president to invite this number.'}
+            </p>
           ) : (
             <form onSubmit={handleDevSignIn} className="field-group">
               <label htmlFor="dev-phone">Invited phone number</label>

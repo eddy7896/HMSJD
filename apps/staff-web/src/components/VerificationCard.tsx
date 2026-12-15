@@ -2,13 +2,17 @@ import type { Locale } from '@hmsjd/i18n';
 import { useEffect, useRef, useState } from 'react';
 import {
   canSeeVerification,
+  checkingStatusText,
   DOCUMENT_KINDS,
   DOCUMENT_TYPES,
   type DocumentKind,
   fetchVerification,
   MAX_DOCUMENT_BYTES,
+  publicPageOnHold,
+  resolveVerificationStatus,
   submitVerification,
   uploadVerificationDocument,
+  UploadKey,
   type VerificationView,
   verificationLabel,
   verificationMessage,
@@ -66,17 +70,42 @@ export function VerificationCard({
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  // One key per chosen file: a retried upload of the same file is not stored twice.
-  const keyRef = useRef('');
+  // One key per (kind, file): a retried upload of the same file is not stored twice.
+  const keys = useRef(new UploadKey());
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [online, setOnline] = useState(() => navigator.onLine);
 
   useEffect(() => {
-    if (!canSeeVerification(session.role) || !navigator.onLine) return;
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+
+  // Fetch again whenever the browser comes back online.
+  useEffect(() => {
+    if (!canSeeVerification(session.role) || !online) return;
     void fetchVerification(baseUrl, session).then((r) => r.ok && setView(r.verification));
-  }, [baseUrl, session]);
+  }, [baseUrl, session, online]);
 
   if (!canSeeVerification(session.role)) return null;
 
-  const current = (view?.status ?? status ?? 'pending') as 'pending' | 'verified' | 'rejected';
+  // Never guess: while the status is unknown show a neutral line, not Pending, "on hold" or upload buttons.
+  const current = resolveVerificationStatus(view?.status, status);
+  if (!current) {
+    return (
+      <section className="card verify-card" aria-label={w('title')}>
+        <h2>{w('title')}</h2>
+        <p role="status" className="center-text">
+          {checkingStatusText(locale)}
+        </p>
+      </section>
+    );
+  }
   const label = verificationLabel(current, locale, view?.statusReason);
 
   async function reload() {
@@ -88,32 +117,36 @@ export function VerificationCard({
     setMessage('');
     if (next && next.size > MAX_DOCUMENT_BYTES) return fail('FILE_TOO_LARGE');
     if (next && !(DOCUMENT_TYPES as readonly string[]).includes(next.type)) return fail('UNSUPPORTED_MEDIA_TYPE');
-    keyRef.current = crypto.randomUUID();
     setFile(next);
   }
-  function fail(code: string) {
+  function clearFile() {
     setFile(null);
+    keys.current.reset();
+    if (fileInput.current) fileInput.current.value = '';
+  }
+  function fail(code: string) {
+    clearFile();
     setMessage(verificationMessage(code, locale));
   }
-  function online(): boolean {
+  function isOnline(): boolean {
     if (navigator.onLine) return true;
     setMessage(verificationMessage('NETWORK', locale));
     return false;
   }
 
   async function upload() {
-    if (!file || !online()) return;
+    if (!file || !isOnline()) return;
     setBusy(true);
     setMessage('');
-    const r = await uploadVerificationDocument(baseUrl, session, kind, file, fetch, keyRef.current);
+    const r = await uploadVerificationDocument(baseUrl, session, kind, file, fetch, keys.current.keyFor(kind, file));
     setBusy(false);
     if (!r.ok) return setMessage(verificationMessage(r.reason, locale));
-    setFile(null);
+    clearFile();
     await reload();
   }
 
   async function submit() {
-    if (!online()) return;
+    if (!isOnline()) return;
     setBusy(true);
     setMessage('');
     const r = await submitVerification(baseUrl, session);
@@ -130,7 +163,7 @@ export function VerificationCard({
       <p className="center-text">
         <StatusChip tone={label.tone}>{label.text}</StatusChip>
       </p>
-      {current !== 'verified' && <p className="hint center-text">{w('hold')}</p>}
+      {publicPageOnHold(current) && <p className="hint center-text">{w('hold')}</p>}
       {current !== 'verified' && (
         <>
           <div className="field-group">
@@ -150,6 +183,7 @@ export function VerificationCard({
             <label htmlFor="verify-file">{w('file')}</label>
             <input
               id="verify-file"
+              ref={fileInput}
               type="file"
               className="field-input"
               accept={DOCUMENT_TYPES.join(',')}

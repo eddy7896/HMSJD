@@ -2,8 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canSeeVerification,
+  checkingStatusText,
   fetchVerification,
   MAX_DOCUMENT_BYTES,
+  publicPageOnHold,
+  resolveVerificationStatus,
+  UploadKey,
   registerMasjid,
   registrationMessage,
   submitVerification,
@@ -162,4 +166,36 @@ test('only the president sees the verification card', () => {
   for (const role of ['vice_president', 'treasurer', 'committee', 'secretary', '', undefined]) {
     assert.equal(canSeeVerification(role), false);
   }
+});
+
+test('I1: an unknown status is never shown as pending', () => {
+  assert.equal(resolveVerificationStatus(undefined, undefined), null);
+  assert.equal(resolveVerificationStatus(undefined, 'weird'), null);
+  assert.equal(resolveVerificationStatus(undefined, 'rejected'), 'rejected');
+  assert.equal(resolveVerificationStatus('verified', 'pending'), 'verified');
+  assert.equal(resolveVerificationStatus('pending', undefined), 'pending');
+  assert.match(checkingStatusText('en'), /Checking/);
+  assert.match(checkingStatusText('ur'), /[؀-ۿ]/);
+});
+
+test('M5: the public page is on hold until verified, and only known statuses say so', () => {
+  assert.equal(publicPageOnHold('pending'), true);
+  assert.equal(publicPageOnHold('rejected'), true);
+  assert.equal(publicPageOnHold('verified'), false);
+  assert.equal(publicPageOnHold(null), false);
+});
+
+test('M3/M5: the upload key is stable across retries and rotates on a new file or kind', () => {
+  let n = 0;
+  const k = new UploadKey(() => `k${++n}`);
+  const a = new Blob(['a'], { type: 'image/png' });
+  const b = new Blob(['b'], { type: 'image/png' });
+  const first = k.keyFor('president_id', a);
+  assert.equal(k.keyFor('president_id', a), first);
+  const otherKind = k.keyFor('other', a);
+  assert.notEqual(otherKind, first);
+  assert.equal(k.keyFor('other', a), otherKind);
+  assert.notEqual(k.keyFor('other', b), otherKind);
+  k.reset();
+  assert.notEqual(k.keyFor('other', b), otherKind);
 });

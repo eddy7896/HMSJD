@@ -163,3 +163,48 @@ export async function submitVerification(
   );
   return r.ok ? { ok: true, submittedAt: String(r.body.submittedAt ?? '') } : r;
 }
+
+/** The masjid status when known; null while it is not (never guessed as pending). */
+export function resolveVerificationStatus(
+  fetched: string | undefined,
+  fromSession: string | undefined,
+): VerificationStatus | null {
+  for (const s of [fetched, fromSession]) {
+    if (s === 'pending' || s === 'verified' || s === 'rejected') return s;
+  }
+  return null;
+}
+
+export const checkingStatusText = (locale: Locale): string => ['Checking status…', 'حالت دیکھی جا رہی ہے…'][ur(locale)];
+
+/** The public page stays on hold until the masjid is verified. */
+export function publicPageOnHold(status: VerificationStatus | null): boolean {
+  return status === 'pending' || status === 'rejected';
+}
+
+/**
+ * One Idempotency-Key per (kind, file): the same pair keeps its key across retries, so a retried upload is not
+ * stored twice; a different kind or file gets a new key.
+ */
+export class UploadKey {
+  private kind: string | null = null;
+  private file: Blob | null = null;
+  private key = '';
+  private readonly make: () => string;
+  constructor(make: () => string = () => crypto.randomUUID()) {
+    this.make = make;
+  }
+  keyFor(kind: DocumentKind, file: Blob): string {
+    if (this.kind !== kind || this.file !== file || !this.key) {
+      this.kind = kind;
+      this.file = file;
+      this.key = this.make();
+    }
+    return this.key;
+  }
+  reset(): void {
+    this.kind = null;
+    this.file = null;
+    this.key = '';
+  }
+}
