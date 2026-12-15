@@ -36,8 +36,13 @@ Proposed 2026-12-15 from the owner's UI kit image, in [ADR-0022](../decisions/AD
 ## Layout and shape
 8px grid. Radius: 8 (small chips), 12 (inputs, lists), 20 (cards, sheets, dialogs), full (buttons and badges: pills). Touch targets at least 48 by 48 dp ([ADR-0010](../decisions/ADR-0010-design-foundation.md)). Mobile first at 360px. Layouts use start and end.
 
+## Illustration and screen pattern (ADR-0022)
+- **Art** in [art/](art/): `pattern.svg` (eight-point star tile, gold lines at low opacity), `arch.svg` (mihrab arch outline) and `skyline.svg` (mosque skyline line drawing). Drawn for this project. Used only as quiet backgrounds: the arch and pattern behind the mosque name in the header, the skyline in a corner of the Today card and at the foot of the public page. Never behind text that must be read at small size, and never animated.
+- **Staff app:** a header (arch on Home, a compact bar on inner screens), a bottom bar of four items (Home, Collect, Spend, Funds), a segmented control for the views inside an item, six service tiles on Home, soft cards, pill buttons, status chips with icon and word. Home shows no combined total across funds (HM-3).
+- **Public page:** the same header, a summary card with "Approved and published" and the date, one card per fund with the closing balance first, a "totals only" note and the skyline.
+
 ## Icons
-One outlined SVG set at 24px. Proposed: Material Symbols (licence unverified). The text symbols on the boards are placeholders. An icon never replaces the word for a status or a main action.
+One outlined SVG set at 24px, 1.5px strokes, round caps, drawn for this project (so no licence to check): home, collect, spend, funds, household, cash, voucher, transfer, report, settings, bell, check, clock, alert, send, globe, back, qr, mosque, calendar, shield. In code: `apps/staff-web/src/components/Icon.tsx` and `apps/public-web/src/app/Icon.tsx`. An icon never replaces the word for a status or a main action.
 
 ## Components
 All states: default, hover (pointer only), focus, active, disabled, loading, error, empty. The Components board does **not** yet show active, loading or empty, or radio, switch, select, navigation bar, dialog, toast and table row. Rule TOK-5 therefore blocks their use until they are added.
