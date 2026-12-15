@@ -66,6 +66,17 @@ Status: draft written 2026-12-11 for task P4-3. **Nothing here has been run.** T
 - Registering a masjid and uploading verification documents work online only. Documents are held in memory until uploaded and are never saved on the phone or in the waiting queue.
 - Open staff-web, enter a made-up Indian mobile number, and read the six-digit code from the emulator's terminal output (or `http://127.0.0.1:4000/auth` if the emulator UI is on). Firebase sign-in is kept for the browser tab only (`browserSessionPersistence`, matching the app's session storage), so closing the tab signs the person out; the offline queue stays on the phone (encrypted with the app PIN, kept for every person who used the phone, so one person's waiting items are never overwritten by another's) and sends only after that same person signs in again. Members can sign out from the Home tab (Account). The emulator URL is ignored in production builds, and the API refuses the emulator in production.
 
+### Sign-in limits to know (staff-web)
+- The app PIN belongs to the device for now: the waiting queue on the phone is one encrypted store. A second person who tries a different PIN cannot unlock it. Per-person PINs are not built yet.
+- Closing the app (the tab) signs the person out (`browserSessionPersistence`; this ruling is unchanged and goes to the owner). A cold start with no internet therefore cannot sign in: signing in needs the internet. Work already saved stays on the phone and sends after the same person signs in again.
+- Signing out reloads the page, so the next person starts from sign-in with nothing of the previous person in memory.
+
+### Firebase owner steps before real sign-in (the owner's job; unverified until done)
+- Authorized domains: add the staff app's domain in Firebase Authentication settings, and remove any you do not use.
+- SMS region policy: allow India only, so SMS cannot be sent to other regions.
+- Blaze plan budget alert: set a small budget alert before turning on SMS sign-in (SMS costs money; prices unverified).
+- Content Security Policy: if the host sets one, allow `www.google.com` and `www.gstatic.com` (reCAPTCHA), `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` (sign-in calls), and frames from the project's `authDomain`.
+
 ### Unknown problem
 - Capture the time, the request ID and the screen. Stop changes. Check disk space, memory and the last deployment. If it began right after a deployment, roll back to the previous tag (ADR-0012: deploys are by hand from a tag, so the previous tag is the rollback).
 
