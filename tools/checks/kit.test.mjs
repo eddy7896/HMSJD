@@ -53,21 +53,22 @@ test('banned-dependency fails on package.json and on a lockfile-style manifest',
   assert.deepEqual(runDrift(project(), { bannedDependencies: ['expres'] }), []);
 });
 
-test('banned-dependency: Firebase auth packages pass, data products fail, pnpm overrides are ignored', () => {
+test('banned-dependency: Firebase auth packages pass, data products fail, lockfile checks direct dependencies only', () => {
   const config = JSON.parse(readFileSync(new URL('./drift-config.json', import.meta.url), 'utf8'));
   const run = (files) => ids(runDrift(project(files), config)).includes('banned-dependency');
   const pkg = (deps) => ({ 'package.json': JSON.stringify({ scripts: { 'check:drift': 'node x.mjs' }, dependencies: deps }) });
+  const lock = (direct, transitive = '') => ({ 'pnpm-lock.yaml': `lockfileVersion: '9.0'\n\nimporters:\n  apps/api:\n    dependencies:\n      '${direct}':\n        specifier: ^1.0.0\n        version: 1.0.0\n\npackages:\n${transitive}` });
   for (const ok of ['firebase-admin', 'firebase', '@firebase/auth', '@firebase/util', '@firebase/app']) {
     assert.equal(run(pkg({ [ok]: '1.0.0' })), false, ok);
-    assert.equal(run({ 'pnpm-lock.yaml': `packages:\n  '${ok}@1.0.0':\n    resolution: {}\n` }), false, `lock ${ok}`);
+    assert.equal(run(lock(ok)), false, `lock ${ok}`);
   }
   for (const bad of ['@firebase/firestore', '@firebase/database', '@firebase/storage', '@firebase/analytics', '@google-cloud/firestore', '@google-cloud/storage']) {
     assert.equal(run(pkg({ [bad]: '1.0.0' })), true, bad);
-    assert.equal(run({ 'pnpm-lock.yaml': `packages:\n  '${bad}@1.0.0':\n    resolution: {}\n` }), true, `lock ${bad}`);
+    assert.equal(run(lock(bad)), true, `lock direct ${bad}`);
   }
-  const overrides = "overrides:\n  '@google-cloud/firestore': '-'\n  '@google-cloud/storage': '-'\n\npackages:\n  'firebase-admin@1.0.0':\n    resolution: {}\n";
-  assert.equal(run({ 'pnpm-lock.yaml': `lockfileVersion: '9.0'\n\n${overrides}` }), false);
-  assert.equal(run({ 'pnpm-lock.yaml': `${overrides}  '@google-cloud/firestore@7.0.0':\n    resolution: {}\n` }), true);
+  const transitive = "  '@firebase/database-compat@1.0.0':\n    resolution: {}\n  '@firebase/database@1.0.0':\n    resolution: {}\n  '@google-cloud/firestore@7.0.0':\n    resolution: {}\n\nsnapshots:\n  '@firebase/database@1.0.0': {}\n";
+  assert.equal(run(lock('firebase-admin', transitive)), false);
+  assert.equal(run({ 'pnpm-lock.yaml': "overrides:\n  '@google-cloud/firestore': '-'\n\nimporters:\n  .: {}\n" }), false);
 });
 
 test('placeholder fails on each marker', () => {
