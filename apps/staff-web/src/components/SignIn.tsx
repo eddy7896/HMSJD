@@ -30,7 +30,8 @@ export function SignIn({
 }: {
   locale: Locale;
   auth: PhoneAuth;
-  onSignedIn: (session: Session) => void | Promise<void>;
+  /** Returns an error to show inside the card when sign-in could not finish. */
+  onSignedIn: (session: Session) => Promise<SignInError | undefined>;
 }) {
   const w = (key: Key) => TEXT[key][locale === 'ur' ? 1 : 0];
   const [step, setStep] = useState<'number' | 'code'>('number');
@@ -80,14 +81,17 @@ export function SignIn({
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const r = await auth.confirmCode(code);
-    if ('error' in r) {
+    try {
+      const r = await auth.confirmCode(code);
+      if ('error' in r) {
+        setError(r.error);
+        return;
+      }
+      const failure = await onSignedIn(r);
+      if (failure) setError(failure);
+    } finally {
       setBusy(false);
-      setError(r.error);
-      return;
     }
-    await onSignedIn(r);
-    setBusy(false);
   }
 
   const left = secondsUntilResend(sentAt, now);

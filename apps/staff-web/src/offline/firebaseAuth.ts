@@ -5,7 +5,11 @@
  */
 import type { Session } from './session.ts';
 
-/** `+91` followed by ten digits that start with 6 to 9 (an Indian mobile number), or null. */
+/**
+ * `+91` followed by ten digits, or null. Two deliberate rules beyond the brief (owner ruling): the first digit must
+ * be 6 to 9 (only real Indian mobile numbers; a wrong number would waste an SMS), and spaces or hyphens are
+ * accepted inside the number in every form.
+ */
 export function normalizeIndianPhone(input: string): string | null {
   const compact = input.replace(/[\s-]/g, '');
   const m = /^(?:\+91|0)?([6-9]\d{9})$/.exec(compact);
@@ -35,7 +39,7 @@ export interface PhoneAuth {
   sendCode(phoneE164: string): Promise<'sent' | { error: SendError }>;
   confirmCode(code: string): Promise<Session | { error: ConfirmError }>;
   /** A fresh ID token for API calls, or null when signed out or the token cannot be refreshed (offline). */
-  getToken(): Promise<string | null>;
+  getToken(expectedUid?: string): Promise<string | null>;
   signOut(): Promise<void>;
 }
 
@@ -88,11 +92,13 @@ export function createPhoneAuth(deps: PhoneAuthDeps): PhoneAuth {
       }
     },
 
-    async getToken() {
+    async getToken(expectedUid) {
       try {
         const user = signedIn ?? (await deps.currentUser());
         if (!user) return null;
         signedIn = user;
+        // Never hand one person's token to another person's session.
+        if (expectedUid !== undefined && user.uid !== expectedUid) return null;
         // The SDK returns the cached token and renews it by itself shortly before it expires.
         return await user.getIdToken();
       } catch {
@@ -133,7 +139,8 @@ export function createFirebasePhoneAuth(config: FirebaseWebConfig, recaptchaCont
         projectId: config.projectId,
         appId: config.appId,
       });
-      const auth = authSdk.getAuth(app);
+      // Sign-in lasts for the tab only (closing the tab signs out), matching the app's sessionStorage session.
+      const auth = authSdk.initializeAuth(app, { persistence: authSdk.browserSessionPersistence });
       if (config.emulatorUrl) authSdk.connectAuthEmulator(auth, config.emulatorUrl, { disableWarnings: true });
       return auth;
     })();

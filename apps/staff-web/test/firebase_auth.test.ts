@@ -22,6 +22,7 @@ test('normalizeIndianPhone accepts ten digits, a leading 0, and +91 with optiona
     [`+91 ${SPACED}`, `+91${TEN}`],
     [`  +91 ${TEN} `, `+91${TEN}`],
     [SPACED, `+91${TEN}`],
+    [`+91-${M}0000-00000`, `+91${TEN}`],
   ];
   for (const [input, want] of ok) assert.equal(normalizeIndianPhone(input), want, input);
 });
@@ -176,7 +177,6 @@ test('no staff-web source imports Firestore, other Firebase data products, the u
     /firestore|firebase\/(database|storage|analytics)|@firebase\/(database|storage|analytics)|from 'firebase'|GoogleAuthProvider|signInWithPopup|signInWithRedirect|OAuthProvider/i;
   for (const f of files) {
     const src = readFileSync(f, 'utf8');
-    if (f.pathname.endsWith('/test')) continue;
     for (const line of src
       .split('\n')
       .filter((l) => /^\s*(import|export)\b|import\(/.test(l) || /Provider|signInWith/.test(l))) {
@@ -184,4 +184,18 @@ test('no staff-web source imports Firestore, other Firebase data products, the u
     }
   }
   assert.ok(files.some((f) => f.pathname.endsWith('/offline/firebaseAuth.ts')));
+});
+
+test('getToken(expectedUid) returns null when the signed-in Firebase user is someone else', async () => {
+  const user = fakeUser('mine');
+  const auth = createPhoneAuth(fakeDeps({ currentUser: async () => user }));
+  assert.equal(await auth.getToken('uid-1'), 'mine');
+  assert.equal(await auth.getToken('uid-other'), null);
+  assert.equal(await auth.getToken(), 'mine');
+});
+
+test('Firebase sign-in is kept for the tab only (browserSessionPersistence), like the app session', () => {
+  const src = readFileSync(new URL('../src/offline/firebaseAuth.ts', import.meta.url), 'utf8');
+  assert.match(src, /initializeAuth\(app, \{ persistence: authSdk\.browserSessionPersistence \}\)/);
+  assert.doesNotMatch(src, /getAuth\(/);
 });

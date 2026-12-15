@@ -50,7 +50,7 @@ import {
   type MosqueSettings,
   saveSettings,
 } from './offline/settings.ts';
-import { signInErrorText } from './offline/signInText.ts';
+import type { SignInError } from './offline/signInText.ts';
 import { OfflineQueue, type QueueItem } from './offline/syncQueue.ts';
 import {
   buildTransferPayload,
@@ -152,6 +152,7 @@ export function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const [devPhone, setDevPhone] = useState('');
   const [signInMessage, setSignInMessage] = useState('');
+  const [signInKey, setSignInKey] = useState(0);
   // Real phone-code sign-in exists only when the Firebase settings are present; otherwise development builds
   // keep the dev sign-in form (the demo relies on it).
   const phoneAuth = useMemo(
@@ -248,7 +249,7 @@ export function App() {
     if (!phoneAuth || !session) return;
     const uid = session.uid;
     const renew = () => {
-      void phoneAuth.getToken().then((token) => {
+      void phoneAuth.getToken(uid).then((token) => {
         if (!token) return;
         setSession((prev) => {
           if (!prev || prev.uid !== uid || prev.token === token) return prev;
@@ -293,18 +294,18 @@ export function App() {
   }
 
   async function withFreshToken(s: Session): Promise<Session> {
-    const token = phoneAuth ? await phoneAuth.getToken() : null;
+    const token = phoneAuth ? await phoneAuth.getToken(s.uid) : null;
     return token && token !== s.token ? { ...s, token } : s;
   }
 
   /** After the phone code is accepted: bind any pending invite, then load the memberships (ADR-0023). */
-  async function handlePhoneSignedIn(fresh: Session) {
-    setSignInMessage('');
+  async function handlePhoneSignedIn(fresh: Session): Promise<SignInError | undefined> {
     const claimed = await claimInvites(API_BASE_URL, fresh);
     if (!claimed.ok && claimed.reason !== 'NO_INVITE') {
-      setSignInMessage(signInErrorText(locale, 'NETWORK'));
+      // Back to the number step with the error shown inside the card.
       await phoneAuth?.signOut();
-      return;
+      setSignInKey((k) => k + 1);
+      return 'NETWORK';
     }
     // No membership: the session is kept with no mosque, and the "no masjid yet" card shows below.
     const next: Session = claimed.ok
@@ -321,12 +322,25 @@ export function App() {
       void loadSettings(next);
       void loadHouseholds(next, pin);
     }
+    return undefined;
   }
 
+  // Signing out clears the Firebase user and the app session only. The offline queue and photos stay on the phone
+  // (encrypted, kept per person and mosque), so waiting items send after the same person signs in again.
   async function handleSignOut() {
+    const waiting = queue.getUnsentSummary(accountUid, institutionId).count;
+    if (waiting > 0) {
+      const ok = window.confirm(
+        locale === 'ur'
+          ? `${waiting} آئٹم بھیجنے کے منتظر ہیں۔ وہ اس فون پر محفوظ رہیں گے اور اسی شخص کے اگلے سائن اِن پر بھیجے جائیں گے۔ سائن آؤٹ کریں؟`
+          : `${waiting} item(s) are waiting to send. They stay safely on this phone and will send the next time the same person signs in. Sign out?`,
+      );
+      if (!ok) return;
+    }
     await phoneAuth?.signOut();
     sessionStorage.removeItem(SESSION_KEY);
     setSession(null);
+    setSignInKey((k) => k + 1);
   }
 
   async function handleDevSignIn(event: React.FormEvent) {
@@ -721,7 +735,8 @@ export function App() {
         baseUrl: API_BASE_URL,
         // A fresh ID token for every send; offline or signed-in-by-dev falls back to the stored one, and a stale
         // token only makes the server answer 401, which the sender treats as retry (the item is never dropped).
-        getToken: async () => (phoneAuth ? await phoneAuth.getToken() : null) ?? session?.token ?? null,
+        getToken: async () =>
+          (phoneAuth && session ? await phoneAuth.getToken(session.uid) : null) ?? session?.token ?? null,
         vault: photoVault,
         getPin: () => pin,
       }),
@@ -750,8 +765,7 @@ export function App() {
 
       {phoneAuth && !session && (
         <>
-          <SignIn locale={locale} auth={phoneAuth} onSignedIn={handlePhoneSignedIn} />
-          {signInMessage && <p role="alert">{signInMessage}</p>}
+          <SignIn key={signInKey} locale={locale} auth={phoneAuth} onSignedIn={handlePhoneSignedIn} />
         </>
       )}
 
@@ -878,6 +892,14 @@ export function App() {
                 </div>
               </Section>
 
+              {phoneAuth && session?.institutionId && (
+                <section className="card">
+                  <h2>{locale === 'ur' ? 'اکاؤنٹ' : 'Account'}</h2>
+                  <button type="button" className="btn btn-quiet" onClick={() => void handleSignOut()}>
+                    {locale === 'ur' ? 'سائن آؤٹ' : 'Sign out'}
+                  </button>
+                </section>
+              )}
               {session && (
                 <SettingsCard
                   key={`${settings.hijriAdjustDays}-${settings.voucherThresholdPaise}`}
