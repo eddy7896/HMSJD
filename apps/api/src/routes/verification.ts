@@ -55,19 +55,25 @@ function registerInScope(app: FastifyInstance, deps: VerificationDeps): void {
     async (request, reply) => {
       const auth = request.authContext;
       if (!auth) return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
+      const header = request.headers['idempotency-key'];
+      const key = typeof header === 'string' ? header.trim() : '';
+      if (!key || key.length > 128) {
+        return reply.code(400).send(createErrorEnvelope('IDEMPOTENCY_KEY_REQUIRED', request.id));
+      }
       try {
         const kind = parseKind(request.query.kind);
         if (!Buffer.isBuffer(request.body)) {
           return reply.code(415).send(createErrorEnvelope('UNSUPPORTED_MEDIA_TYPE', request.id));
         }
-        const document = await uploadDocument(deps, {
+        const result = await uploadDocument(deps, {
+          idempotencyKey: key,
           institutionId: auth.membership.institutionId,
           actorUserId: auth.membership.appUserId,
           kind,
           declaredContentType: String(request.headers['content-type'] ?? ''),
           bytes: request.body,
         });
-        return reply.code(201).send({ document });
+        return reply.code(result.created ? 201 : 200).send({ document: result.document });
       } catch (error) {
         return fail(error, request.id, reply);
       }
@@ -107,6 +113,7 @@ function registerInScope(app: FastifyInstance, deps: VerificationDeps): void {
         const blob = await readDocument(deps, { institutionId: auth.membership.institutionId, id: request.params.id });
         return reply
           .header('content-type', blob.contentType)
+          .header('content-disposition', 'attachment')
           .header('cache-control', 'private, no-store')
           .header('x-content-type-options', 'nosniff')
           .send(blob.bytes);

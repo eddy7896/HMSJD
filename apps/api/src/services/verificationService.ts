@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import type { MemberStore } from '../repositories/memberRepository.ts';
 import type { Phase2Store } from '../repositories/phase2Repository.ts';
 import {
@@ -58,17 +58,35 @@ async function requireOpen(deps: VerificationDeps, institutionId: string) {
 /** Stores one verification document. The audit row records kind, type and size only, never the file. */
 export async function uploadDocument(
   deps: VerificationDeps,
-  input: { institutionId: string; actorUserId: string; kind: DocumentKind; declaredContentType: string; bytes: Buffer },
-): Promise<DocumentView> {
+  input: {
+    institutionId: string;
+    actorUserId: string;
+    idempotencyKey: string;
+    kind: DocumentKind;
+    declaredContentType: string;
+    bytes: Buffer;
+  },
+): Promise<{ created: boolean; document: DocumentView }> {
   await requireOpen(deps, input.institutionId);
+  // The id comes from the mosque and the key, so a retry finds the same document and writes nothing twice.
+  const id = createHash('sha256')
+    .update(`verification:${input.institutionId}:${input.idempotencyKey}`)
+    .digest('hex')
+    .slice(0, 32);
+  const blobKey = safeKey(`${input.institutionId}/verification/${id}`);
+  const existing = await deps.verification.findDocument(input.institutionId, id);
+  if (existing) {
+    // Heal a lost file: the row says it was stored, so put the same bytes back if the store has nothing.
+    if (!(await deps.blobs.get(existing.blobKey)))
+      await deps.blobs.put(existing.blobKey, input.bytes, existing.contentType);
+    return { created: false, document: view(existing) };
+  }
   if (input.bytes.length === 0) throw new ServiceError('VALIDATION_FAILED', 400, 'Empty file');
   if (input.bytes.length > deps.maxBytes) throw new ServiceError('FILE_TOO_LARGE', 413, 'File is too large');
   const real = sniffType(input.bytes);
   if (!real || real !== input.declaredContentType.split(';')[0].trim().toLowerCase()) {
     throw new ServiceError('UNSUPPORTED_MEDIA_TYPE', 415, 'Only JPEG, PNG, WebP or PDF files are accepted');
   }
-  const id = randomUUID().replaceAll('-', '');
-  const blobKey = safeKey(`${input.institutionId}/verification/${id}`);
   // The file is written before the row; no row means not stored.
   await deps.blobs.put(blobKey, input.bytes, real);
   const record = await deps.verification.addDocument({
@@ -88,7 +106,7 @@ export async function uploadDocument(
     entityId: record.id,
     metadata: { kind: record.kind, contentType: record.contentType, byteSize: record.byteSize },
   });
-  return view(record);
+  return { created: true, document: view(record) };
 }
 
 /** Status, the decision reason (this mosque's own president only), submission state and the document list. */

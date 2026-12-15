@@ -1076,11 +1076,28 @@ test('Task 5 / E-TEN, E-PRIV: verification documents on PostgreSQL stay inside o
     const up = await app.inject({
       method: 'POST',
       url: '/api/v1/verification/documents?kind=registration_certificate',
-      headers: { ...hdr(uidA, phoneA, idA), 'content-type': 'image/jpeg' },
+      headers: { ...hdr(uidA, phoneA, idA), 'content-type': 'image/jpeg', 'idempotency-key': 'pg-doc-1' },
       payload: JPEG,
     });
     assert.equal(up.statusCode, 201, up.body);
     const docId = up.json().document.id;
+    const retry = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/documents?kind=registration_certificate',
+      headers: { ...hdr(uidA, phoneA, idA), 'content-type': 'image/jpeg', 'idempotency-key': 'pg-doc-1' },
+      payload: JPEG,
+    });
+    assert.equal(retry.statusCode, 200, retry.body);
+    assert.equal(retry.json().document.id, docId);
+    const audits = await withTenantTransaction(pool, idA, async (c) => {
+      const { rows } = await c.query<{ action: string; metadata: unknown }>(
+        "SELECT action, metadata FROM audit_event WHERE institution_id = $1 AND action = 'verification.document_upload'",
+        [idA],
+      );
+      return rows;
+    });
+    assert.equal(audits.length, 1, 'a retry adds no second audit row');
+    assert.deepEqual(Object.keys(audits[0].metadata as object).sort(), ['byteSize', 'contentType', 'kind']);
 
     const none = await app.inject({
       method: 'POST',

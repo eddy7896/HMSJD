@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { buildApp } from '../src/app.ts';
 import { InMemoryMemberStore } from '../src/repositories/memberRepository.ts';
@@ -33,11 +34,19 @@ async function setup(maxBytes = 5 * 1024 * 1024) {
   };
   const idA = await register('vd-pres-a', '+910000000031', 'Masjid Noor');
   const idB = await register('vd-pres-b', '+910000000032', 'Masjid Rahma');
-  const upload = (uid: string, phone: string, inst: string, kind: string, body: Buffer, type = 'image/jpeg') =>
+  const upload = (
+    uid: string,
+    phone: string,
+    inst: string,
+    kind: string,
+    body: Buffer,
+    type = 'image/jpeg',
+    key: string = randomUUID(),
+  ) =>
     app.inject({
       method: 'POST',
       url: `/api/v1/verification/documents?kind=${kind}`,
-      headers: { ...auth(uid, phone, inst), 'content-type': type },
+      headers: { ...auth(uid, phone, inst), 'content-type': type, 'idempotency-key': key },
       payload: body,
     });
   return { app, memberStore, phase2Store, idA, idB, upload };
@@ -70,6 +79,9 @@ test('verification: president uploads a document and sees it listed without byte
     assert.equal(bytes.statusCode, 200);
     assert.deepEqual(bytes.rawPayload, JPEG);
     assert.equal(bytes.headers['content-type'], 'image/jpeg');
+    assert.equal(bytes.headers['content-disposition'], 'attachment');
+    assert.equal(bytes.headers['x-content-type-options'], 'nosniff');
+    assert.equal(bytes.headers['cache-control'], 'private, no-store');
   } finally {
     await app.close();
   }
@@ -91,6 +103,7 @@ test('verification: a pdf is accepted; unknown kind is 400; bad type 415; oversi
 test('verification: only the president (manage_members); other roles get 403', async () => {
   const { app, memberStore, idA, upload } = await setup();
   try {
+    const docId = (await upload(...A, idA, 'other', JPEG)).json().document.id;
     for (const [uid, role] of [
       ['vd-vp', 'vice_president'],
       ['vd-tr', 'treasurer'],
@@ -106,6 +119,19 @@ test('verification: only the president (manage_members); other roles get 403', a
       assert.equal((await upload(uid, '', idA, 'other', JPEG)).statusCode, 403, role);
       const get = await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(uid, undefined, idA) });
       assert.equal(get.statusCode, 403, role);
+      const submit = await app.inject({
+        method: 'POST',
+        url: '/api/v1/verification/submit',
+        headers: auth(uid, undefined, idA),
+        payload: {},
+      });
+      assert.equal(submit.statusCode, 403, role);
+      const fetched = await app.inject({
+        method: 'GET',
+        url: `/api/v1/verification/documents/${docId}`,
+        headers: auth(uid, undefined, idA),
+      });
+      assert.equal(fetched.statusCode, 403, role);
     }
   } finally {
     await app.close();
@@ -116,6 +142,13 @@ test('verification: another masjid cannot list or fetch a document', async () =>
   const { app, idA, idB, upload } = await setup();
   try {
     const doc = (await upload(...A, idA, 'other', JPEG)).json().document;
+    const own = await app.inject({
+      method: 'GET',
+      url: `/api/v1/verification/documents/${doc.id}`,
+      headers: auth(...A, idA),
+    });
+    assert.equal(own.statusCode, 200);
+    assert.deepEqual(own.rawPayload, JPEG);
     const list = await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(...B, idB) });
     assert.equal(list.json().documents.length, 0);
     const fetchB = await app.inject({
@@ -184,19 +217,79 @@ test('verification: a rejected masjid sees the reason, uploads again; a verified
   }
 });
 
-test('verification: documents never appear in memberships or the public report; audit has no contents', async () => {
-  const { app, phase2Store, idA, upload } = await setup();
+test('verification: documents never appear in memberships or a published public report; audit has no contents', async () => {
+  const { app, memberStore, phase2Store, idA, upload } = await setup();
   try {
     await upload(...A, idA, 'president_id', JPEG);
     const mem = await app.inject({ method: 'GET', url: '/api/v1/me/memberships', headers: auth(...A) });
-    assert.ok(!/document|president_id|blob/i.test(mem.body));
+    assert.equal(mem.statusCode, 200);
+    assert.equal(mem.json().memberships.length, 1);
+    assert.ok(!/document|president_id|blob|verification/i.test(mem.body));
+    await memberStore.setInstitutionStatus(idA, 'verified', null, 'admin');
+    const pubish = await app.inject({
+      method: 'POST',
+      url: '/api/v1/reports/2026-11/publish',
+      headers: auth(...A, idA),
+      payload: {},
+    });
+    assert.equal(pubish.statusCode, 201, pubish.body);
     const pub = await app.inject({ method: 'GET', url: `/api/v1/public/reports/${idA}/2026-11` });
-    assert.ok(!/document|president_id|blob/i.test(pub.body));
+    assert.equal(pub.statusCode, 200);
+    assert.ok(!/document|president_id|blob|verification/i.test(pub.body));
     const audits = phase2Store.audits.filter((a) => a.action === 'verification.document_upload');
     assert.equal(audits.length, 1);
     const text = JSON.stringify(audits[0]);
     assert.ok(!text.includes(JPEG.toString('base64')) && !text.includes(JPEG.toString('hex')));
     assert.deepEqual(Object.keys(audits[0].metadata ?? {}).sort(), ['byteSize', 'contentType', 'kind']);
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: submit while verified is 409; submit writes an audit row', async () => {
+  const { app, memberStore, phase2Store, idA, upload } = await setup();
+  try {
+    await upload(...A, idA, 'other', JPEG);
+    const submit = () =>
+      app.inject({ method: 'POST', url: '/api/v1/verification/submit', headers: auth(...A, idA), payload: {} });
+    assert.equal((await submit()).statusCode, 200);
+    const audits = phase2Store.audits.filter((a) => a.action === 'verification.submit');
+    assert.equal(audits.length, 1);
+    assert.equal(audits[0].institutionId, idA);
+    await memberStore.setInstitutionStatus(idA, 'verified', null, 'admin');
+    const again = await submit();
+    assert.equal(again.statusCode, 409);
+    assert.equal(again.json().code, 'ALREADY_VERIFIED');
+  } finally {
+    await app.close();
+  }
+});
+
+test('verification: upload is idempotent per masjid and key', async () => {
+  const { app, idA, idB, upload } = await setup();
+  try {
+    const noKey = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/documents?kind=other',
+      headers: { ...auth(...A, idA), 'content-type': 'image/jpeg' },
+      payload: JPEG,
+    });
+    assert.equal(noKey.statusCode, 400);
+    assert.equal(noKey.json().code, 'IDEMPOTENCY_KEY_REQUIRED');
+
+    const first = await upload(...A, idA, 'other', JPEG, 'image/jpeg', 'key-1');
+    const repeat = await upload(...A, idA, 'other', JPEG, 'image/jpeg', 'key-1');
+    assert.equal(first.statusCode, 201);
+    assert.equal(repeat.statusCode, 200);
+    assert.equal(repeat.json().document.id, first.json().document.id);
+    const other = await upload(...A, idA, 'other', JPEG, 'image/jpeg', 'key-2');
+    assert.notEqual(other.json().document.id, first.json().document.id);
+    const list = (await app.inject({ method: 'GET', url: '/api/v1/verification', headers: auth(...A, idA) })).json();
+    assert.equal(list.documents.length, 2);
+
+    const b = await upload(...B, idB, 'other', JPEG, 'image/jpeg', 'key-1');
+    assert.equal(b.statusCode, 201);
+    assert.notEqual(b.json().document.id, first.json().document.id);
   } finally {
     await app.close();
   }
