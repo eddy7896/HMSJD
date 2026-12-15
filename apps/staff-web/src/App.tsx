@@ -10,6 +10,7 @@ import {
   ServiceTile,
   StatusChip,
 } from './components/AppChrome.tsx';
+import { ActionCards, AmountField, HouseholdPicker, Toast } from './components/CollectParts.tsx';
 import { FundsPanel } from './components/FundsPanel.tsx';
 import { Icon } from './components/Icon.tsx';
 import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
@@ -27,11 +28,11 @@ import {
   type WitnessSignatures,
 } from './offline/cashCount.ts';
 import { fundLabel } from './offline/funds.ts';
+import { buildActionCards, fetchTodo, type Todo, whatCanApprove } from './offline/todo.ts';
 import {
   chandaHouseholdFields,
   fetchHouseholds,
   type HouseholdOption,
-  householdLabel,
   loadHouseholdCache,
   saveHouseholdCache,
 } from './offline/households.ts';
@@ -177,6 +178,9 @@ export function App() {
   const [chandaHouseholdId, setChandaHouseholdId] = useState('');
   const [fundCode, setFundCode] = useState('general');
   const [rupeesInput, setRupeesInput] = useState('');
+  const [showNewHousehold, setShowNewHousehold] = useState(false);
+  const [toast, setToast] = useState('');
+  const [todo, setTodo] = useState<Todo | null>(null);
 
   // Voucher form state (P2-4)
   const [voucherPurpose, setVoucherPurpose] = useState('');
@@ -368,6 +372,30 @@ export function App() {
     }
   }
 
+  useEffect(() => {
+    if (!unlocked || activeTab !== 'home' || !session?.institutionId) return;
+    let cancelled = false;
+    void fetchTodo(API_BASE_URL, session, whatCanApprove(session)).then((r) => {
+      if (!cancelled) setTodo(r);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [unlocked, activeTab, session]);
+
+  async function handleShareReceipt() {
+    if (!receiptPreview) return;
+    try {
+      if (navigator.share) await navigator.share({ text: receiptPreview });
+      else {
+        await navigator.clipboard.writeText(receiptPreview);
+        setToast(locale === 'ur' ? 'رسید کاپی ہو گئی' : 'Receipt copied');
+      }
+    } catch {
+      /* the person closed the share sheet */
+    }
+  }
+
   async function handleAddHousehold(event: React.FormEvent) {
     event.preventDefault();
     if (!headName.trim() || !lane.trim() || !houseOrLandmark.trim()) return;
@@ -384,6 +412,9 @@ export function App() {
     await persistQueue(queue, pin);
     setHeadName('');
     setHouseOrLandmark('');
+    setLane('');
+    setShowNewHousehold(false);
+    setToast(locale === 'ur' ? 'گھرانہ محفوظ ہو گیا، بھیجنے کا منتظر' : 'Household saved offline');
   }
 
   async function handleRecordChanda(event: React.FormEvent) {
@@ -416,6 +447,10 @@ export function App() {
       }),
     );
     setRupeesInput('');
+    setChandaHouseholdId('');
+    setToast(
+      locale === 'ur' ? 'چندہ محفوظ ہو گیا، بھیجنے کا منتظر' : 'Saved offline. It will send when you are online.',
+    );
   }
 
   async function handleSaveCashCount(event: React.FormEvent) {
@@ -621,7 +656,7 @@ export function App() {
         languageLabel={locale === 'en' ? t('ur', 'lang.urdu') : t('en', 'lang.english')}
         onLanguage={() => setLocale((prev) => (prev === 'en' ? 'ur' : 'en'))}
         onBell={() => setActiveTab('home')}
-        compact={unlocked && activeTab !== 'home'}
+        compact={unlocked}
       />
 
       {!unlocked && import.meta.env.DEV && (
@@ -683,28 +718,19 @@ export function App() {
               <section className="card card-hero">
                 <p className="eyebrow">{locale === 'ur' ? 'آج' : 'Today'}</p>
                 <p className="big-figure">{formatDateWithHijri(todayIso, locale, settings.hijriAdjustDays)}</p>
-                <p>
-                  {unsent.count > 0
-                    ? locale === 'ur'
-                      ? `${unsent.count} اندراجات بھیجنے کے منتظر ہیں`
-                      : `${unsent.count} entries waiting to send`
-                    : locale === 'ur'
-                      ? 'سب کچھ بھیجا جا چکا ہے'
-                      : 'Everything is sent'}
-                </p>
-                <div>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleSyncNow}
-                    disabled={unsent.count === 0}
-                  >
-                    <Icon name="send" />
-                    {locale === 'ur' ? 'ابھی بھیجیں' : 'Send now'}
-                  </button>
-                </div>
                 {syncMessage && <p role="status">{syncMessage}</p>}
               </section>
+
+              <ActionCards
+                cards={buildActionCards({
+                  todo,
+                  unsent: unsent.count,
+                  attention: items.filter((i) => i.status === 'needs_attention').length,
+                  can: whatCanApprove(session),
+                })}
+                locale={locale}
+                onGo={(c) => (c.tab === 'home' ? void handleSyncNow() : setActiveTab(c.tab))}
+              />
 
               <Section title={locale === 'ur' ? 'خدمات' : 'Services'}>
                 <div className="tiles">
@@ -789,53 +815,15 @@ export function App() {
           {activeTab === 'chanda' && (
             <>
               <section className="card">
-                <h2>Add household</h2>
-                <form onSubmit={handleAddHousehold} className="field-group">
-                  <label htmlFor="lane-input">Lane</label>
-                  <input
-                    id="lane-input"
-                    className="field-input"
-                    value={lane}
-                    onChange={(e) => setLane(e.target.value)}
-                  />
-                  <label htmlFor="head-input">Head of family</label>
-                  <input
-                    id="head-input"
-                    className="field-input"
-                    value={headName}
-                    onChange={(e) => setHeadName(e.target.value)}
-                  />
-                  <label htmlFor="house-input">House or landmark</label>
-                  <input
-                    id="house-input"
-                    className="field-input"
-                    value={houseOrLandmark}
-                    onChange={(e) => setHouseOrLandmark(e.target.value)}
-                  />
-                  <button type="submit" className="btn btn-primary">
-                    Save offline
-                  </button>
-                </form>
-              </section>
-
-              <section className="card">
                 <h2>Record chanda</h2>
                 <form onSubmit={handleRecordChanda} className="field-group">
-                  <label htmlFor="household-select">Household</label>
-                  <select
-                    id="household-select"
-                    className="field-input"
-                    value={chandaHouseholdId}
-                    onChange={(e) => setChandaHouseholdId(e.target.value)}
-                  >
-                    <option value="">No household (walk-in)</option>
-                    {households.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {householdLabel(h)}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="hint">A household you just added shows here after the next send.</p>
+                  <HouseholdPicker
+                    households={households}
+                    selectedId={chandaHouseholdId}
+                    onSelect={setChandaHouseholdId}
+                    locale={locale}
+                  />
+                  <AmountField value={rupeesInput} onChange={setRupeesInput} locale={locale} />
                   <label htmlFor="fund-select">Fund</label>
                   <select
                     id="fund-select"
@@ -849,19 +837,62 @@ export function App() {
                     <option value="fitr">Fitr</option>
                     <option value="imdad">Imdad</option>
                   </select>
-                  <label htmlFor="amount-input">Amount (INR)</label>
-                  <input
-                    id="amount-input"
-                    inputMode="decimal"
-                    className="field-input"
-                    value={rupeesInput}
-                    onChange={(e) => setRupeesInput(e.target.value)}
-                  />
-                  <button type="submit" className="btn btn-primary">
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-wide"
+                    disabled={!chandaHouseholdId || !parseRupeesToPaise(rupeesInput)}
+                  >
                     Save chanda offline
                   </button>
                 </form>
-                {receiptPreview && <pre className="receipt-preview">{receiptPreview}</pre>}
+                {receiptPreview && (
+                  <>
+                    <pre className="receipt-preview">{receiptPreview}</pre>
+                    <button type="button" className="btn btn-pill" onClick={handleShareReceipt}>
+                      <Icon name="send" />
+                      {locale === 'ur' ? 'رسید شیئر کریں' : 'Share receipt'}
+                    </button>
+                  </>
+                )}
+              </section>
+
+              <section className="card">
+                {showNewHousehold ? (
+                  <>
+                    <h2>Add household</h2>
+                    <form onSubmit={handleAddHousehold} className="field-group">
+                      <label htmlFor="lane-input">Lane</label>
+                      <input
+                        id="lane-input"
+                        className="field-input"
+                        value={lane}
+                        onChange={(e) => setLane(e.target.value)}
+                      />
+                      <label htmlFor="head-input">Head of family</label>
+                      <input
+                        id="head-input"
+                        className="field-input"
+                        value={headName}
+                        onChange={(e) => setHeadName(e.target.value)}
+                      />
+                      <label htmlFor="house-input">House or landmark</label>
+                      <input
+                        id="house-input"
+                        className="field-input"
+                        value={houseOrLandmark}
+                        onChange={(e) => setHouseOrLandmark(e.target.value)}
+                      />
+                      <button type="submit" className="btn btn-primary">
+                        Save offline
+                      </button>
+                      <p className="hint">A household you just added shows in the list after the next send.</p>
+                    </form>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-pill" onClick={() => setShowNewHousehold(true)}>
+                    <Icon name="household" />+ New household
+                  </button>
+                )}
               </section>
             </>
           )}
@@ -1222,6 +1253,7 @@ export function App() {
             />
           )}
 
+          <Toast message={toast} onDone={() => setToast('')} />
           <BottomNav active={GROUP_OF[activeTab]} locale={locale} onSelect={(g) => setActiveTab(VIEWS[g][0])} />
         </>
       )}

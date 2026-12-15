@@ -32,6 +32,16 @@ export function householdLabel(h: HouseholdOption): string {
   return `${h.headName} (${h.lane}, ${h.houseOrLandmark})`;
 }
 
+/** Search by name, lane or house: every typed word must appear somewhere, in any case. */
+export function filterHouseholds(options: HouseholdOption[], query: string): HouseholdOption[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return options;
+  return options.filter((h) => {
+    const hay = `${h.headName} ${h.lane} ${h.houseOrLandmark}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
 /** What goes on a chanda entry: the household id for the server, the head's name for the receipt on this phone. */
 export function chandaHouseholdFields(
   options: HouseholdOption[],
