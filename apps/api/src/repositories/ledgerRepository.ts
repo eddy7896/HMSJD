@@ -50,6 +50,48 @@ export interface IdempotencyRecord {
   responseBody: unknown;
 }
 
+export type CorrectionKind = 'reversal' | 'opening_balance';
+export type CorrectionStatus = 'pending' | 'approved' | 'rejected';
+
+/** A correction the treasurer proposes and the president approves (SSOT F-4, F-10). */
+export interface CorrectionRequestRecord {
+  id: string;
+  institutionId: string;
+  kind: CorrectionKind;
+  status: CorrectionStatus;
+  fundId: string | null;
+  amountPaise: Paise | null;
+  targetEntryId: string | null;
+  reason: string | null;
+  businessDate: string | null;
+  requestedByUserId: string;
+  decidedByUserId: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  resultEntryId: string | null;
+  createdAt: string;
+}
+
+export type NewCorrectionRequest = Pick<
+  CorrectionRequestRecord,
+  | 'institutionId'
+  | 'kind'
+  | 'fundId'
+  | 'amountPaise'
+  | 'targetEntryId'
+  | 'reason'
+  | 'businessDate'
+  | 'requestedByUserId'
+>;
+
+export interface CorrectionDecision {
+  status: 'approved' | 'rejected';
+  decidedByUserId: string;
+  decidedAt: string;
+  decisionReason: string | null;
+  resultEntryId: string | null;
+}
+
 export interface LedgerStore {
   ensureFunds(institutionId: string): Promise<FundRecord[]>;
   findFundByCode(institutionId: string, code: FundCode): Promise<FundRecord | null>;
@@ -65,6 +107,21 @@ export interface LedgerStore {
   findIdempotency(institutionId: string, key: string): Promise<IdempotencyRecord | null>;
   saveIdempotency(record: IdempotencyRecord): Promise<void>;
   appendAudit(event: AuditRecord): Promise<void>;
+  insertCorrectionRequest(input: NewCorrectionRequest): Promise<CorrectionRequestRecord>;
+  findCorrectionRequest(institutionId: string, id: string): Promise<CorrectionRequestRecord | null>;
+  /** The open request for this fund (opening balance) or entry (reversal), if any. */
+  findPendingCorrection(
+    institutionId: string,
+    kind: CorrectionKind,
+    target: { fundId?: string; entryId?: string },
+  ): Promise<CorrectionRequestRecord | null>;
+  listCorrectionRequests(institutionId: string, status?: CorrectionStatus): Promise<CorrectionRequestRecord[]>;
+  /** Settles a pending request; returns null when it is not pending any more. */
+  decideCorrectionRequest(
+    institutionId: string,
+    id: string,
+    decision: CorrectionDecision,
+  ): Promise<CorrectionRequestRecord | null>;
 }
 
 /**
@@ -188,5 +245,59 @@ export class InMemoryLedgerStore implements LedgerStore {
 
   async appendAudit(event: AuditRecord): Promise<void> {
     this.audits.push(event);
+  }
+
+  readonly corrections: CorrectionRequestRecord[] = [];
+
+  async insertCorrectionRequest(input: NewCorrectionRequest): Promise<CorrectionRequestRecord> {
+    const created: CorrectionRequestRecord = {
+      ...input,
+      id: randomUUID(),
+      status: 'pending',
+      decidedByUserId: null,
+      decidedAt: null,
+      decisionReason: null,
+      resultEntryId: null,
+      createdAt: new Date().toISOString(),
+    };
+    this.corrections.push(created);
+    return { ...created };
+  }
+
+  async findCorrectionRequest(institutionId: string, id: string): Promise<CorrectionRequestRecord | null> {
+    const found = this.corrections.find((c) => c.institutionId === institutionId && c.id === id);
+    return found ? { ...found } : null;
+  }
+
+  async findPendingCorrection(
+    institutionId: string,
+    kind: CorrectionKind,
+    target: { fundId?: string; entryId?: string },
+  ): Promise<CorrectionRequestRecord | null> {
+    const found = this.corrections.find(
+      (c) =>
+        c.institutionId === institutionId &&
+        c.kind === kind &&
+        c.status === 'pending' &&
+        (kind === 'opening_balance' ? c.fundId === target.fundId : c.targetEntryId === target.entryId),
+    );
+    return found ? { ...found } : null;
+  }
+
+  async listCorrectionRequests(institutionId: string, status?: CorrectionStatus): Promise<CorrectionRequestRecord[]> {
+    return this.corrections
+      .filter((c) => c.institutionId === institutionId && (!status || c.status === status))
+      .map((c) => ({ ...c }));
+  }
+
+  async decideCorrectionRequest(
+    institutionId: string,
+    id: string,
+    decision: CorrectionDecision,
+  ): Promise<CorrectionRequestRecord | null> {
+    const found = this.corrections.find((c) => c.institutionId === institutionId && c.id === id);
+    if (found?.status !== 'pending') return null;
+    Object.assign(found, decision);
+    return { ...found };
   }
 }

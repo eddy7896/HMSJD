@@ -2,11 +2,13 @@ import { createErrorEnvelope } from '@hmsjd/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { FundCode, LedgerEntryKind, LedgerStore } from '../repositories/ledgerRepository.ts';
 import {
+  decideCorrection,
+  listCorrectionRequests,
   listFundBalances,
   listLedgerForRole,
+  proposeOpeningBalance,
   recordLedgerEntry,
-  reverseLedgerEntry,
-  setFundOpeningBalance,
+  requestOrReverseLedgerEntry,
 } from '../services/ledgerService.ts';
 import { ServiceError } from '../services/memberService.ts';
 
@@ -56,13 +58,14 @@ export async function registerLedgerRoutes(app: FastifyInstance, store: LedgerSt
         return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
       }
       try {
-        const fund = await setFundOpeningBalance(store, {
+        const proposal = await proposeOpeningBalance(store, {
           institutionId: auth.membership.institutionId,
           actorUserId: auth.membership.appUserId,
           fundCode: request.params.code,
           openingBalancePaise: request.body?.openingBalancePaise,
         });
-        return { fund };
+        // Not applied yet: the president approves it (SSOT F-10).
+        return reply.code(202).send({ request: proposal });
       } catch (error) {
         if (error instanceof ServiceError) {
           return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
@@ -144,7 +147,7 @@ export async function registerLedgerRoutes(app: FastifyInstance, store: LedgerSt
 
       const body = request.body ?? {};
       try {
-        const result = await reverseLedgerEntry(store, {
+        const result = await requestOrReverseLedgerEntry(store, {
           institutionId: auth.membership.institutionId,
           actorUserId: auth.membership.appUserId,
           idempotencyKey,
@@ -152,7 +155,52 @@ export async function registerLedgerRoutes(app: FastifyInstance, store: LedgerSt
           reason: body.reason ?? '',
           businessDate: body.businessDate ?? '',
         });
-        return reply.code(result.statusCode).send({ entry: result.entry });
+        return reply
+          .code(result.statusCode)
+          .send(result.kind === 'request' ? { request: result.request } : { entry: result.entry });
+      } catch (error) {
+        if (error instanceof ServiceError) {
+          return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.get<{ Querystring: { status?: string } }>(
+    '/api/v1/ledger/corrections',
+    { config: { right: 'see_ledger' } },
+    async (request, reply) => {
+      const status = request.query.status;
+      if (status !== undefined && status !== 'pending' && status !== 'approved' && status !== 'rejected') {
+        return reply.code(400).send(createErrorEnvelope('VALIDATION_FAILED', request.id));
+      }
+      const corrections = await listCorrectionRequests(
+        store,
+        request.authContext?.membership.institutionId ?? '',
+        status,
+      );
+      return { corrections };
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: { decision?: unknown; reason?: unknown } }>(
+    '/api/v1/ledger/corrections/:id/decision',
+    { config: { right: 'approve_corrections' } },
+    async (request, reply) => {
+      const auth = request.authContext;
+      if (!auth) {
+        return reply.code(401).send(createErrorEnvelope('AUTH_REQUIRED', request.id));
+      }
+      try {
+        const correction = await decideCorrection(store, {
+          institutionId: auth.membership.institutionId,
+          actorUserId: auth.membership.appUserId,
+          requestId: request.params.id,
+          decision: request.body?.decision,
+          reason: request.body?.reason,
+        });
+        return { correction };
       } catch (error) {
         if (error instanceof ServiceError) {
           return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
