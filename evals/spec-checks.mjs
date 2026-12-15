@@ -1,25 +1,25 @@
 // Pure checks over the written rules. Each returns a list of problems (empty means the rule holds).
 const rows = (md) => md.split('\n').filter((l) => l.startsWith('|')).map((l) => l.slice(1, -1).split('|').map((c) => c.trim()));
 
-// ADR-0003: the role matrix keeps its walls. Columns: Treasurer, President, Committee, Platform admin, Public.
+// ADR-0003: the role matrix keeps its walls. Columns: Treasurer, President, Vice president, Committee, Platform admin, Public.
 export function matrixProblems(adr3) {
   const table = rows(adr3);
-  const header = ['Right', 'Treasurer', 'President', 'Committee', 'Platform admin', 'Public'];
+  const header = ['Right', 'Treasurer', 'President', 'Vice president', 'Committee', 'Platform admin', 'Public'];
   if (!table.some((r) => r.join() === header.join())) return ['role matrix header not found'];
   const row = (name) => table.find((r) => r[0].startsWith(name))?.slice(1);
   const expect = {
-    'Manage households': ['Yes', 'Read', 'No', 'No', 'No'],
-    'Household payment history': ['Yes', 'Yes', 'No', 'No', 'No'],
-    'Record money': ['Yes', 'No', 'No', 'No', 'No'],
-    'See ledger': ['Yes', 'Yes', 'Yes, payer and beneficiary identity removed', 'No', 'No'],
-    'Beneficiary names': ['Yes', 'Yes', 'No', 'No', 'No'],
-    'Approve vouchers': ['No', 'Yes', 'If granted', 'No', 'No'],
-    'Approve and publish reports': ['No', 'Yes', 'No', 'No', 'No'],
-    'Manage members': ['No', 'Yes', 'No', 'No', 'No'],
-    'Change mosque settings': ['No', 'Yes', 'No', 'No', 'No'],
-    'Approve corrections': ['No', 'Yes', 'No', 'No', 'No'],
-    'Set up a mosque': ['No', 'No', 'No', 'Yes', 'No'],
-    'Read published reports': ['Yes', 'Yes', 'Yes', 'Yes', 'Yes'],
+    'Manage households': ['Yes', 'Read', 'Read', 'No', 'No', 'No'],
+    'Household payment history': ['Yes', 'Yes', 'Yes', 'No', 'No', 'No'],
+    'Record money': ['Yes', 'No', 'No', 'No', 'No', 'No'],
+    'See ledger': ['Yes', 'Yes', 'Yes', 'Yes, payer and beneficiary identity removed', 'No', 'No'],
+    'Beneficiary names': ['Yes', 'Yes', 'Yes', 'No', 'No', 'No'],
+    'Approve vouchers': ['No', 'Yes', 'Yes', 'If granted', 'No', 'No'],
+    'Approve and publish reports': ['No', 'Yes', 'Yes', 'No', 'No', 'No'],
+    'Manage members': ['No', 'Yes', 'No', 'No', 'No', 'No'],
+    'Change mosque settings': ['No', 'Yes', 'No', 'No', 'No', 'No'],
+    'Approve corrections': ['No', 'Yes', 'Yes', 'No', 'No', 'No'],
+    'Set up a mosque': ['No', 'No', 'No', 'No', 'Yes', 'No'],
+    'Read published reports': ['Yes', 'Yes', 'Yes', 'Yes', 'Yes', 'Yes'],
   };
   const problems = [];
   for (const [name, want] of Object.entries(expect)) {
@@ -27,7 +27,7 @@ export function matrixProblems(adr3) {
     if (!got) problems.push(`matrix row missing: ${name}`);
     else if (got.join('|') !== want.join('|')) problems.push(`matrix row changed: ${name}`);
   }
-  const listed = table.slice(table.findIndex((r) => r.join() === header.join()) + 2).filter((r) => r.length === 6);
+  const listed = table.slice(table.findIndex((r) => r.join() === header.join()) + 2).filter((r) => r.length === 7);
   for (const r of listed) if (!Object.keys(expect).some((n) => r[0].startsWith(n))) problems.push(`unreviewed matrix row: ${r[0]}`);
   return problems;
 }

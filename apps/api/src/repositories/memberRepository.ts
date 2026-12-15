@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Role } from '@hmsjd/permissions';
 import type { MembershipRecord } from '../plugins/authGuard.ts';
 
-export type StaffRole = Extract<Role, 'treasurer' | 'president' | 'committee'>;
+export type StaffRole = Extract<Role, 'treasurer' | 'president' | 'vice_president' | 'committee'>;
 
 export interface InstitutionRecord {
   id: string;

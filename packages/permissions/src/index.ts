@@ -2,7 +2,7 @@
  * Role matrix and deny-by-default authorization helpers per ADR-0003.
  */
 
-export const ROLES = ['treasurer', 'president', 'committee', 'platform_admin', 'public'] as const;
+export const ROLES = ['treasurer', 'president', 'vice_president', 'committee', 'platform_admin', 'public'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const RIGHTS = [
@@ -48,6 +48,20 @@ export const ROLE_MATRIX: Readonly<Record<Role, Readonly<Record<Right, MatrixLev
     approve_publish_reports: 'yes',
     manage_members: 'yes',
     manage_settings: 'yes',
+    approve_corrections: 'yes',
+    setup_mosque_first_president: 'no',
+    read_published_reports: 'yes',
+  },
+  vice_president: {
+    manage_households: 'read',
+    read_household_payment_history: 'yes',
+    record_money_create_vouchers: 'no',
+    see_ledger: 'yes',
+    read_beneficiary_names: 'yes',
+    approve_vouchers: 'yes',
+    approve_publish_reports: 'yes',
+    manage_members: 'no',
+    manage_settings: 'no',
     approve_corrections: 'yes',
     setup_mosque_first_president: 'no',
     read_published_reports: 'yes',

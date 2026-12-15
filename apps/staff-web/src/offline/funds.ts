@@ -81,7 +81,7 @@ export function parseOpeningRupees(raw: string): number | null {
 export function correctionMessage(code: string): string {
   switch (code) {
     case 'CORRECTION_ALREADY_PENDING':
-      return 'This is already waiting for the president.';
+      return 'This is already waiting for the president or a vice president.';
     case 'CORRECTION_ALREADY_DECIDED':
       return 'This was already decided. Refresh the list.';
     case 'OWN_REQUEST':

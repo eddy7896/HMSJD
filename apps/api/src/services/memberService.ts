@@ -2,7 +2,7 @@ import type { MembershipRecord } from '../plugins/authGuard.ts';
 import type { InstitutionRecord, InviteRecord, MemberStore, StaffRole } from '../repositories/memberRepository.ts';
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
-const ALLOWED_STAFF_ROLES = new Set<StaffRole>(['treasurer', 'president', 'committee']);
+const ALLOWED_STAFF_ROLES = new Set<StaffRole>(['treasurer', 'president', 'vice_president', 'committee']);
 
 export class ServiceError extends Error {
   readonly code: string;
@@ -75,7 +75,7 @@ export async function inviteMember(
   },
 ): Promise<InviteRecord> {
   if (!ALLOWED_STAFF_ROLES.has(input.role)) {
-    throw new ServiceError('INVALID_ROLE', 400, 'Role must be treasurer, president, or committee');
+    throw new ServiceError('INVALID_ROLE', 400, 'Role must be treasurer, president, vice president, or committee');
   }
   const phone = assertE164(input.phoneE164);
 
