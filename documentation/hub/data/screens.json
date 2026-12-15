@@ -5,13 +5,12 @@
       "id": "home",
       "app": "Staff app",
       "title": "Home",
-      "note": "Arch and pattern header, today's date with Hijri, Send now, six service tiles, four-item bottom bar (Home, Collect, Spend, Funds) with segmented views inside; English and Urdu",
+      "note": "Slim header, today's date with Hijri, action cards for what needs you (could not be sent, vouchers and transfers to approve, corrections for the president, waiting to send; calm 'All clear' otherwise), six service tiles, four-item bottom bar",
       "status": "open-pr",
-      "pr": "#51",
+      "pr": "#53",
       "task": "P1-3b",
       "images": {
-        "en": "screens/v3/home.jpg",
-        "ur": "screens/v3/home-ur.jpg"
+        "en": "screens/v4/home.jpg"
       },
       "device": "phone"
     },
@@ -45,12 +44,12 @@
       "id": "chanda",
       "app": "Staff app",
       "title": "Record chanda",
-      "note": "Pick a household, record a payment offline; after sync the receipt shows the server's number, the mosque's name, the head's name and the Hijri date. The household list is not kept offline yet",
+      "note": "Search a household by name, lane or house (chip with Change, or walk-in), large amount with quick chips, one Save, 'Saved offline' toast, Share receipt. Add household sits behind '+ New household'",
       "status": "open-pr",
-      "pr": "#14, #20, #35, #39, #45, #51",
+      "pr": "#53",
       "task": "P1-3b",
       "images": {
-        "en": "screens/v3/collect.jpg"
+        "en": "screens/v4/chanda.jpg"
       },
       "device": "phone"
     },
