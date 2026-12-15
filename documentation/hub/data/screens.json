@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-15",
   "items": [
     {
       "id": "sign-in",
@@ -27,9 +27,9 @@
       "id": "chanda",
       "app": "Staff app",
       "title": "Record chanda",
-      "note": "Record a payment offline; receipt and Hijri date shown",
+      "note": "Record a payment offline; after sync the receipt shows the server's number, the mosque's name and the Hijri date (Umm al-Qura, ±1 day setting)",
       "status": "built",
-      "pr": "#14, #20",
+      "pr": "#14, #20, #35, #39",
       "task": "P1-3b",
       "images": {},
       "device": "phone"
@@ -38,9 +38,9 @@
       "id": "balances",
       "app": "Staff app",
       "title": "Funds and ledger",
-      "note": "Balances, entries and corrections (API built; no staff screen yet)",
-      "status": "planned",
-      "pr": "",
+      "note": "Fund balances, the ledger, reversals and opening balances; the treasurer proposes, the president approves (online only)",
+      "status": "built",
+      "pr": "#37",
       "task": "P1-3a",
       "images": {},
       "device": "phone"
@@ -49,9 +49,9 @@
       "id": "cash-count",
       "app": "Staff app",
       "title": "Cash count",
-      "note": "Denominations and two witnesses, offline",
+      "note": "Denominations, two witnesses with drawn signatures, and a saved-counts history",
       "status": "built",
-      "pr": "#21",
+      "pr": "#21, #35",
       "task": "P2-1",
       "images": {},
       "device": "phone"
@@ -71,9 +71,9 @@
       "id": "approvals",
       "app": "Staff app",
       "title": "Approvals",
-      "note": "Approve or reject vouchers; transfers have their own tab",
+      "note": "Approve or reject vouchers; voucher detail with approvals, edit and money-returned; transfers have their own tab",
       "status": "built",
-      "pr": "#25, #27",
+      "pr": "#25, #27, #35",
       "task": "P2-4",
       "images": {},
       "device": "phone"
@@ -93,9 +93,9 @@
       "id": "report",
       "app": "Staff app",
       "title": "Monthly report",
-      "note": "A4 print view exists with sample rows; approve and publish screen not built",
-      "status": "planned",
-      "pr": "#20",
+      "note": "Real monthly totals from the server, A4 print, and the president's approve-and-publish with revisions (open pull request)",
+      "status": "built",
+      "pr": "#20, #38",
       "task": "P3-1",
       "images": {},
       "device": "phone"
@@ -121,6 +121,17 @@
       "status": "built",
       "task": "P2-5",
       "title": "Fund transfers"
+    },
+    {
+      "id": "settings",
+      "app": "Staff app",
+      "title": "Mosque settings",
+      "note": "Voucher two-approval amount and Hijri day adjustment; only the president can change them",
+      "status": "built",
+      "pr": "#35",
+      "task": "P2-2",
+      "images": {},
+      "device": "phone"
     }
   ]
 }

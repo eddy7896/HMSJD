@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-15",
   "legend": [
     {
       "class": "built",
@@ -45,6 +45,20 @@
       "note": "The pull request and automated checks exist. Branch protection is not on. The owner merges and deploys.",
       "kind": "mermaid",
       "source": "flowchart LR\n  T[\"feat, fix, chore or hotfix branch\"]:::plan --> PR[\"Pull request\"]:::plan --> CI[\"Automated checks\"]:::plan --> MAIN[\"main\"]:::plan --> TAG[\"Release tag\"]:::plan --> DEP[\"Owner deploys\"]:::plan\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3\n  classDef built fill:#e6f4ea,stroke:#2e7d32,color:#0b2e13"
+    },
+    {
+      "id": "corrections",
+      "title": "How a correction reaches the ledger",
+      "note": "Built (API and staff web, local only). A chanda reversal posts at once; a cash count, voucher or transfer reversal and every opening balance wait for the president.",
+      "kind": "mermaid",
+      "source": "flowchart TD\n  T[\"Treasurer proposes\"]:::built --> K{\"Chanda reversal?\"}:::built\n  K -->|yes| L[\"Posted to the ledger at once\"]:::built\n  K -->|no| Q[\"Request waits\"]:::built --> P{\"President decides\"}:::built\n  P -->|approve| L\n  P -->|reject| N[\"Nothing changes\"]:::built\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3\n  classDef built fill:#e6f4ea,stroke:#2e7d32,color:#0b2e13"
+    },
+    {
+      "id": "publish",
+      "title": "How a month is published",
+      "note": "Built (open pull request 38). The server blocks publishing while a voucher of the month or a correction waits; each publish is a new frozen revision.",
+      "kind": "mermaid",
+      "source": "flowchart TD\n  A[\"Preview totals\"]:::built --> B{\"Voucher or correction waiting?\"}:::built\n  B -->|yes| C[\"Blocked\"]:::built\n  B -->|no| D[\"President approves and publishes\"]:::built --> E[\"Frozen revision N\"]:::built --> F[\"Public page shows totals only\"]:::built\n  classDef plan fill:#eceef6,stroke:#9aa1bd,color:#161a3a,stroke-dasharray: 4 3\n  classDef built fill:#e6f4ea,stroke:#2e7d32,color:#0b2e13"
     }
   ]
 }
