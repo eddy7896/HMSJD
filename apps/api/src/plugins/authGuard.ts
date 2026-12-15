@@ -29,7 +29,11 @@ export interface AuthGuardOptions {
 
 const PUBLIC_ROUTE_ALLOWLIST = new Set(['GET /api/v1/health', 'GET /api/v1/public/reports/:institutionId/:yearMonth']);
 /** Routes that need a verified identity but act on the caller's own data, so no institution header. */
-const NO_INSTITUTION_ROUTES = new Set(['POST /api/v1/auth/claim-invites', 'GET /api/v1/me/memberships']);
+const NO_INSTITUTION_ROUTES = new Set([
+  'POST /api/v1/auth/claim-invites',
+  'GET /api/v1/me/memberships',
+  'POST /api/v1/institutions',
+]);
 
 declare module 'fastify' {
   interface FastifyRequest {

@@ -1,6 +1,7 @@
 import { createErrorEnvelope } from '@hmsjd/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { MemberStore, StaffRole } from '../repositories/memberRepository.ts';
+import { registerMasjid } from '../services/registrationService.ts';
 import { claimInvitesOnSignIn, inviteMember, revokeMember, ServiceError } from '../services/memberService.ts';
 
 interface InviteBody {
@@ -31,6 +32,35 @@ export async function registerMemberRoutes(app: FastifyInstance, store: MemberSt
       throw error;
     }
   });
+
+  app.post<{ Body: { name?: unknown; town?: unknown } }>(
+    '/api/v1/institutions',
+    { config: { skipInstitutionCheck: true } },
+    async (request, reply) => {
+      const identity = request.verifiedIdentity;
+      if (!identity?.phoneNumber) {
+        return reply.code(400).send(createErrorEnvelope('PHONE_CLAIM_REQUIRED', request.id));
+      }
+      const body = request.body ?? {};
+      try {
+        const { institution, membership } = await registerMasjid(store, {
+          name: typeof body.name === 'string' ? body.name : '',
+          town: typeof body.town === 'string' ? body.town : '',
+          firebaseUid: identity.uid,
+          phoneE164: identity.phoneNumber,
+        });
+        return reply.code(201).send({
+          institution: { id: institution.id, name: institution.name, status: institution.status },
+          membership,
+        });
+      } catch (error) {
+        if (error instanceof ServiceError) {
+          return reply.code(error.statusCode).send(createErrorEnvelope(error.code, request.id));
+        }
+        throw error;
+      }
+    },
+  );
 
   app.get('/api/v1/members', { config: { right: 'manage_members' } }, async (request) => {
     const institutionId = request.authContext?.membership.institutionId ?? '';
