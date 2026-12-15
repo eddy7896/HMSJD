@@ -61,7 +61,8 @@ export function createFirebaseVerifier(
     if (!auth) {
       if (!deps.projectId) throw new Error('Firebase project id missing.');
       const load = deps.loadAuth ?? loadAuth;
-      const pending = (authPromise ??= load(deps.projectId));
+      authPromise ??= load(deps.projectId);
+      const pending = authPromise;
       try {
         auth = await pending;
       } catch (error) {
