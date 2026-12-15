@@ -278,6 +278,7 @@ h3 {
   inline-size: 40%;
   block-size: 60%;
   background: url("../../../documentation/design-system/art/skyline.svg") right bottom / contain no-repeat;
+  opacity: 0.45;
   pointer-events: none;
 }
 

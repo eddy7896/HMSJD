@@ -815,7 +815,7 @@ export function App() {
           {activeTab === 'chanda' && (
             <>
               <section className="card">
-                <h2>Record chanda</h2>
+                <h2>{locale === 'ur' ? 'چندہ درج کریں' : 'Record chanda'}</h2>
                 <form onSubmit={handleRecordChanda} className="field-group">
                   <HouseholdPicker
                     households={households}
@@ -824,7 +824,7 @@ export function App() {
                     locale={locale}
                   />
                   <AmountField value={rupeesInput} onChange={setRupeesInput} locale={locale} />
-                  <label htmlFor="fund-select">Fund</label>
+                  <label htmlFor="fund-select">{locale === 'ur' ? 'فنڈ' : 'Fund'}</label>
                   <select
                     id="fund-select"
                     className="field-input"
@@ -842,7 +842,7 @@ export function App() {
                     className="btn btn-primary btn-wide"
                     disabled={!chandaHouseholdId || !parseRupeesToPaise(rupeesInput)}
                   >
-                    Save chanda offline
+                    {locale === 'ur' ? 'چندہ محفوظ کریں' : 'Save chanda offline'}
                   </button>
                 </form>
                 {receiptPreview && (
@@ -890,7 +890,8 @@ export function App() {
                   </>
                 ) : (
                   <button type="button" className="btn btn-pill" onClick={() => setShowNewHousehold(true)}>
-                    <Icon name="household" />+ New household
+                    <Icon name="household" />
+                    {locale === 'ur' ? '+ نیا گھرانہ' : '+ New household'}
                   </button>
                 )}
               </section>
