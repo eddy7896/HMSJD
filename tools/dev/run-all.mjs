@@ -2,9 +2,48 @@
 // Starts all local apps (api, staff-web, public-web) together with prefixed output.
 // Usage: node tools/dev/run-all.mjs [--no-db] [--dry-run]
 //        node tools/dev/run-all.mjs --demo [--no-open]   (one click: made-up data in memory, no Docker, opens the browser)
-import { execFileSync, spawn } from 'node:child_process';
-import { resolve } from 'node:path';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/**
+ * The project pins one Node version in .nvmrc. A shell that still has another version (for example 20) cannot run the
+ * API's TypeScript, so look for the pinned version where nvm keeps it. Returns the path to that node, or null.
+ */
+export function findPinnedNode(pinned, { home = homedir(), exists = existsSync, nvmDir = process.env.NVM_DIR } = {}) {
+  const want = pinned.replace(/^v/, '').trim();
+  const roots = [nvmDir, join(home, '.nvm')].filter(Boolean);
+  for (const root of roots) {
+    const candidate = join(root, 'versions', 'node', `v${want}`, 'bin', 'node');
+    if (exists(candidate)) return candidate;
+  }
+  return null;
+}
+
+/** Re-runs this command with the pinned Node when the current one is different; exits with a clear message if it is missing. */
+function ensurePinnedNode() {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  let pinned;
+  try {
+    pinned = readFileSync(join(root, '.nvmrc'), 'utf8').trim().replace(/^v/, '');
+  } catch {
+    return;
+  }
+  if (process.versions.node === pinned || process.env.HMSJD_NODE_REEXEC) return;
+  const node = findPinnedNode(pinned);
+  if (!node) {
+    console.error(`This project needs Node ${pinned} (you have ${process.versions.node}). Run: nvm install && nvm use`);
+    process.exit(1);
+  }
+  console.log(`[node] using Node ${pinned} (this shell has ${process.versions.node})`);
+  const r = spawnSync(node, process.argv.slice(1), {
+    stdio: 'inherit',
+    env: { ...process.env, PATH: `${dirname(node)}:${process.env.PATH}`, HMSJD_NODE_REEXEC: '1' },
+  });
+  process.exit(r.status ?? 1);
+}
 
 export const APP_TARGETS = [
   { name: 'api', filter: '@hmsjd/api', url: 'http://127.0.0.1:3001/api/v1/health' },
@@ -156,5 +195,6 @@ export function runAll(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  ensurePinnedNode();
   runAll();
 }
