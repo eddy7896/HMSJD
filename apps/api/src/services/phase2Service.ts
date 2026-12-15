@@ -606,6 +606,10 @@ export async function createFundTransfer(
   if (fromFund.restricted) {
     throw new ServiceError('RESTRICTED_FUND_TRANSFER', 403, 'Restricted funds cannot transfer money out');
   }
+  // Only General and Property income move money, and only to each other (ADR-0007 decision 1, SSOT F-6).
+  if (toFund.restricted) {
+    throw new ServiceError('RESTRICTED_FUND_TRANSFER', 403, 'Money can only move between General and Property income');
+  }
 
   let amountPaise: Paise;
   try {

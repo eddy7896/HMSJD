@@ -1000,8 +1000,9 @@ export function App() {
                 <section className="card">
                   <h2>{locale === 'ur' ? 'فنڈ منتقلی' : 'Move money between funds'}</h2>
                   <p className="hint">
-                    Needs two approvals from other people. Restricted funds (Zakat, Sadaqat, Fitr, Imdad, Capital)
-                    cannot send money out. Needs the internet.
+                    Money moves only between General and Property income, and needs two approvals from other people.
+                    Restricted funds (Zakat, Sadaqat, Fitr, Imdad, Capital) neither send nor receive it. Needs the
+                    internet.
                   </p>
                   <form onSubmit={handleCreateTransfer} className="field-group">
                     <label htmlFor="transfer-from">From</label>

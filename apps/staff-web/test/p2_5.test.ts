@@ -30,12 +30,13 @@ function fakeFetch(status: number, body: unknown) {
   return { impl, calls };
 }
 
-test('E-FIN: restricted funds are never offered as a source; every fund can be a destination', () => {
+test('E-FIN: restricted funds are never offered as a source or a destination (ADR-0007, F-6)', () => {
   assert.deepEqual([...SOURCE_FUNDS].sort(), ['general', 'property_income']);
   for (const restricted of ['zakat', 'sadaqat', 'fitr', 'imdad', 'capital']) {
     assert.equal(SOURCE_FUNDS.includes(restricted), false);
-    assert.equal(DESTINATION_FUNDS.includes(restricted), true);
+    assert.equal(DESTINATION_FUNDS.includes(restricted), false);
   }
+  assert.deepEqual([...DESTINATION_FUNDS].sort(), ['general', 'property_income']);
 });
 
 test('E-FIN: payload has integer paise, two different funds and a reason', () => {
@@ -43,6 +44,10 @@ test('E-FIN: payload has integer paise, two different funds and a reason', () =>
   assert.equal(ok.ok && ok.payload.amountPaise, 50000);
   assert.deepEqual(buildTransferPayload({ ...base, toFundCode: 'general' }), { ok: false, code: 'SAME_FUND' });
   assert.deepEqual(buildTransferPayload({ ...base, fromFundCode: 'zakat' }), {
+    ok: false,
+    code: 'RESTRICTED_FUND_TRANSFER',
+  });
+  assert.deepEqual(buildTransferPayload({ ...base, toFundCode: 'zakat' }), {
     ok: false,
     code: 'RESTRICTED_FUND_TRANSFER',
   });
