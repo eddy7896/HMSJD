@@ -199,3 +199,23 @@ test('Firebase sign-in is kept for the tab only (browserSessionPersistence), lik
   assert.match(src, /initializeAuth\(app, \{ persistence: authSdk\.browserSessionPersistence \}\)/);
   assert.doesNotMatch(src, /getAuth\(/);
 });
+
+test("E-SYNC: another person on the same phone never loses or sends the first person's waiting items", async () => {
+  const { OfflineQueue } = await import('../src/offline/syncQueue.ts');
+  const q = new OfflineQueue();
+  const a = q.enqueue({ accountUid: 'A', institutionId: 'I', kind: 'chanda_record', payload: { n: 1 } });
+  const b = q.enqueue({ accountUid: 'B', institutionId: 'I', kind: 'chanda_record', payload: { n: 2 } });
+  // What persistQueue writes must hold every person's items, not only the signed-in person's.
+  const all = q.listAll();
+  assert.deepEqual(all.map((i) => i.id).sort(), [a.id, b.id].sort());
+  const restored = new OfflineQueue(all);
+  const sentTo: string[] = [];
+  await restored.syncPending('B', 'I', async (item) => {
+    sentTo.push(item.accountUid);
+    return { ok: true };
+  });
+  assert.deepEqual(sentTo, ['B']);
+  assert.equal(restored.getUnsentSummary('A', 'I').count, 1);
+  const src = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(src, /nextQueue\.listAll\(\)/);
+});

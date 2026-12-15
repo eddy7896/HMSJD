@@ -282,10 +282,11 @@ export function App() {
   }, [locale, direction]);
 
   async function persistQueue(nextQueue: OfflineQueue, activePin: string) {
-    const allItems = nextQueue.listForAccount(accountUid, institutionId);
-    const envelope = await encryptWithPin(activePin, allItems);
+    // Store everyone's items (rule 6): another person's waiting items are never overwritten. Only the screen and
+    // the sync are limited to the signed-in person and mosque.
+    const envelope = await encryptWithPin(activePin, nextQueue.listAll());
     localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
-    setItems(allItems);
+    setItems(nextQueue.listForAccount(accountUid, institutionId));
   }
 
   function keepSession(next: Session) {

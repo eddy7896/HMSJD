@@ -55,6 +55,11 @@ export class OfflineQueue {
     return { ...item };
   }
 
+  /** Every item of every person and mosque on this phone: what must be stored, so nobody's waiting items are lost. */
+  listAll(): QueueItem[] {
+    return this.items.map((item) => ({ ...item }));
+  }
+
   listForAccount(accountUid: string, institutionId: string): QueueItem[] {
     return this.items
       .filter((item) => item.accountUid === accountUid && item.institutionId === institutionId)
