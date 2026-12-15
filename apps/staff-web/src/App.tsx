@@ -12,14 +12,16 @@ import {
 } from './components/AppChrome.tsx';
 import { ActionCards, AmountField, HouseholdPicker, Toast } from './components/CollectParts.tsx';
 import { FundsPanel } from './components/FundsPanel.tsx';
+import { MembersPanel } from './components/MembersPanel.tsx';
 import { Icon } from './components/Icon.tsx';
 import { RECAPTCHA_CONTAINER_ID, SignIn } from './components/SignIn.tsx';
 import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
 import { RegisterMasjid } from './components/RegisterMasjid.tsx';
+import { canManageMembers } from './offline/members.ts';
 import { VerificationCard } from './components/VerificationCard.tsx';
 import { ReportPanel } from './components/ReportPanel.tsx';
 import { toneForStatus } from './components/tone.ts';
-import { API_BASE_URL, FIREBASE_CONFIG, PUBLIC_WEB_BASE_URL } from './config.ts';
+import { API_BASE_URL, APP_URL, FIREBASE_CONFIG, PUBLIC_WEB_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
 import {
   buildCashCountPayload,
@@ -88,7 +90,7 @@ const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
 const DEMO_ACCOUNT_UID = 'local-staff-user';
 const DEMO_INSTITUTION_ID = '11111111-1111-4111-8111-111111111111';
 
-type ActiveTab = 'home' | 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'funds' | 'report';
+type ActiveTab = 'home' | 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'funds' | 'report' | 'members';
 
 /** Which bottom item a view belongs to, and the views inside each item. */
 const GROUP_OF: Record<ActiveTab, Group> = {
@@ -99,6 +101,7 @@ const GROUP_OF: Record<ActiveTab, Group> = {
   transfers: 'spend',
   funds: 'funds',
   report: 'funds',
+  members: 'funds',
 };
 const VIEWS: Record<Group, ActiveTab[]> = {
   home: ['home'],
@@ -106,6 +109,11 @@ const VIEWS: Record<Group, ActiveTab[]> = {
   spend: ['vouchers', 'transfers'],
   funds: ['funds', 'report'],
 };
+
+/** Members sits beside Balances and the A4 report for the president only. */
+function viewsFor(group: Group, role: string | undefined): ActiveTab[] {
+  return group === 'funds' && canManageMembers(role) ? [...VIEWS.funds, 'members'] : VIEWS[group];
+}
 
 const CASH_ERRORS = {
   WITNESSES_REQUIRED: 'Enter the recorder and both witnesses.',
@@ -146,6 +154,7 @@ function viewLabel(id: ActiveTab, locale: Locale): string {
     transfers: ['Transfers', 'منتقلی'],
     funds: ['Balances', 'بیلنس'],
     report: ['A4 report', 'A4 رپورٹ'],
+    members: ['Members', 'اراکین'],
   };
   return names[id][locale === 'ur' ? 1 : 0];
 }
@@ -858,12 +867,12 @@ export function App() {
         </section>
       ) : (
         <>
-          {VIEWS[GROUP_OF[activeTab]].length > 1 && (
+          {viewsFor(GROUP_OF[activeTab], session?.role).length > 1 && (
             <Segmented
               label={locale === 'ur' ? 'منظر' : 'View'}
               value={activeTab}
               onChange={setActiveTab}
-              options={VIEWS[GROUP_OF[activeTab]].map((id) => ({ id, label: viewLabel(id, locale) }))}
+              options={viewsFor(GROUP_OF[activeTab], session?.role).map((id) => ({ id, label: viewLabel(id, locale) }))}
             />
           )}
 
@@ -1414,6 +1423,10 @@ export function App() {
           )}
 
           {activeTab === 'funds' && <FundsPanel session={session} baseUrl={API_BASE_URL} today={todayIso} />}
+
+          {activeTab === 'members' && session && canManageMembers(session.role) && (
+            <MembersPanel locale={locale} baseUrl={API_BASE_URL} session={session} appUrl={APP_URL} />
+          )}
 
           {activeTab === 'report' && (
             <ReportPanel

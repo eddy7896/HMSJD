@@ -38,3 +38,10 @@ export const FIREBASE_CONFIG: {
         ...(env.DEV && env.VITE_FIREBASE_AUTH_EMULATOR_URL ? { emulatorUrl: env.VITE_FIREBASE_AUTH_EMULATOR_URL } : {}),
       }
     : null;
+
+/**
+ * Address people open from an invite message. Set VITE_APP_URL to the staff app's own address; without it the
+ * address this page is served from is used (so nothing real is ever hard-coded here).
+ */
+export const APP_URL: string =
+  import.meta.env?.VITE_APP_URL ?? (typeof window !== 'undefined' ? window.location.origin : '');

@@ -42,6 +42,11 @@ for (const l of LOGINS) {
   await memberStore.upsertMembership({ institutionId: inst.id, appUserId: u.id, role: l.role, canApproveVouchers: l.approves });
   tok[l.key] = `test:${uid}|${l.phone}`;
 }
+// One made-up waiting invitation so the president's Members screen has something to show.
+await memberStore.createInvite(
+  { institutionId: inst.id, phoneE164: '+910000000007', role: 'committee', canApproveVouchers: false, invitedByUserId: null },
+  { maxVicePresidents: 2 },
+);
 const call = async (who, method, url, payload, extra = {}) => {
   const r = await app.inject({
     method,
