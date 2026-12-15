@@ -1,13 +1,13 @@
 {
-  "readAt": "2026-12-14",
+  "readAt": "2026-12-15",
   "status": [
     {
       "tone": "ok",
-      "text": "Pull requests 1 to 33 are merged into main."
+      "text": "Pull requests 1 to 37 are merged into main."
     },
     {
       "tone": "bad",
-      "text": "Pull request 34 (hub screens and flows) is open for owner review."
+      "text": "Pull requests 38 (monthly report tab, publish guards) and 39 (real mosque name on receipts) are open for owner review."
     },
     {
       "tone": "bad",
@@ -19,23 +19,65 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests 1 to 33)",
+      "purpose": "Releasable code (includes pull requests 1 to 37)",
       "ahead": "",
       "behind": ""
     },
     {
-      "name": "chore/shared/hub-screens-flows",
+      "name": "feat/staff-web/report-approve-publish",
       "owner": "agent",
-      "purpose": "Open pull request 34 (hub data)",
-      "ahead": 2,
+      "purpose": "Open pull request 38",
+      "ahead": 1,
+      "behind": 0
+    },
+    {
+      "name": "fix/staff-web/p1-3c-mosque-name",
+      "owner": "agent",
+      "purpose": "Open pull request 39",
+      "ahead": 1,
       "behind": 0
     }
   ],
   "ledger": [
     {
+      "pr": "#39",
+      "title": "fix(staff-web): receipt shows the real mosque name (P1-3c)",
+      "state": "open",
+      "branch": "fix/staff-web/p1-3c-mosque-name",
+      "task": "P1-3c"
+    },
+    {
+      "pr": "#38",
+      "title": "feat: monthly report tab and server-side publish guards (P3-1)",
+      "state": "open",
+      "branch": "feat/staff-web/report-approve-publish",
+      "task": "P3-1"
+    },
+    {
+      "pr": "#37",
+      "title": "feat(staff-web): Funds tab (balances, ledger, F-4/F-10 approvals)",
+      "state": "merged",
+      "branch": "feat/staff-web/funds-ledger-corrections",
+      "task": "P1-3a"
+    },
+    {
+      "pr": "#36",
+      "title": "feat(api): F-4 and F-10 president approval for corrections",
+      "state": "merged",
+      "branch": "feat/api/f4-f10-approvals",
+      "task": "P1-3a"
+    },
+    {
+      "pr": "#35",
+      "title": "feat: complete Phase 1-2 tasks (P1-3c, P2-1, P2-2)",
+      "state": "merged",
+      "branch": "feat/shared/p1-p2-completion",
+      "task": "P1-3c, P2-1, P2-2"
+    },
+    {
       "pr": "#34",
       "title": "chore(shared): hub screens and flows reflect what is built",
-      "state": "open",
+      "state": "merged",
       "branch": "chore/shared/hub-screens-flows",
       "task": ""
     },
@@ -271,9 +313,9 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Merge pull request 34 (hub data only).",
+    "Merge pull requests 38 and 39.",
     "Read the draft runbook (documentation/runbook.md) and say what is wrong or missing; it has never been run.",
-    "Confirm the proposed bill photo storage access method (API streams the photo; see the vouchers module document).",
+    "Decide what to do with the untracked apps/public-web/AGENTS.md (it has not been read or committed).",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
     "Keep your GitHub email private so merge commits pass the history scan.",
     "Start looking for a pilot mosque; make the brand guide; get a low-cost Android phone."
