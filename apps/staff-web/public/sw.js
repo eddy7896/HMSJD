@@ -3,7 +3,7 @@
  * with no connection. It never touches the API or any other address: money, sign-in and sync always go
  * straight to the network, and the offline queue lives in the app, not here.
  */
-const CACHE = 'hmsjd-staff-shell-v1';
+const CACHE = 'hmsjd-staff-shell-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -15,6 +15,15 @@ self.addEventListener('install', (event) => {
       const page = await (await fetch('/', { cache: 'no-store' })).text();
       const assets = [...page.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
       await cache.addAll(assets);
+      // Fonts are named inside the styles, so read those too: the first offline start then has the right type.
+      const fonts = new Set();
+      for (const sheet of assets.filter((u) => u.endsWith('.css'))) {
+        const css = await (await cache.match(sheet))?.text();
+        // Only the letters this app uses (Latin and Arabic script); other scripts are kept if ever asked for.
+        for (const m of (css ?? '').matchAll(/url\((\/assets\/[^)]*-(?:latin|arabic)-\d+-[^)]+\.woff2)\)/g))
+          fonts.add(m[1]);
+      }
+      await cache.addAll([...fonts]);
       await self.skipWaiting();
     })(),
   );

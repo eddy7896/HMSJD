@@ -16,3 +16,9 @@ test('the service worker leaves the API and other addresses alone and keeps only
   assert.match(sw, /startsWith\('\/api'\)/);
   assert.match(sw, /request\.method !== 'GET'/);
 });
+
+test('the service worker also keeps the fonts named inside the styles', () => {
+  const sw = readFileSync(pub('sw.js'), 'utf8');
+  assert.match(sw, /woff2/);
+  assert.match(sw, /hmsjd-staff-shell-v2/);
+});
