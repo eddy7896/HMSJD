@@ -5,6 +5,7 @@ import {
   canProposeOpening,
   canProposeReversal,
   decideCorrection,
+  entryKindLabel,
   type FundView,
   listCorrections,
   listFunds,
@@ -145,4 +146,10 @@ test('F-4 / F-10: the president decision goes to the decision route, with the re
     ok: false,
     reason: 'OWN_REQUEST',
   });
+});
+
+test('entryKindLabel gives readable names in both languages and passes unknown kinds through', () => {
+  assert.equal(entryKindLabel('cash_count'), 'Cash count');
+  assert.equal(entryKindLabel('voucher', 'ur'), 'واؤچر');
+  assert.equal(entryKindLabel('something_new'), 'something_new');
 });

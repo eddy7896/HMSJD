@@ -215,7 +215,7 @@ export function MembersPanel({
       ) : (
         <ul className="queue-list">
           {members.map((m, i) => (
-            <li key={m.appUserId}>
+            <li key={m.appUserId} className="queue-item">
               <span>
                 {roleLabel(m.role, locale)} · {w('member')} {i + 1}
                 {showVoucherToggle(m.role) && m.canApproveVouchers ? ` · ${w('approves')}` : ''}
@@ -247,9 +247,10 @@ export function MembersPanel({
             const state = inviteStateLabel(inv.status, locale);
             const editable = inv.status === 'pending' && canChangeRole(inv.role);
             return (
-              <li key={inv.id}>
-                <span dir="ltr">{inv.phoneE164}</span>
-                <span>{roleLabel(inv.role, locale)}</span>
+              <li key={inv.id} className="queue-item">
+                <span>
+                  <bdi dir="ltr">{inv.phoneE164}</bdi> · {roleLabel(inv.role, locale)}
+                </span>
                 <StatusChip tone={state.tone}>{state.text}</StatusChip>
                 {editable && showVoucherToggle(inv.role) && (
                   <label className="check-row">
