@@ -413,6 +413,21 @@ label {
   color: var(--color-text);
 }
 
+.signin-card .btn {
+  inline-size: 100%;
+}
+
+.signin-card .signin-input {
+  text-align: start;
+}
+
+.signin-card .signin-code {
+  text-align: center;
+  letter-spacing: var(--type-label-tracking);
+  font-size: var(--type-h3-size);
+  line-height: var(--type-h3-line);
+}
+
 .btn-pill {
   min-inline-size: 0;
 }
@@ -778,4 +793,32 @@ input[type="checkbox"] {
 .queue-item,
 .row-actions {
   justify-content: space-between;
+}
+
+/* Register a masjid and verification card */
+.center-text {
+  text-align: center;
+  margin: 0;
+}
+
+.btn-large {
+  min-block-size: calc(var(--size-target-min) + var(--space-1));
+  font-size: var(--type-h3-size);
+}
+
+.plain-list {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+}
+
+.verify-card .btn {
+  inline-size: 100%;
+}
+
+/* A checkbox with its words; the whole row is a tap target. */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--size-target-min);
 }

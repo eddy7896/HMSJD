@@ -12,11 +12,16 @@ import {
 } from './components/AppChrome.tsx';
 import { ActionCards, AmountField, HouseholdPicker, Toast } from './components/CollectParts.tsx';
 import { FundsPanel } from './components/FundsPanel.tsx';
+import { MembersPanel } from './components/MembersPanel.tsx';
 import { Icon } from './components/Icon.tsx';
+import { RECAPTCHA_CONTAINER_ID, SignIn } from './components/SignIn.tsx';
 import { CashCountHistory, SettingsCard, SignaturePad, VoucherDetailPanel } from './components/PhaseTwoPanels.tsx';
+import { RegisterMasjid } from './components/RegisterMasjid.tsx';
+import { canManageMembers } from './offline/members.ts';
+import { VerificationCard } from './components/VerificationCard.tsx';
 import { ReportPanel } from './components/ReportPanel.tsx';
 import { toneForStatus } from './components/tone.ts';
-import { API_BASE_URL, PUBLIC_WEB_BASE_URL } from './config.ts';
+import { API_BASE_URL, APP_URL, FIREBASE_CONFIG, PUBLIC_WEB_BASE_URL } from './config.ts';
 import { createApiSender } from './offline/apiSender.ts';
 import {
   buildCashCountPayload,
@@ -27,6 +32,7 @@ import {
   totalPaise,
   type WitnessSignatures,
 } from './offline/cashCount.ts';
+import { createFirebasePhoneAuth } from './offline/firebaseAuth.ts';
 import { fundLabel } from './offline/funds.ts';
 import { buildActionCards, fetchTodo, type Todo, whatCanApprove } from './offline/todo.ts';
 import {
@@ -40,7 +46,15 @@ import { createIndexedDbVault, validatePhoto } from './offline/photoVault.ts';
 import { decryptWithPin, type EncryptedEnvelope, encryptWithPin } from './offline/pinCrypto.ts';
 import { buildShareableReceiptText, formatDateWithHijri } from './offline/receiptAndHijri.ts';
 import { parseRupeesToPaise } from './offline/rupeesToPaise.ts';
-import { claimInvites, createDevSession, type Session } from './offline/session.ts';
+import {
+  canShowWork,
+  claimInvites,
+  createDevSession,
+  endSession,
+  listMyMemberships,
+  type Session,
+  sessionIsStale,
+} from './offline/session.ts';
 import {
   canChangeSettings,
   DEFAULT_SETTINGS,
@@ -48,6 +62,7 @@ import {
   type MosqueSettings,
   saveSettings,
 } from './offline/settings.ts';
+import type { SignInError } from './offline/signInText.ts';
 import { OfflineQueue, type QueueItem } from './offline/syncQueue.ts';
 import {
   buildTransferPayload,
@@ -83,7 +98,7 @@ const STORAGE_KEY = 'hmsjd_staff_offline_queue_v1';
 const DEMO_ACCOUNT_UID = 'local-staff-user';
 const DEMO_INSTITUTION_ID = '11111111-1111-4111-8111-111111111111';
 
-type ActiveTab = 'home' | 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'funds' | 'report';
+type ActiveTab = 'home' | 'chanda' | 'cash' | 'vouchers' | 'transfers' | 'funds' | 'report' | 'members';
 
 /** Which bottom item a view belongs to, and the views inside each item. */
 const GROUP_OF: Record<ActiveTab, Group> = {
@@ -94,6 +109,7 @@ const GROUP_OF: Record<ActiveTab, Group> = {
   transfers: 'spend',
   funds: 'funds',
   report: 'funds',
+  members: 'funds',
 };
 const VIEWS: Record<Group, ActiveTab[]> = {
   home: ['home'],
@@ -101,6 +117,11 @@ const VIEWS: Record<Group, ActiveTab[]> = {
   spend: ['vouchers', 'transfers'],
   funds: ['funds', 'report'],
 };
+
+/** Members sits beside Balances and the A4 report for the president only. */
+function viewsFor(group: Group, role: string | undefined): ActiveTab[] {
+  return group === 'funds' && canManageMembers(role) ? [...VIEWS.funds, 'members'] : VIEWS[group];
+}
 
 const CASH_ERRORS = {
   WITNESSES_REQUIRED: 'Enter the recorder and both witnesses.',
@@ -141,6 +162,7 @@ function viewLabel(id: ActiveTab, locale: Locale): string {
     transfers: ['Transfers', 'منتقلی'],
     funds: ['Balances', 'بیلنس'],
     report: ['A4 report', 'A4 رپورٹ'],
+    members: ['Members', 'اراکین'],
   };
   return names[id][locale === 'ur' ? 1 : 0];
 }
@@ -149,9 +171,17 @@ export function App() {
   const [session, setSession] = useState<Session | null>(loadSession);
   const [devPhone, setDevPhone] = useState('');
   const [signInMessage, setSignInMessage] = useState('');
+  // Real phone-code sign-in exists only when the Firebase settings are present; otherwise development builds
+  // keep the dev sign-in form (the demo relies on it).
+  const phoneAuth = useMemo(
+    () => (FIREBASE_CONFIG ? createFirebasePhoneAuth(FIREBASE_CONFIG, RECAPTCHA_CONTAINER_ID) : null),
+    [],
+  );
   // Without a sign-in the app stays in offline demo mode with the sample account.
-  const accountUid = session?.uid ?? DEMO_ACCOUNT_UID;
-  const institutionId = session?.institutionId ?? DEMO_INSTITUTION_ID;
+  // With real sign-in there is no sample account: without a session or masjid the work tabs never show (rule 6).
+  const accountUid = phoneAuth ? (session?.uid ?? '') : (session?.uid ?? DEMO_ACCOUNT_UID);
+  const institutionId = phoneAuth ? (session?.institutionId ?? '') : (session?.institutionId ?? DEMO_INSTITUTION_ID);
+  const showWork = canShowWork(Boolean(phoneAuth), session);
 
   const [locale, setLocale] = useState<Locale>('en');
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
@@ -223,9 +253,58 @@ export function App() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once for a restored session
   useEffect(() => {
     if (session) {
-      void loadSettings(session);
+      // A restored session's token may have expired while the page was closed: refresh it first.
+      void withFreshToken(session).then((fresh) => {
+        if (fresh !== session) keepSession(fresh);
+        void loadSettings(fresh);
+      });
     }
   }, []);
+
+  // A stored app session whose Firebase user is gone (finished restoring, no user) is dropped: show sign-in.
+  // Unknown (offline, SDK not loaded) keeps the session so offline work continues.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for a restored session
+  useEffect(() => {
+    if (!phoneAuth || !session) return;
+    void phoneAuth.currentUid().then((uid) => {
+      if (sessionIsStale(session.uid, uid)) {
+        sessionStorage.removeItem(SESSION_KEY);
+        window.location.reload();
+      }
+    });
+  }, []);
+
+  // Firebase ID tokens last about an hour. Renew the stored token now, every 45 minutes, and when the phone comes
+  // back online or the app is shown again, so calls that read session.token stay valid. The sync queue asks for a
+  // fresh token for each send (see handleSyncNow), so queued items sent after a long offline spell still go through.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: depends on who is signed in, not on the token itself
+  useEffect(() => {
+    if (!phoneAuth || !session) return;
+    const uid = session.uid;
+    const renew = () => {
+      void phoneAuth.getToken(uid).then((token) => {
+        if (!token) return;
+        setSession((prev) => {
+          if (!prev || prev.uid !== uid || prev.token === token) return prev;
+          const next = { ...prev, token };
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+          return next;
+        });
+      });
+    };
+    renew();
+    const timer = setInterval(renew, 45 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') renew();
+    };
+    window.addEventListener('online', renew);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', renew);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [phoneAuth, session?.uid]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -235,11 +314,73 @@ export function App() {
     }
   }, [locale, direction]);
 
+  // The screen's list follows who is signed in and which masjid, not only the moments the queue is saved.
+  useEffect(() => {
+    setItems(queue.listForAccount(accountUid, institutionId));
+  }, [queue, accountUid, institutionId]);
+
   async function persistQueue(nextQueue: OfflineQueue, activePin: string) {
-    const allItems = nextQueue.listForAccount(accountUid, institutionId);
-    const envelope = await encryptWithPin(activePin, allItems);
+    // Store everyone's items (rule 6): another person's waiting items are never overwritten. Only the screen and
+    // the sync are limited to the signed-in person and mosque.
+    const envelope = await encryptWithPin(activePin, nextQueue.listAll());
     localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
-    setItems(allItems);
+    setItems(nextQueue.listForAccount(accountUid, institutionId));
+  }
+
+  function keepSession(next: Session) {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    setSession(next);
+  }
+
+  async function withFreshToken(s: Session): Promise<Session> {
+    const token = phoneAuth ? await phoneAuth.getToken(s.uid) : null;
+    return token && token !== s.token ? { ...s, token } : s;
+  }
+
+  /** After the phone code is accepted: bind any pending invite, then load the memberships (ADR-0023). */
+  async function handlePhoneSignedIn(fresh: Session): Promise<SignInError | undefined> {
+    const claimed = await claimInvites(API_BASE_URL, fresh);
+    if (!claimed.ok && claimed.reason !== 'NO_INVITE') {
+      // Back to the number step with the error shown inside the card.
+      await phoneAuth?.signOut();
+      return 'NETWORK';
+    }
+    // No membership: the session is kept with no mosque, and the "no masjid yet" card shows below.
+    const next: Session = claimed.ok
+      ? {
+          ...fresh,
+          institutionId: claimed.institutionId,
+          role: claimed.role,
+          canApproveVouchers: claimed.canApproveVouchers,
+          institutionName: claimed.institutionName,
+          institutionStatus: claimed.institutionStatus,
+        }
+      : fresh;
+    keepSession(next);
+    if (next.institutionId) {
+      void loadSettings(next);
+      void loadHouseholds(next, pin);
+    }
+    return undefined;
+  }
+
+  // Signing out clears the Firebase user and the app session only. The offline queue and photos stay on the phone
+  // (encrypted, kept per person and mosque), so waiting items send after the same person signs in again.
+  async function handleSignOut() {
+    const waiting = queue.getUnsentSummary(accountUid, institutionId).count;
+    if (waiting > 0) {
+      const ok = window.confirm(
+        locale === 'ur'
+          ? `${waiting} آئٹم بھیجنے کے منتظر ہیں۔ وہ اس فون پر محفوظ رہیں گے اور اسی شخص کے اگلے سائن اِن پر بھیجے جائیں گے۔ سائن آؤٹ کریں؟`
+          : `${waiting} item(s) are waiting to send. They stay safely on this phone and will send the next time the same person signs in. Sign out?`,
+      );
+      if (!ok) return;
+    }
+    await endSession({
+      signOut: async () => phoneAuth?.signOut(),
+      removeSession: () => sessionStorage.removeItem(SESSION_KEY),
+      reload: () => window.location.reload(),
+    });
   }
 
   async function handleDevSignIn(event: React.FormEvent) {
@@ -252,6 +393,11 @@ export function App() {
     }
     const dev = createDevSession({ uid: `dev-${phone}`, phoneE164: phone, isDev: import.meta.env.DEV });
     const claimed = await claimInvites(API_BASE_URL, dev);
+    if (!claimed.ok && claimed.reason === 'NO_INVITE') {
+      // No masjid yet: the register card shows (ADR-0023).
+      keepSession(dev);
+      return;
+    }
     if (!claimed.ok) {
       setSignInMessage(`Sign-in failed: ${claimed.reason}`);
       return;
@@ -262,12 +408,32 @@ export function App() {
       role: claimed.role,
       canApproveVouchers: claimed.canApproveVouchers,
       institutionName: claimed.institutionName,
+      institutionStatus: claimed.institutionStatus,
     };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     setSession(next);
     setSignInMessage(`Signed in as ${claimed.role}.`);
     void loadSettings(next);
     void loadHouseholds(next, pin);
+  }
+
+  /** After registering: read the memberships again so the new president enters the app. */
+  async function handleRegistered(): Promise<boolean> {
+    if (!session) return false;
+    const mine = await listMyMemberships(API_BASE_URL, session);
+    if (!mine.ok) return false;
+    const next: Session = {
+      ...session,
+      institutionId: mine.institutionId,
+      role: mine.role,
+      canApproveVouchers: mine.canApproveVouchers,
+      institutionName: mine.institutionName,
+      institutionStatus: mine.institutionStatus,
+    };
+    keepSession(next);
+    void loadSettings(next);
+    void loadHouseholds(next, pin);
+    return true;
   }
 
   async function loadSettings(s: Session) {
@@ -632,7 +798,10 @@ export function App() {
       institutionId,
       createApiSender({
         baseUrl: API_BASE_URL,
-        getToken: async () => session?.token ?? null,
+        // A fresh ID token for every send; offline or signed-in-by-dev falls back to the stored one, and a stale
+        // token only makes the server answer 401, which the sender treats as retry (the item is never dropped).
+        getToken: async () =>
+          (phoneAuth && session ? await phoneAuth.getToken(session.uid) : null) ?? session?.token ?? null,
         vault: photoVault,
         getPin: () => pin,
       }),
@@ -659,11 +828,28 @@ export function App() {
         compact={unlocked}
       />
 
-      {!unlocked && import.meta.env.DEV && (
+      {phoneAuth && !session && <SignIn locale={locale} auth={phoneAuth} onSignedIn={handlePhoneSignedIn} />}
+
+      {/* A signed-in person with no masjid can register one (online only), or wait to be invited. */}
+      {session && !session.institutionId && (
+        <RegisterMasjid
+          locale={locale}
+          baseUrl={API_BASE_URL}
+          session={session}
+          onRegistered={handleRegistered}
+          onSignOut={() => void handleSignOut()}
+        />
+      )}
+
+      {!phoneAuth && !unlocked && import.meta.env.DEV && (
         <section className="card">
           <h2>Sign in (development only)</h2>
-          {session?.institutionId ? (
-            <p role="status">Signed in. Items will send to the API.</p>
+          {session ? (
+            <p role="status">
+              {session.institutionId
+                ? 'Signed in. Items will send to the API.'
+                : 'Signed in, no masjid yet. Register one above, or ask a president to invite this number.'}
+            </p>
           ) : (
             <form onSubmit={handleDevSignIn} className="field-group">
               <label htmlFor="dev-phone">Invited phone number</label>
@@ -683,7 +869,7 @@ export function App() {
         </section>
       )}
 
-      {!unlocked ? (
+      {showWork && !unlocked ? (
         <section className="card">
           <h2>Offline PIN</h2>
           <form onSubmit={handleUnlock} className="field-group">
@@ -702,14 +888,14 @@ export function App() {
             </button>
           </form>
         </section>
-      ) : (
+      ) : showWork ? (
         <>
-          {VIEWS[GROUP_OF[activeTab]].length > 1 && (
+          {viewsFor(GROUP_OF[activeTab], session?.role).length > 1 && (
             <Segmented
               label={locale === 'ur' ? 'منظر' : 'View'}
               value={activeTab}
               onChange={setActiveTab}
-              options={VIEWS[GROUP_OF[activeTab]].map((id) => ({ id, label: viewLabel(id, locale) }))}
+              options={viewsFor(GROUP_OF[activeTab], session?.role).map((id) => ({ id, label: viewLabel(id, locale) }))}
             />
           )}
 
@@ -720,6 +906,15 @@ export function App() {
                 <p className="big-figure">{formatDateWithHijri(todayIso, locale, settings.hijriAdjustDays)}</p>
                 {syncMessage && <p role="status">{syncMessage}</p>}
               </section>
+
+              {session && (
+                <VerificationCard
+                  locale={locale}
+                  baseUrl={API_BASE_URL}
+                  session={session}
+                  status={session.institutionStatus}
+                />
+              )}
 
               <ActionCards
                 cards={buildActionCards({
@@ -767,6 +962,14 @@ export function App() {
                 </div>
               </Section>
 
+              {phoneAuth && session?.institutionId && (
+                <section className="card">
+                  <h2>{locale === 'ur' ? 'اکاؤنٹ' : 'Account'}</h2>
+                  <button type="button" className="btn btn-quiet" onClick={() => void handleSignOut()}>
+                    {locale === 'ur' ? 'سائن آؤٹ' : 'Sign out'}
+                  </button>
+                </section>
+              )}
               {session && (
                 <SettingsCard
                   key={`${settings.hijriAdjustDays}-${settings.voucherThresholdPaise}`}
@@ -1244,6 +1447,10 @@ export function App() {
 
           {activeTab === 'funds' && <FundsPanel session={session} baseUrl={API_BASE_URL} today={todayIso} />}
 
+          {activeTab === 'members' && session && canManageMembers(session.role) && (
+            <MembersPanel locale={locale} baseUrl={API_BASE_URL} session={session} appUrl={APP_URL} />
+          )}
+
           {activeTab === 'report' && (
             <ReportPanel
               session={session}
@@ -1257,7 +1464,7 @@ export function App() {
           <Toast message={toast} onDone={() => setToast('')} />
           <BottomNav active={GROUP_OF[activeTab]} locale={locale} onSelect={(g) => setActiveTab(VIEWS[g][0])} />
         </>
-      )}
+      ) : null}
     </main>
   );
 }
