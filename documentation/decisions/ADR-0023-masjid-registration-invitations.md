@@ -49,4 +49,10 @@ ADR-0002 says a president invites members by phone number and the first verified
 - Real Firebase project connection (billing, budget alert, SMS region limit): the owner's step.
 
 ## Status of the work
-Design approved 2026-12-15. Phase A (API, plan tasks 0 to 6) is built on branch `feat/shared/vice-president-role`: vice president role, pending masjid registration, invite edit and cancel, publish and public page wait for verification, verification documents, the owner's decision through routes and the `npm run verify:masjid` command, migrations 0010 to 0014. Not built: real Firebase token verification (Phase B) and the staff-web screens (Phase C). This ADR stays Proposed until the owner accepts it.
+Design approved 2026-12-15. Built and merged or open (all local only):
+- Phase A (API), PR #59 merged: vice president role, pending masjid registration, invite edit and cancel, publish and public page wait for verification, verification documents, the owner's decision through routes and `npm run verify:masjid`, migrations 0010 to 0014.
+- Phase B, PR #61 merged: the API verifies real Firebase ID tokens with the Admin SDK, configured by environment values; production refuses test tokens and the emulator. PR #60 narrowed the banned-dependency rule to Firebase data products so sign-in packages are allowed.
+- Phase C, PR #62 open: staff-web phone-code sign-in, Register screen, Verification card, president-only Members tab with WhatsApp and SMS invites.
+- Phase D (this change): the `google-signin` project rule (no `GoogleAuthProvider`, `signInWithPopup` or `signInWithRedirect` calls, no `google_sign_in` package) beside `firestore-import`, and the documents and Project Hub data.
+
+What remains (none of it done here, all unverified): the owner's acceptance of this ADR (it stays Proposed); connecting a real Firebase project and the console settings in the runbook; a pass against the Firebase emulator and in Chrome; trials on a real phone; the owner's decision on tab-only against persistent Firebase sign-in (ADR-0002 item 7); the lawyer's review of verification documents.
