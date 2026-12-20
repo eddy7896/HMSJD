@@ -132,11 +132,24 @@ export function CashCountHistory({ counts }: { counts: CashCountView[] }) {
 }
 
 /** The president changes the approval threshold and the Hijri day adjustment. */
+const SETTINGS_TEXT = {
+  title: ['Mosque settings', 'مسجد کی ترتیبات'],
+  threshold: ['Two approvals from (INR)', 'دو منظوریاں اس رقم سے (روپے)'],
+  hijri: ['Hijri date adjustment', 'ہجری تاریخ میں ردوبدل'],
+  earlier: ['One day earlier', 'ایک دن پہلے'],
+  none: ['No change', 'کوئی تبدیلی نہیں'],
+  later: ['One day later', 'ایک دن بعد'],
+  save: ['Save settings', 'ترتیبات محفوظ کریں'],
+  onlyPresident: ['Only the president can change these.', 'یہ صرف صدر بدل سکتے ہیں۔'],
+} as const;
+
 export function SettingsCard({
+  locale = 'en',
   settings,
   canChange,
   onSave,
 }: {
+  locale?: 'en' | 'ur';
   settings: MosqueSettings;
   canChange: boolean;
   onSave: (next: MosqueSettings) => Promise<string>;
@@ -144,12 +157,23 @@ export function SettingsCard({
   const [rupees, setRupees] = useState(String(settings.voucherThresholdPaise / 100));
   const [adjust, setAdjust] = useState<-1 | 0 | 1>(settings.hijriAdjustDays);
   const [message, setMessage] = useState('');
+  const s = (k: keyof typeof SETTINGS_TEXT) => SETTINGS_TEXT[k][locale === 'ur' ? 1 : 0];
+  const threshold = formatInrPaise(settings.voucherThresholdPaise);
+  const hijriNow =
+    locale === 'ur'
+      ? settings.hijriAdjustDays === 0
+        ? 'جیسا کیلنڈر بتائے'
+        : `${settings.hijriAdjustDays} دن کے فرق سے`
+      : settings.hijriAdjustDays === 0
+        ? 'as the calendar says'
+        : `shifted by ${settings.hijriAdjustDays} day`;
   return (
     <section className="card">
-      <h2>Mosque settings</h2>
+      <h2>{s('title')}</h2>
       <p>
-        Vouchers of {formatInrPaise(settings.voucherThresholdPaise)} or more need two approvals. Hijri dates are{' '}
-        {settings.hijriAdjustDays === 0 ? 'as the calendar says' : `shifted by ${settings.hijriAdjustDays} day`}.
+        {locale === 'ur'
+          ? `${threshold} یا اس سے زیادہ کے واؤچر کو دو منظوریاں چاہئیں۔ ہجری تاریخیں: ${hijriNow}۔`
+          : `Vouchers of ${threshold} or more need two approvals. Hijri dates are ${hijriNow}.`}
       </p>
       {canChange ? (
         <form
@@ -164,7 +188,7 @@ export function SettingsCard({
             setMessage(await onSave({ voucherThresholdPaise: paise, hijriAdjustDays: adjust }));
           }}
         >
-          <label htmlFor="set-threshold">Two approvals from (INR)</label>
+          <label htmlFor="set-threshold">{s('threshold')}</label>
           <input
             id="set-threshold"
             inputMode="decimal"
@@ -172,24 +196,24 @@ export function SettingsCard({
             value={rupees}
             onChange={(e) => setRupees(e.target.value)}
           />
-          <label htmlFor="set-hijri">Hijri date adjustment</label>
+          <label htmlFor="set-hijri">{s('hijri')}</label>
           <select
             id="set-hijri"
             className="field-input"
             value={adjust}
             onChange={(e) => setAdjust(Number(e.target.value) as -1 | 0 | 1)}
           >
-            <option value={-1}>One day earlier</option>
-            <option value={0}>No change</option>
-            <option value={1}>One day later</option>
+            <option value={-1}>{s('earlier')}</option>
+            <option value={0}>{s('none')}</option>
+            <option value={1}>{s('later')}</option>
           </select>
           <button type="submit" className="btn btn-primary">
-            Save settings
+            {s('save')}
           </button>
           {message && <p role="status">{message}</p>}
         </form>
       ) : (
-        <p className="hint">Only the president can change these.</p>
+        <p className="hint">{s('onlyPresident')}</p>
       )}
     </section>
   );
