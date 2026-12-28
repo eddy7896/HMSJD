@@ -860,7 +860,7 @@ export function App() {
                 value={devPhone}
                 onChange={(e) => setDevPhone(e.target.value)}
               />
-              <button type="submit" className="btn">
+              <button type="submit" className="btn btn-primary">
                 Sign in
               </button>
             </form>
@@ -973,6 +973,7 @@ export function App() {
               {session && (
                 <SettingsCard
                   key={`${settings.hijriAdjustDays}-${settings.voucherThresholdPaise}`}
+                  locale={locale}
                   settings={settings}
                   canChange={canChangeSettings(session.role)}
                   onSave={handleSaveSettings}
@@ -1445,7 +1446,9 @@ export function App() {
             </>
           )}
 
-          {activeTab === 'funds' && <FundsPanel session={session} baseUrl={API_BASE_URL} today={todayIso} />}
+          {activeTab === 'funds' && (
+            <FundsPanel session={session} baseUrl={API_BASE_URL} today={todayIso} locale={locale} />
+          )}
 
           {activeTab === 'members' && session && canManageMembers(session.role) && (
             <MembersPanel locale={locale} baseUrl={API_BASE_URL} session={session} appUrl={APP_URL} />
