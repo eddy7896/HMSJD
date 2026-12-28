@@ -1,17 +1,17 @@
 {
-  "readAt": "2026-12-15",
+  "readAt": "2026-12-29",
   "status": [
     {
       "tone": "ok",
-      "text": "Pull requests 1 to 56 and 58 to 61 are merged into main."
+      "text": "Pull requests 1 to 64 are merged into main; none are open."
     },
     {
       "tone": "bad",
-      "text": "Pull request 62 (staff-web phone sign-in, register, verification card, Members) and 57 (offline fonts) are open for owner review."
+      "text": "ADR-0022 (design) and ADR-0023 (sign-in and registration) are still Proposed."
     },
     {
       "tone": "bad",
-      "text": "ADR-0023 is still Proposed; real Firebase is not connected; the emulator and phone passes are not done."
+      "text": "Real Firebase is not connected; the emulator and phone passes are not done; no screen was reviewed on a real phone (a 390px headless Chrome pass was done on 2026-12-29)."
     },
     {
       "tone": "bad",
@@ -23,30 +23,30 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests up to 61, except 57)",
+      "purpose": "Releasable code (includes pull requests up to 64)",
       "ahead": "",
       "behind": ""
-    },
-    {
-      "name": "feat/staff-web/phone-signin",
-      "owner": "agent",
-      "purpose": "Open pull request 62",
-      "ahead": 37,
-      "behind": 0
-    },
-    {
-      "name": "fix/staff-web/offline-fonts",
-      "owner": "agent",
-      "purpose": "Open pull request 57",
-      "ahead": 1,
-      "behind": 5
     }
   ],
   "ledger": [
     {
+      "pr": "#64",
+      "title": "fix(staff-web): phone-width review fixes (file input, Urdu settings card, ledger names, approvals, member rows, sign-in)",
+      "state": "merged",
+      "branch": "fix/staff-web/phone-width-review",
+      "task": ""
+    },
+    {
+      "pr": "#63",
+      "title": "chore(shared): block Google sign-in, document sign-in and registration (Phase D)",
+      "state": "merged",
+      "branch": "docs/shared/signin-registration-guardrails",
+      "task": ""
+    },
+    {
       "pr": "#62",
       "title": "feat(staff-web): phone sign-in, register a masjid, verification and members",
-      "state": "open",
+      "state": "merged",
       "branch": "feat/staff-web/phone-signin",
       "task": ""
     },
@@ -81,7 +81,7 @@
     {
       "pr": "#57",
       "title": "fix(staff-web): fonts are kept for the offline start",
-      "state": "open",
+      "state": "merged",
       "branch": "fix/staff-web/offline-fonts",
       "task": ""
     },
@@ -485,11 +485,12 @@
     "Check files for secrets and personal data before pushing to the public repository."
   ],
   "ownerActions": [
-    "Review and merge pull request 62 (phone sign-in, register, verification card, Members) and 57.",
-    "Decide ADR-0023 (Proposed): accept it or say what to change.",
+    "Decide ADR-0023 (Proposed): accept it or say what to change; same for ADR-0022 (design direction).",
     "Decide whether Firebase sign-in survives closing the app (tab-only today) or persists on the phone (ADR-0002 item 7).",
     "Connect a real Firebase project: Phone only, Google off, Firestore deleted or deny-all, Blaze budget alert, SMS India only, authorized domains (runbook).",
     "Try sign-in, register, verification and Members on a phone and with the Firebase emulator.",
+    "Have a native Urdu reader check the new Urdu text (settings card, ledger names).",
+    "Decide whether to recolour the logo and app icons to the gold palette.",
     "Read the draft runbook (documentation/runbook.md) and say what is wrong or missing; it has never been run.",
     "Decide what to do with the untracked apps/public-web/AGENTS.md (it has not been read or committed).",
     "Later, if wanted: protect main (steps in the Gate 5 report).",
