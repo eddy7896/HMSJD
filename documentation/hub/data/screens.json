@@ -18,9 +18,9 @@
       "id": "sign-in",
       "app": "Staff app",
       "title": "Sign in",
-      "note": "Dev sign-in and returning-member sign-in are built; phone code (Firebase) sign-in is not connected",
-      "status": "planned",
-      "pr": "#24",
+      "note": "Phone-code sign-in (Firebase Auth, six-digit code, resend after 30 s, English and Urdu) is built against the Firebase emulator path and unit tests; real Firebase is not connected. Built, not yet reviewed on a phone. The dev form stays for the demo.",
+      "status": "open-pr",
+      "pr": "#62",
       "task": "P1-1",
       "images": {
         "en": "screens/v3/sign-in.jpg"
@@ -169,6 +169,39 @@
       "images": {
         "en": "screens/v3/home.jpg"
       },
+      "device": "phone"
+    },
+    {
+      "id": "register",
+      "app": "Staff app",
+      "title": "Register your masjid",
+      "note": "A signed-in person with no masjid enters the masjid name and town and becomes president of a pending masjid (online only). Built, not yet reviewed on a phone.",
+      "status": "open-pr",
+      "pr": "#62",
+      "task": "P1-1",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "verification",
+      "app": "Staff app",
+      "title": "Verification card",
+      "note": "The president uploads proof documents and submits; the card shows pending, verified or rejected with the reason. Documents are held in memory until uploaded, never saved on the phone. Built, not yet reviewed on a phone.",
+      "status": "open-pr",
+      "pr": "#62",
+      "task": "P1-1",
+      "images": {},
+      "device": "phone"
+    },
+    {
+      "id": "members",
+      "app": "Staff app",
+      "title": "Members",
+      "note": "President only, under Funds: pre-set roles (treasurer, vice president, committee), invite by phone, edit or cancel an invite, send by WhatsApp or SMS from the president's own phone, revoke a member. Built, not yet reviewed on a phone.",
+      "status": "open-pr",
+      "pr": "#62",
+      "task": "P1-1",
+      "images": {},
       "device": "phone"
     }
   ]

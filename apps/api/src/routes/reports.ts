@@ -7,6 +7,8 @@ import type { ReportStore } from '../repositories/reportRepository.ts';
 import { ServiceError } from '../services/memberService.ts';
 import { computeMonthlyFundTotals, publishMonthlyReport, toPublicReportOutput } from '../services/reportService.ts';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Registers P3-1 monthly report preview, publish, and public snapshot routes (ADR-0003, ADR-0007).
  */
@@ -65,6 +67,7 @@ export async function registerReportRoutes(
       const recordedName = mine.find((m) => m.institutionId === institutionId)?.institutionName ?? '';
       const snapshot = await publishMonthlyReport(reportStore, ledgerStore, {
         institutionId: auth.membership.institutionId,
+        institutionStatus: (await memberStore.findInstitution(institutionId))?.status ?? 'pending',
         institutionName: recordedName || (request.body?.institutionName ?? 'Mosque'),
         actorUserId: auth.membership.appUserId,
         yearMonth: request.params.yearMonth,
@@ -83,7 +86,11 @@ export async function registerReportRoutes(
     '/api/v1/public/reports/:institutionId/:yearMonth',
     { config: { public: true } },
     async (request, reply) => {
-      const snapshots = await reportStore.listSnapshots(request.params.institutionId, request.params.yearMonth);
+      // Any masjid that is not verified right now answers exactly like an unknown one (no leak of which exist).
+      const { institutionId, yearMonth } = request.params;
+      const institution = UUID_RE.test(institutionId) ? await memberStore.findInstitution(institutionId) : null;
+      const snapshots =
+        institution?.status === 'verified' ? await reportStore.listSnapshots(institutionId, yearMonth) : [];
       if (snapshots.length === 0) {
         return reply.code(404).send(createErrorEnvelope('REPORT_NOT_FOUND', request.id));
       }

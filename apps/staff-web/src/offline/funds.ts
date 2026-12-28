@@ -40,8 +40,23 @@ export interface CorrectionView {
   decisionReason: string | null;
 }
 
-/** Entry kinds whose reversal waits for the president (F-4). Mirrors the API; the API decides. */
+/** Entry kinds whose reversal waits for the president or a vice president (F-4). Mirrors the API; the API decides. */
 const NEEDS_PRESIDENT = ['cash_count', 'voucher', 'transfer_in', 'transfer_out'];
+
+const KIND_LABELS: Record<string, [string, string]> = {
+  chanda: ['Chanda', 'چندہ'],
+  cash_count: ['Cash count', 'نقد گنتی'],
+  voucher: ['Voucher', 'واؤچر'],
+  transfer_in: ['Transfer in', 'فنڈ منتقلی (وصول)'],
+  transfer_out: ['Transfer out', 'فنڈ منتقلی (ادا)'],
+  reversal: ['Reversal', 'الٹ'],
+};
+
+/** A readable name for a ledger entry kind; an unknown kind is shown as it came. */
+export function entryKindLabel(kind: string, locale: 'en' | 'ur' = 'en'): string {
+  const pair = KIND_LABELS[kind];
+  return pair ? pair[locale === 'ur' ? 1 : 0] : kind;
+}
 
 export function reversalNeedsPresident(entryKind: string): boolean {
   return NEEDS_PRESIDENT.includes(entryKind);
@@ -81,7 +96,7 @@ export function parseOpeningRupees(raw: string): number | null {
 export function correctionMessage(code: string): string {
   switch (code) {
     case 'CORRECTION_ALREADY_PENDING':
-      return 'This is already waiting for the president.';
+      return 'This is already waiting for the president or a vice president.';
     case 'CORRECTION_ALREADY_DECIDED':
       return 'This was already decided. Refresh the list.';
     case 'OWN_REQUEST':

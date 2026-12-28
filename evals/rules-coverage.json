@@ -10,5 +10,5 @@
  "9": { "pending": [{ "task": "P3-1", "proves": "public responses hold only listed total fields" }] },
  "10": { "now": ["secrets-ignored", "personal-data"], "reviewOnly": "names in free text or images; lawyer review" },
  "11": { "reviewOnly": "where servers and storage are located" },
- "12": { "now": ["banned-dependency", "firestore-import"] }
+ "12": { "now": ["banned-dependency", "firestore-import", "google-signin"] }
 }

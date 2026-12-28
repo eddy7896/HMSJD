@@ -16,7 +16,17 @@ Status: versions checked 2026-11-30. No local stack exists yet.
 | `psql` | not found | 2026-11-28 | PostgreSQL will run in Docker |
 
 ## Running, ports and variables
-Not defined yet; task P0-5 creates the local stack and `.env.example`. Planned secret values: database passwords, Firebase service credentials, storage keys, backup encryption key. Names will be listed here once they exist. Values never appear in documents.
+Variable names are in `.env.example`; Firebase sign-in is described below. Secret values on a server: database passwords, Firebase Admin credentials, storage keys, backup encryption key. Values never appear in documents.
+
+### Firebase sign-in (API)
+| Variable | Meaning |
+|---|---|
+| `FIREBASE_PROJECT_ID` | Firebase project whose ID tokens the API accepts (revocation checked). Required in production; the API exits at start-up without it. Not a secret. |
+| `FIREBASE_AUTH_EMULATOR_HOST` | Local Auth emulator, like `127.0.0.1:9099`. Development only; production refuses it. |
+
+The API uses `firebase-admin` only to verify ID tokens (ADR-0023): no Firestore and no Google provider. The project id alone is not enough on a real server: the API checks revocation with `verifyIdToken(token, true)`, which calls the Firebase Admin API, so the server needs Admin credentials (application default credentials, or `GOOGLE_APPLICATION_CREDENTIALS` pointing at a key file). That credential is a server secret kept outside the repository ([ADR-0012](decisions/ADR-0012-secrets-environments-deployment.md)): never in the repository, `.env.example` values, documents or logs. The Auth emulator needs none.
+
+Revocation is checked on every request (one Admin API call each). ADR-0002 item 8 requires the check only for sensitive actions. Whether to narrow it is an owner decision; it is not changed here.
 
 ## Where real secrets are kept
 On the production server with restricted permissions and in the owner's password manager ([ADR-0012](decisions/ADR-0012-secrets-environments-deployment.md)). No production server is set up yet.

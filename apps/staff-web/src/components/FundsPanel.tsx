@@ -7,6 +7,7 @@ import {
   canProposeReversal,
   correctionMessage,
   decideCorrection,
+  entryKindLabel,
   type FundView,
   fundLabel,
   type LedgerRow,
@@ -20,7 +21,17 @@ import {
 import type { Session } from '../offline/session.ts';
 
 /** Fund balances, the ledger, and corrections that wait for the president (SSOT F-4, F-10). */
-export function FundsPanel({ session, baseUrl, today }: { session: Session | null; baseUrl: string; today: string }) {
+export function FundsPanel({
+  session,
+  baseUrl,
+  today,
+  locale = 'en',
+}: {
+  session: Session | null;
+  baseUrl: string;
+  today: string;
+  locale?: 'en' | 'ur';
+}) {
   const [funds, setFunds] = useState<FundView[]>([]);
   const [entries, setEntries] = useState<LedgerRow[]>([]);
   const [pending, setPending] = useState<CorrectionView[]>([]);
@@ -59,7 +70,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
     if (!r.ok) return setMessage(correctionMessage(r.reason));
     setOpeningFor('');
     setOpeningRupees('');
-    setMessage('Sent to the president. The balance counts after approval.');
+    setMessage('Sent to the president or a vice president. The balance counts after approval.');
     await refresh();
   }
 
@@ -70,7 +81,9 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
     if (!r.ok) return setMessage(correctionMessage(r.reason));
     setReverseFor('');
     setReverseReason('');
-    setMessage(r.outcome === 'done' ? 'Reversed.' : 'Sent to the president. Nothing changes until approved.');
+    setMessage(
+      r.outcome === 'done' ? 'Reversed.' : 'Sent to the president or a vice president. Nothing changes until approved.',
+    );
     await refresh();
   }
 
@@ -111,7 +124,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
                       onChange={(e) => setOpeningRupees(e.target.value)}
                     />
                     <button type="submit" className="btn btn-primary">
-                      Send to president
+                      Send for approval
                     </button>
                   </form>
                 ) : (
@@ -126,7 +139,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
 
       {pending.length > 0 && (
         <section className="card">
-          <h2>Waiting for the president</h2>
+          <h2>Waiting for the president or a vice president</h2>
           <ul className="queue-list">
             {pending.map((c) => (
               <li key={c.id} className="queue-item">
@@ -136,7 +149,7 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
                     : `Reverse an entry in ${code(c.fundId ?? '')}: ${c.reason ?? ''}`}
                 </span>
                 {canApproveCorrections(session?.role) && (
-                  <span className="row-actions">
+                  <span className="row-actions row-actions-stack">
                     <label htmlFor={`reason-${c.id}`}>Reason (optional)</label>
                     <input
                       id={`reason-${c.id}`}
@@ -144,12 +157,14 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
                       value={decisionReason}
                       onChange={(e) => setDecisionReason(e.target.value)}
                     />
-                    <button type="button" className="btn btn-primary" onClick={() => decide(c.id, 'approved')}>
-                      Approve
-                    </button>{' '}
-                    <button type="button" className="btn" onClick={() => decide(c.id, 'rejected')}>
-                      Reject
-                    </button>
+                    <span className="button-pair">
+                      <button type="button" className="btn btn-primary" onClick={() => decide(c.id, 'approved')}>
+                        Approve
+                      </button>
+                      <button type="button" className="btn" onClick={() => decide(c.id, 'rejected')}>
+                        Reject
+                      </button>
+                    </span>
                   </span>
                 )}
               </li>
@@ -164,14 +179,17 @@ export function FundsPanel({ session, baseUrl, today }: { session: Session | nul
           {entries.map((en) => (
             <li key={en.id} className="queue-item">
               <span>
-                {en.businessDate} · {code(en.fundId)} · {en.entryKind} · {formatInrPaise(en.amountPaise)}
+                {en.businessDate} · {code(en.fundId)} · {entryKindLabel(en.entryKind, locale)} ·{' '}
+                {formatInrPaise(en.amountPaise)}
                 {en.receiptNumber ? ` · ${en.receiptNumber}` : ''}
                 {en.reason ? ` · ${en.reason}` : ''}
               </span>
               {canProposeReversal(en, entries, session?.role) &&
                 (reverseFor === en.id ? (
                   <form className="field-group" onSubmit={(e) => submitReverse(e, en)}>
-                    {reversalNeedsPresident(en.entryKind) && <p className="hint">The president must approve this.</p>}
+                    {reversalNeedsPresident(en.entryKind) && (
+                      <p className="hint">The president or a vice president must approve this.</p>
+                    )}
                     <label htmlFor={`rev-${en.id}`}>Reason</label>
                     <input
                       id={`rev-${en.id}`}

@@ -10,6 +10,8 @@ export interface Session {
   role?: string;
   canApproveVouchers?: boolean;
   institutionName?: string;
+  /** pending, verified or rejected; the public page is on hold until verified (ADR-0023). */
+  institutionStatus?: string;
 }
 
 export function createDevSession(input: { uid: string; phoneE164: string; isDev: boolean }): Session {
@@ -18,7 +20,14 @@ export function createDevSession(input: { uid: string; phoneE164: string; isDev:
 }
 
 export type ClaimResult =
-  | { ok: true; institutionId: string; role: string; canApproveVouchers?: boolean; institutionName?: string }
+  | {
+      ok: true;
+      institutionId: string;
+      role: string;
+      canApproveVouchers?: boolean;
+      institutionName?: string;
+      institutionStatus?: string;
+    }
   | { ok: false; reason: string };
 
 async function callApi(
@@ -44,7 +53,13 @@ async function callApi(
 
 function firstMembership(body: Record<string, unknown>): ClaimResult {
   const list = body.memberships as
-    | Array<{ institutionId?: unknown; role?: unknown; canApproveVouchers?: unknown; institutionName?: unknown }>
+    | Array<{
+        institutionId?: unknown;
+        role?: unknown;
+        canApproveVouchers?: unknown;
+        institutionName?: unknown;
+        institutionStatus?: unknown;
+      }>
     | undefined;
   const first = list?.[0];
   if (!first || typeof first.institutionId !== 'string') return { ok: false, reason: 'NO_INVITE' };
@@ -56,6 +71,7 @@ function firstMembership(body: Record<string, unknown>): ClaimResult {
     ...(typeof first.institutionName === 'string' && first.institutionName
       ? { institutionName: first.institutionName }
       : {}),
+    ...(typeof first.institutionStatus === 'string' ? { institutionStatus: first.institutionStatus } : {}),
   };
 }
 
@@ -95,6 +111,47 @@ export async function claimInvites(
   // The claim answer carries no mosque name; the receipt needs it, so ask once and keep going without it if that fails.
   const mine = await listMyMemberships(baseUrl, session, fetchImpl);
   return mine.ok && mine.institutionId === claimed.institutionId && mine.institutionName
-    ? { ...claimed, institutionName: mine.institutionName }
+    ? {
+        ...claimed,
+        institutionName: mine.institutionName,
+        ...(mine.institutionStatus ? { institutionStatus: mine.institutionStatus } : {}),
+      }
     : claimed;
+}
+
+/**
+ * Whether the PIN card and the work tabs may show. With real sign-in they need a masjid: a signed-out or
+ * no-masjid person must never record money into a queue that would never sync (rule 6). Only demo mode (no
+ * phone sign-in configured) keeps the sample account.
+ */
+export function canShowWork(hasPhoneAuth: boolean, session: Session | null): boolean {
+  return !hasPhoneAuth || Boolean(session?.institutionId);
+}
+
+/**
+ * True when the app session no longer matches Firebase: Firebase finished restoring and reports no user (null) or
+ * another person. `undefined` means unknown (for example offline, SDK not loaded): the session is kept.
+ */
+export function sessionIsStale(sessionUid: string, firebaseUid: string | null | undefined): boolean {
+  return firebaseUid !== undefined && firebaseUid !== sessionUid;
+}
+
+/**
+ * Ends the session. Per-person screen state (money lists, forms, PIN, unlocked flag) lives in many React states, so
+ * instead of resetting each one the page is reloaded: the next person starts from the PIN gate and sign-in with
+ * nothing of the previous person in memory. The encrypted queue is already saved on every change, so nothing is
+ * lost. A failing Firebase sign-out still clears the session and reloads.
+ */
+export async function endSession(deps: {
+  signOut: () => Promise<void>;
+  removeSession: () => void;
+  reload: () => void;
+}): Promise<void> {
+  try {
+    await deps.signOut();
+  } catch {
+    // Clear and reload anyway; the stored session is gone, so the Firebase user cannot be used by the app.
+  }
+  deps.removeSession();
+  deps.reload();
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildApp } from '../src/app.ts';
 import { toPaise } from '../src/domain/money.ts';
+import { InMemoryMemberStore } from '../src/repositories/memberRepository.ts';
 import { InMemoryLedgerStore } from '../src/repositories/ledgerRepository.ts';
 import { InMemoryPhase2Store } from '../src/repositories/phase2Repository.ts';
 
@@ -10,11 +11,20 @@ const MOSQUE = '11111111-1111-4111-8111-111111111111';
 test('R-3: the server blocks publishing while a voucher of that month awaits approval, whatever the client says', async () => {
   const ledgerStore = new InMemoryLedgerStore();
   const phase2Store = new InMemoryPhase2Store();
+  const memberStore = new InMemoryMemberStore();
+  memberStore.institutions.set(MOSQUE, {
+    id: MOSQUE,
+    name: 'Masjid Noor',
+    adminUnitId: null,
+    status: 'verified',
+    statusReason: null,
+  });
   const app = await buildApp({
     nodeEnv: 'test',
     allowTestTokens: true,
     ledgerStore,
     phase2Store,
+    memberStore,
     lookupMembership: async (uid, institutionId) =>
       institutionId === MOSQUE && uid === 'pres'
         ? { institutionId: MOSQUE, appUserId: 'u-pres', role: 'president', canApproveVouchers: true, active: true }

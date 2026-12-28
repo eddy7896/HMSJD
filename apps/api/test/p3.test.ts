@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildApp } from '../src/app.ts';
+import { InMemoryMemberStore } from '../src/repositories/memberRepository.ts';
 import { InMemoryLedgerStore } from '../src/repositories/ledgerRepository.ts';
 import { InMemoryReportStore } from '../src/repositories/reportRepository.ts';
 
@@ -11,11 +12,20 @@ test('E-REP / E-RBAC / E-AUD: president publishes frozen monthly report, revisio
   const ledgerStore = new InMemoryLedgerStore();
   const reportStore = new InMemoryReportStore();
 
+  const memberStore = new InMemoryMemberStore();
+  memberStore.institutions.set(MOSQUE_A, {
+    id: MOSQUE_A,
+    name: 'Masjid Noor',
+    adminUnitId: null,
+    status: 'verified',
+    statusReason: null,
+  });
   const app = await buildApp({
     nodeEnv: 'test',
     allowTestTokens: true,
     ledgerStore,
     reportStore,
+    memberStore,
     lookupMembership: async (uid, institutionId) => {
       if (institutionId !== MOSQUE_A) return null;
       if (uid === 'treas-a') {

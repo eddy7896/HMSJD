@@ -1,5 +1,5 @@
 /**
- * Monthly report: preview the totals, then the president approves and publishes (SSOT R-1 to R-4).
+ * Monthly report: preview the totals, then the president or a vice president approves and publishes (SSOT R-1 to R-4).
  * The API checks everything (waiting vouchers, waiting corrections, who may publish); this file prepares
  * input and words the answers. Needs the internet (R-2).
  */
@@ -42,14 +42,21 @@ export function nextRevision(preview: Pick<ReportPreview, 'publishedRevisions'>)
   return preview.publishedRevisions + 1;
 }
 
-export function reportMessage(code: string): string {
+const NOT_VERIFIED: [string, string] = [
+  'The public page is on hold until the owner verifies this masjid.',
+  'جب تک مالک اس مسجد کی تصدیق نہیں کرتا، عوامی صفحہ روکا ہوا ہے۔',
+];
+
+export function reportMessage(code: string, locale: 'en' | 'ur' = 'en'): string {
   switch (code) {
+    case 'INSTITUTION_NOT_VERIFIED':
+      return NOT_VERIFIED[locale === 'ur' ? 1 : 0];
     case 'VOUCHERS_AWAITING_APPROVAL':
       return 'A voucher of this month still waits for approval. Decide it first, then publish.';
     case 'CORRECTIONS_PENDING':
-      return 'A correction is still waiting for the president. Decide it first, then publish.';
+      return 'A correction is still waiting for the president or a vice president. Decide it first, then publish.';
     case 'FORBIDDEN':
-      return 'Only the president approves and publishes a report.';
+      return 'Only the president or a vice president approves and publishes a report.';
     case 'VALIDATION_FAILED':
       return 'Pick a month.';
     case 'NETWORK':

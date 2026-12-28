@@ -9,8 +9,8 @@ test('E-RBAC: unknown roles and unknown rights are denied by default', () => {
 });
 
 test('E-RBAC: every role and right cell matches ADR-0003', () => {
-  assert.equal(ROLES.length, 5);
-  assert.equal(RIGHTS.length, 10);
+  assert.equal(ROLES.length, 6);
+  assert.equal(RIGHTS.length, 12);
 
   // Treasurer
   assert.equal(hasRight('treasurer', 'manage_households'), true);
@@ -25,6 +25,32 @@ test('E-RBAC: every role and right cell matches ADR-0003', () => {
   assert.equal(hasRight('president', 'approve_vouchers'), true);
   assert.equal(hasRight('president', 'approve_vouchers', { isCreator: true }), false);
   assert.equal(hasRight('president', 'manage_members'), true);
+
+  // Vice president (owner, 2026-12-15): approval rights, no money entry, members or settings
+  const vp = {
+    manage_households: 'read',
+    read_household_payment_history: 'yes',
+    record_money_create_vouchers: 'no',
+    see_ledger: 'yes',
+    read_beneficiary_names: 'yes',
+    approve_vouchers: 'yes',
+    approve_publish_reports: 'yes',
+    manage_members: 'no',
+    manage_settings: 'no',
+    approve_corrections: 'yes',
+    setup_mosque_first_president: 'no',
+    read_published_reports: 'yes',
+  } as const;
+  for (const right of RIGHTS) {
+    assert.equal(ROLE_MATRIX.vice_president[right], vp[right], right);
+  }
+  assert.equal(hasRight('vice_president', 'manage_households'), false);
+  assert.equal(hasRight('vice_president', 'manage_households', { readOnly: true }), true);
+  assert.equal(hasRight('vice_president', 'approve_vouchers'), true);
+  assert.equal(hasRight('vice_president', 'approve_vouchers', { isCreator: true }), false);
+  assert.equal(hasRight('vice_president', 'manage_members'), false);
+  assert.equal(hasRight('vice_president', 'manage_settings'), false);
+  assert.equal(requiresLedgerRedaction('vice_president'), false);
 
   // Committee
   assert.equal(hasRight('committee', 'read_household_payment_history'), false);

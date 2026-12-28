@@ -10,6 +10,7 @@ import { toPaise } from '../src/domain/money.ts';
 import { createPgStores } from '../src/repositories/pg/index.ts';
 import { PgLedgerStore } from '../src/repositories/pg/pgLedgerStore.ts';
 import { PgPhase2Store } from '../src/repositories/pg/pgPhase2Store.ts';
+import { claimInvitesOnSignIn, inviteMember } from '../src/services/memberService.ts';
 
 // Needs a PostgreSQL server where the connection may create databases and roles (the local
 // docker-compose one). Skipped when TEST_DATABASE_URL is not set, so `npm test` works without it.
@@ -165,6 +166,104 @@ test('P5-1: invites are claimed by phone, "my mosques" lists only mine, revoke w
   assert.equal(await s.revokeMembership(inst.id, user.id), true);
   assert.equal(await s.revokeMembership(inst.id, user.id), false);
   assert.deepEqual(await s.listActiveMembershipsForUser(uid), []);
+});
+
+test('invites: edit and cancel only while pending and only inside the mosque; counts and member lookup', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const a = await s.createInstitution('Edit Mosque A');
+  const b = await s.createInstitution('Edit Mosque B');
+  const admin = await s.upsertUser(`admin-${randomUUID()}`, null);
+  const phone = `+1556${Math.floor(1000000 + Math.random() * 8999999)}`;
+  const mk = (institutionId: string, p: string, role: 'treasurer' | 'vice_president') =>
+    s.createInvite({ institutionId, phoneE164: p, role, canApproveVouchers: false, invitedByUserId: admin.id });
+  const invite = await mk(a.id, phone, 'treasurer');
+
+  assert.equal(await s.updateInvite(invite.id, b.id, { role: 'committee' }), null);
+  assert.equal(await s.cancelInvite(invite.id, b.id), false);
+  const edited = await s.updateInvite(invite.id, a.id, { role: 'vice_president', canApproveVouchers: false });
+  assert.equal(edited?.role, 'vice_president');
+  assert.equal(await s.countVicePresidents(a.id), 1);
+  assert.equal(await s.countVicePresidents(a.id, invite.id), 0);
+
+  assert.equal(await s.hasActiveMemberWithPhone(a.id, phone), false);
+  assert.equal(await s.cancelInvite(invite.id, a.id), true);
+  assert.equal(await s.cancelInvite(invite.id, a.id), false);
+  assert.equal(await s.updateInvite(invite.id, a.id, { role: 'treasurer' }), null);
+  assert.equal(await s.countVicePresidents(a.id), 0);
+  assert.deepEqual(await s.findPendingInvitesByPhone(phone), []);
+  assert.equal((await s.listInvites(a.id))[0].status, 'cancelled');
+
+  const user = await s.upsertUser(`u-${randomUUID()}`, phone);
+  await s.upsertMembership({
+    institutionId: a.id,
+    appUserId: user.id,
+    role: 'vice_president',
+    canApproveVouchers: false,
+  });
+  assert.equal(await s.hasActiveMemberWithPhone(a.id, phone), true);
+  assert.equal(await s.hasActiveMemberWithPhone(b.id, phone), false);
+  assert.equal(await s.countVicePresidents(a.id), 1);
+});
+
+const rnd = () => `+1557${Math.floor(1000000 + Math.random() * 8999999)}`;
+
+test('invites: two simultaneous vice president invites with one slot left, exactly one wins', { skip }, async () => {
+  const s = stores.memberStore;
+  const { inst, user } = await mosque('VP Race', `pres-${randomUUID()}`, rnd());
+  const base = { institutionId: inst.id, actorUserId: user.id, role: 'vice_president' as const };
+  await inviteMember(s, { ...base, phoneE164: rnd() });
+  const results = await Promise.allSettled([
+    inviteMember(s, { ...base, phoneE164: rnd() }),
+    inviteMember(s, { ...base, phoneE164: rnd() }),
+  ]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+  assert.equal(failed.reason.code, 'VICE_PRESIDENT_LIMIT');
+  assert.equal(failed.reason.statusCode, 409);
+  assert.equal(await s.countVicePresidents(inst.id), 2);
+});
+
+test('invites: two simultaneous invites for one phone give 409 INVITE_EXISTS, not a 500', { skip }, async () => {
+  const s = stores.memberStore;
+  const { inst, user } = await mosque('Dup Race', `pres-${randomUUID()}`, rnd());
+  const phone = rnd();
+  const input = { institutionId: inst.id, actorUserId: user.id, role: 'treasurer' as const, phoneE164: phone };
+  const results = await Promise.allSettled([inviteMember(s, input), inviteMember(s, input)]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+  assert.equal(failed.reason.code, 'INVITE_EXISTS');
+  assert.equal(failed.reason.statusCode, 409);
+});
+
+test('claim: a cancelled or edited invite is honoured, and two simultaneous claims make one membership', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const { inst, user } = await mosque('Claim Race', `pres-${randomUUID()}`, rnd());
+  const base = { institutionId: inst.id, actorUserId: user.id };
+
+  const gone = rnd();
+  const cancelled = await inviteMember(s, { ...base, phoneE164: gone, role: 'treasurer' });
+  await s.cancelInvite(cancelled.id, inst.id);
+  assert.deepEqual(await claimInvitesOnSignIn(s, { firebaseUid: `u-${randomUUID()}`, phoneE164: gone }), []);
+  const late = await s.upsertUser(`u-${randomUUID()}`, gone);
+  assert.equal(await s.claimInvite(cancelled.id, inst.id, late.id), null);
+  assert.equal(await s.hasActiveMemberWithPhone(inst.id, gone), false);
+
+  const phone = rnd();
+  const invite = await inviteMember(s, { ...base, phoneE164: phone, role: 'treasurer' });
+  await s.updateInvite(invite.id, inst.id, { role: 'committee', canApproveVouchers: true });
+  const results = await Promise.all([
+    claimInvitesOnSignIn(s, { firebaseUid: `u-${randomUUID()}`, phoneE164: phone }),
+    claimInvitesOnSignIn(s, { firebaseUid: `u-${randomUUID()}`, phoneE164: phone }),
+  ]);
+  const joined = results.flat();
+  assert.equal(joined.length, 1);
+  assert.equal(joined[0].role, 'committee');
+  assert.equal(joined[0].canApproveVouchers, true);
+  assert.equal((await s.listMemberships(inst.id)).filter((m) => m.role === 'committee').length, 1);
 });
 
 test('P5-1 / E-FIN, E-SYNC: ledger is append-only, receipts count per month, a repeated event records once', {
@@ -885,6 +984,462 @@ test('F-4 / F-10 on PostgreSQL: opening balance and cash count reversal wait for
       headers: { authorization: 'Bearer test:pres-other', 'x-institution-id': other.id },
     });
     assert.equal(theirs.json().corrections.length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('registration / E-TEN, E-AUD: register creates a pending mosque and president, blocks duplicates, status is audited', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const uid = `reg-${randomUUID()}`;
+  const phone = '+15550200001';
+  const { institution, membership } = await s.registerInstitution({
+    name: 'Reg Mosque',
+    town: 'Testville',
+    firebaseUid: uid,
+    phoneE164: phone,
+  });
+  assert.equal(institution.status, 'pending');
+  assert.equal(membership.role, 'president');
+  assert.equal(membership.canApproveVouchers, true);
+  assert.equal((await s.findInstitution(institution.id))?.status, 'pending');
+  assert.equal((await s.listActiveMembershipsForUser(uid)).length, 1);
+
+  await assert.rejects(
+    s.registerInstitution({ name: 'Second', town: 'T', firebaseUid: uid, phoneE164: phone }),
+    (e: { code?: string; statusCode?: number }) => e.code === 'ALREADY_MEMBER' && e.statusCode === 409,
+  );
+
+  const other = await s.createInstitution('Inviting Mosque');
+  await s.createInvite({
+    institutionId: other.id,
+    phoneE164: '+15550200002',
+    role: 'treasurer',
+    canApproveVouchers: false,
+    invitedByUserId: null,
+  });
+  await assert.rejects(
+    s.registerInstitution({ name: 'Third', town: 'T', firebaseUid: `reg-${randomUUID()}`, phoneE164: '+15550200002' }),
+    (e: { code?: string; statusCode?: number }) => e.code === 'INVITE_PENDING' && e.statusCode === 409,
+  );
+
+  await s.setInstitutionStatus(institution.id, 'rejected', 'not a masjid', uid);
+  const found = await s.findInstitution(institution.id);
+  assert.equal(found?.status, 'rejected');
+  assert.equal(found?.statusReason, 'not a masjid');
+  await s.setInstitutionStatus(institution.id, 'verified', null, uid);
+  assert.equal((await s.findInstitution(institution.id))?.status, 'verified');
+  assert.equal((await s.createInstitution('Seed')).status, 'verified');
+
+  const actions = await withTenantTransaction(pool, institution.id, async (c) => {
+    const { rows } = await c.query<{ action: string }>(
+      'SELECT action FROM audit_event WHERE institution_id = $1 ORDER BY created_at',
+      [institution.id],
+    );
+    return rows.map((r) => r.action);
+  });
+  assert.deepEqual(actions, ['institution.register', 'institution.reject', 'institution.verify']);
+});
+
+test('Task 5 / E-TEN, E-PRIV: verification documents on PostgreSQL stay inside one mosque and out of public output', {
+  skip,
+}, async () => {
+  const phoneA = '+15550300001';
+  const phoneB = '+15550300002';
+  const uidA = `vd-a-${randomUUID()}`;
+  const uidB = `vd-b-${randomUUID()}`;
+  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  const hdr = (uid: string, phone: string, inst?: string) => ({
+    authorization: `Bearer test:${uid}|${phone}`,
+    ...(inst ? { 'x-institution-id': inst } : {}),
+  });
+  const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(80, 9)]);
+  try {
+    const ids: string[] = [];
+    for (const [uid, phone, name] of [
+      [uidA, phoneA, 'Doc Mosque A'],
+      [uidB, phoneB, 'Doc Mosque B'],
+    ] as const) {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/institutions',
+        headers: hdr(uid, phone),
+        payload: { name, town: 'Pune' },
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      ids.push(r.json().institution.id);
+    }
+    const [idA, idB] = ids;
+
+    const up = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/documents?kind=registration_certificate',
+      headers: { ...hdr(uidA, phoneA, idA), 'content-type': 'image/jpeg', 'idempotency-key': 'pg-doc-1' },
+      payload: JPEG,
+    });
+    assert.equal(up.statusCode, 201, up.body);
+    const docId = up.json().document.id;
+    const retry = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/documents?kind=registration_certificate',
+      headers: { ...hdr(uidA, phoneA, idA), 'content-type': 'image/jpeg', 'idempotency-key': 'pg-doc-1' },
+      payload: JPEG,
+    });
+    assert.equal(retry.statusCode, 200, retry.body);
+    assert.equal(retry.json().document.id, docId);
+    const audits = await withTenantTransaction(pool, idA, async (c) => {
+      const { rows } = await c.query<{ action: string; metadata: unknown }>(
+        "SELECT action, metadata FROM audit_event WHERE institution_id = $1 AND action = 'verification.document_upload'",
+        [idA],
+      );
+      return rows;
+    });
+    assert.equal(audits.length, 1, 'a retry adds no second audit row');
+    assert.deepEqual(Object.keys(audits[0].metadata as object).sort(), ['byteSize', 'contentType', 'kind']);
+
+    const none = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/submit',
+      headers: hdr(uidB, phoneB, idB),
+      payload: {},
+    });
+    assert.equal(none.statusCode, 409);
+    const sub = await app.inject({
+      method: 'POST',
+      url: '/api/v1/verification/submit',
+      headers: hdr(uidA, phoneA, idA),
+      payload: {},
+    });
+    assert.equal(sub.statusCode, 200, sub.body);
+    const state = (
+      await app.inject({ method: 'GET', url: '/api/v1/verification', headers: hdr(uidA, phoneA, idA) })
+    ).json();
+    assert.equal(state.submitted, true);
+    assert.equal(state.documents.length, 1);
+    const stateB = (
+      await app.inject({ method: 'GET', url: '/api/v1/verification', headers: hdr(uidB, phoneB, idB) })
+    ).json();
+    assert.equal(stateB.documents.length, 0);
+    const cross = await app.inject({
+      method: 'GET',
+      url: `/api/v1/verification/documents/${docId}`,
+      headers: hdr(uidB, phoneB, idB),
+    });
+    assert.equal(cross.statusCode, 404);
+
+    // Row-level security: a query scoped to B cannot see A's rows even when it asks for them.
+    const leaked = await withTenantTransaction(pool, idB, async (c) => {
+      const { rows } = await c.query('SELECT id FROM verification_document WHERE institution_id = $1', [idA]);
+      return rows.length;
+    });
+    assert.equal(leaked, 0);
+
+    // A pending masjid's public report route answers exactly like an unknown id.
+    const strip = (b: string) => b.replace(/"requestId":"[^"]*"/, '"requestId":"-"');
+    const unknown = await app.inject({
+      method: 'GET',
+      url: `/api/v1/public/reports/${randomUUID()}/2026-11`,
+    });
+    const pending = await app.inject({ method: 'GET', url: `/api/v1/public/reports/${idA}/2026-11` });
+    assert.equal(pending.statusCode, 404);
+    assert.equal(strip(pending.body), strip(unknown.body));
+  } finally {
+    await app.close();
+  }
+});
+
+test('Task 6 / E-TEN, E-AUD: the owner queue, document read, decision and requeue work on PostgreSQL under RLS', {
+  skip,
+}, async () => {
+  const ownerPhone = '+15550400099';
+  const owner = { authorization: `Bearer fake:pv-owner-${randomUUID()}|${ownerPhone}` };
+  // Owner phones and test tokens may never be on together, so this app verifies a stand-in token.
+  const app = await buildApp({
+    nodeEnv: 'test',
+    allowTestTokens: false,
+    tokenVerifier: async (token: string) => {
+      if (!token.startsWith('fake:')) throw new Error('bad token');
+      const [uid, phoneNumber] = token.slice(5).split('|');
+      return { uid, phoneNumber };
+    },
+    ...stores,
+    platformOwnerPhones: [ownerPhone],
+  });
+  const pres = [
+    [`pv-a-${randomUUID()}`, '+15550400001'],
+    [`pv-b-${randomUUID()}`, '+15550400002'],
+  ] as const;
+  const hdr = (i: number, inst?: string) => ({
+    authorization: `Bearer fake:${pres[i][0]}|${pres[i][1]}`,
+    ...(inst ? { 'x-institution-id': inst } : {}),
+  });
+  const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(90, 4)]);
+  const queueIds = async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/v1/platform/verifications?status=pending', headers: owner });
+    assert.equal(r.statusCode, 200, r.body);
+    return r.json().items.map((i: { id: string }) => i.id) as string[];
+  };
+  try {
+    const ids: string[] = [];
+    for (const i of [0, 1]) {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/institutions',
+        headers: hdr(i),
+        payload: { name: `Owner Flow ${i}`, town: 'Nashik' },
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      ids.push(r.json().institution.id);
+    }
+    const [idA, idB] = ids;
+    const upload = async (i: number, inst: string) => {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/verification/documents?kind=president_id',
+        headers: { ...hdr(i, inst), 'content-type': 'image/jpeg', 'idempotency-key': randomUUID() },
+        payload: JPEG,
+      });
+      assert.equal(r.statusCode, 201, r.body);
+      return r.json().document.id as string;
+    };
+    const submit = async (i: number, inst: string) =>
+      assert.equal(
+        (await app.inject({ method: 'POST', url: '/api/v1/verification/submit', headers: hdr(i, inst) })).statusCode,
+        200,
+      );
+    const docA = await upload(0, idA);
+    const docB = await upload(1, idB);
+    await submit(0, idA);
+    await submit(1, idB);
+
+    // The queue lists both masjids (each read in its own masjid-scoped transaction), facts only.
+    const q = await app.inject({ method: 'GET', url: '/api/v1/platform/verifications?status=pending', headers: owner });
+    const mine = q.json().items.filter((i: { id: string }) => ids.includes(i.id));
+    assert.equal(mine.length, 2);
+    assert.equal(mine[0].town, 'Nashik');
+    assert.ok(!/blob|\+1555/.test(q.body));
+    // The owner reads a document from each masjid; a president cannot use the platform route.
+    for (const id of [docA, docB]) {
+      const r = await app.inject({ method: 'GET', url: `/api/v1/platform/documents/${id}`, headers: owner });
+      assert.equal(r.statusCode, 200);
+      assert.deepEqual(r.rawPayload, JPEG);
+    }
+    const asPres = await app.inject({ method: 'GET', url: `/api/v1/platform/documents/${docB}`, headers: hdr(0, idA) });
+    assert.equal(asPres.statusCode, 403);
+    const presDecides = await app.inject({
+      method: 'POST',
+      url: `/api/v1/platform/institutions/${idA}/decision`,
+      headers: hdr(0, idA),
+      payload: { decision: 'verified' },
+    });
+    assert.equal(presDecides.statusCode, 403);
+
+    // Reject A; it leaves the queue, the president sees the reason, the audit names the owner.
+    const rej = await app.inject({
+      method: 'POST',
+      url: `/api/v1/platform/institutions/${idA}/decision`,
+      headers: owner,
+      payload: { decision: 'rejected', reason: 'Photo is blurred' },
+    });
+    assert.equal(rej.statusCode, 200, rej.body);
+    let queued = await queueIds();
+    assert.ok(!queued.includes(idA));
+    assert.ok(queued.includes(idB));
+    const seen = (await app.inject({ method: 'GET', url: '/api/v1/verification', headers: hdr(0, idA) })).json();
+    assert.equal(seen.status, 'rejected');
+    assert.equal(seen.statusReason, 'Photo is blurred');
+    const again = await app.inject({
+      method: 'POST',
+      url: `/api/v1/platform/institutions/${idA}/decision`,
+      headers: owner,
+      payload: { decision: 'verified' },
+    });
+    assert.equal(again.statusCode, 409);
+    assert.equal(again.json().code, 'NOT_SUBMITTED');
+
+    // The president uploads again and resubmits: A is back in the queue.
+    await upload(0, idA);
+    await submit(0, idA);
+    queued = await queueIds();
+    assert.ok(queued.includes(idA), 'a resubmitted masjid is listed again');
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/api/v1/platform/institutions/${idA}/decision`,
+      headers: owner,
+      payload: { decision: 'verified' },
+    });
+    assert.equal(ok.statusCode, 200, ok.body);
+    assert.equal((await stores.memberStore.findInstitution(idA))?.status, 'verified');
+    assert.equal((await stores.memberStore.findInstitution(idA))?.statusReason, null);
+    const publish = await app.inject({
+      method: 'POST',
+      url: '/api/v1/reports/2026-11/publish',
+      headers: hdr(0, idA),
+      payload: {},
+    });
+    assert.equal(publish.statusCode, 201, publish.body);
+
+    const audits = await withTenantTransaction(pool, idA, async (c) => {
+      const { rows } = await c.query<{ action: string; firebase_uid: string; metadata: { reason: string | null } }>(
+        `SELECT a.action, u.firebase_uid, a.metadata FROM audit_event a JOIN app_user u ON u.id = a.actor_user_id
+         WHERE a.institution_id = $1 AND a.action IN ('institution.verify', 'institution.reject') ORDER BY a.created_at`,
+        [idA],
+      );
+      return rows;
+    });
+    assert.deepEqual(
+      audits.map((a) => a.action),
+      ['institution.reject', 'institution.verify'],
+    );
+    assert.ok(audits.every((a) => a.firebase_uid.startsWith('pv-owner-')));
+    assert.equal(audits[0].metadata.reason, 'Photo is blurred');
+
+    // The CLI decides B directly on the database, audited as the fixed CLI actor.
+    const { runVerifyCli } = await import('../src/cli/verify.ts');
+    await runVerifyCli(['reject', idB, 'Name', 'does', 'not', 'match'], {
+      memberStore: stores.memberStore,
+      verificationStore: stores.verificationStore,
+      unitOfWork: stores.unitOfWork,
+      print: () => {},
+    });
+    const b = await stores.memberStore.findInstitution(idB);
+    assert.equal(b?.status, 'rejected');
+    assert.equal(b?.statusReason, 'Name does not match');
+    const cliAudit = await withTenantTransaction(pool, idB, async (c) => {
+      const { rows } = await c.query<{ firebase_uid: string }>(
+        `SELECT u.firebase_uid FROM audit_event a JOIN app_user u ON u.id = a.actor_user_id
+         WHERE a.institution_id = $1 AND a.action = 'institution.reject'`,
+        [idB],
+      );
+      return rows;
+    });
+    assert.deepEqual(cliAudit, [{ firebase_uid: 'platform-owner-cli' }]);
+    assert.ok(!(await queueIds()).includes(idB));
+  } finally {
+    await app.close();
+  }
+});
+
+test('claim / E-AUD: one audit row per claim inside the claim transaction; a failed audit write rolls the claim back', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const { inst, user } = await mosque('Claim Audit', `pres-${randomUUID()}`, rnd());
+  const base = { institutionId: inst.id, actorUserId: user.id };
+  const countClaims = () =>
+    withTenantTransaction(pool, inst.id, async (c) => {
+      const { rows } = await c.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM audit_event WHERE institution_id = $1 AND action = 'member.invite_claimed'`,
+        [inst.id],
+      );
+      return rows[0].n;
+    });
+
+  const phone = rnd();
+  await inviteMember(s, { ...base, phoneE164: phone, role: 'treasurer' });
+  const joined = await claimInvitesOnSignIn(s, { firebaseUid: `u-${randomUUID()}`, phoneE164: phone });
+  assert.equal(joined.length, 1);
+  assert.equal(await countClaims(), 1);
+
+  // Make the audit insert fail: the membership and the accepted invite must roll back with it.
+  const admin = new pg.Client({ connectionString: testUrl });
+  await admin.connect();
+  await admin.query(`CREATE FUNCTION fail_claim_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN IF NEW.action = 'member.invite_claimed' THEN RAISE EXCEPTION 'audit down'; END IF; RETURN NEW; END $$`);
+  await admin.query(
+    'CREATE TRIGGER fail_claim_audit BEFORE INSERT ON audit_event FOR EACH ROW EXECUTE FUNCTION fail_claim_audit()',
+  );
+  try {
+    const phone2 = rnd();
+    const invite = await inviteMember(s, { ...base, phoneE164: phone2, role: 'treasurer' });
+    const uid2 = `u-${randomUUID()}`;
+    await assert.rejects(claimInvitesOnSignIn(s, { firebaseUid: uid2, phoneE164: phone2 }));
+    assert.equal((await s.listActiveMembershipsForUser(uid2)).length, 0);
+    assert.equal((await s.findPendingInvite(inst.id, phone2))?.id, invite.id);
+    assert.equal(await countClaims(), 1);
+  } finally {
+    await admin.query('DROP TRIGGER fail_claim_audit ON audit_event');
+    await admin.query('DROP FUNCTION fail_claim_audit()');
+    await admin.end();
+  }
+});
+
+test('registration: simultaneous registrations by one uid or one phone create exactly one pending mosque', {
+  skip,
+}, async () => {
+  const s = stores.memberStore;
+  const countByPhone = async (phone: string) => {
+    const { rows } = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM institution i JOIN app_user u ON u.id = i.registered_by_user_id
+       WHERE u.phone_e164 = $1`,
+      [phone],
+    );
+    return rows[0].n;
+  };
+  const alreadyMember = (e: { code?: string; statusCode?: number }) =>
+    e.code === 'ALREADY_MEMBER' && e.statusCode === 409;
+
+  const uid = `race-${randomUUID()}`;
+  const phoneA = rnd();
+  const same = await Promise.allSettled(
+    [1, 2, 3].map((n) => s.registerInstitution({ name: `Race ${n}`, town: 'T', firebaseUid: uid, phoneE164: phoneA })),
+  );
+  assert.equal(same.filter((r) => r.status === 'fulfilled').length, 1);
+  for (const r of same) if (r.status === 'rejected') assert.ok(alreadyMember(r.reason), String(r.reason));
+  assert.equal(await countByPhone(phoneA), 1);
+
+  const phoneB = rnd();
+  const samePhone = await Promise.allSettled(
+    [1, 2].map((n) =>
+      s.registerInstitution({ name: `Phone ${n}`, town: 'T', firebaseUid: `race-${randomUUID()}`, phoneE164: phoneB }),
+    ),
+  );
+  assert.equal(samePhone.filter((r) => r.status === 'fulfilled').length, 1);
+  for (const r of samePhone) if (r.status === 'rejected') assert.ok(alreadyMember(r.reason), String(r.reason));
+  assert.equal(await countByPhone(phoneB), 1);
+
+  // Later, another uid on the same phone is refused too.
+  await assert.rejects(
+    s.registerInstitution({ name: 'Later', town: 'T', firebaseUid: `race-${randomUUID()}`, phoneE164: phoneB }),
+    alreadyMember,
+  );
+});
+
+test('E-SYNC: a 201 sent with reply.send is visible on another connection the moment the client has it', {
+  skip,
+}, async () => {
+  const { inst } = await mosque('Commit Order', `pres-${randomUUID()}`, rnd());
+  const app = await buildApp({ nodeEnv: 'test', allowTestTokens: true, ...stores });
+  app.post('/api/v1/test/household', { config: { right: 'manage_members' } }, async (request, reply) => {
+    await stores.householdStore.create({
+      institutionId: inst.id,
+      headName: 'Sent Head',
+      lane: 'L1',
+      houseOrLandmark: '1',
+      phoneE164: null,
+      pledgePaise: null,
+      welfareFlag: false,
+    });
+    return reply.code(201).send({ ok: true, id: request.id });
+  });
+  try {
+    const user = (await stores.memberStore.listMemberships(inst.id))[0];
+    assert.ok(user);
+    const uid = (
+      await pool.query<{ firebase_uid: string }>('SELECT firebase_uid FROM app_user WHERE id = $1', [user.appUserId])
+    ).rows[0].firebase_uid;
+    for (let i = 1; i <= 15; i++) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/test/household',
+        headers: { authorization: `Bearer test:${uid}`, 'x-institution-id': inst.id },
+      });
+      assert.equal(res.statusCode, 201, res.body);
+      assert.equal(await countRows(inst.id, 'household'), i, 'the answer left before the commit');
+    }
   } finally {
     await app.close();
   }

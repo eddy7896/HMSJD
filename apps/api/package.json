@@ -9,12 +9,14 @@
     "start": "node dist/server.js",
     "test": "node --test --experimental-strip-types test/**/*.test.ts",
     "migrate": "node --experimental-strip-types src/cli/migrate.ts",
+    "verify": "node --experimental-strip-types src/cli/verify.ts",
     "test:pg": "node --test --test-concurrency=1 --experimental-strip-types test/pg_stores.test.ts test/pg_day.test.ts"
   },
   "dependencies": {
     "@hmsjd/contracts": "workspace:*",
     "@hmsjd/permissions": "workspace:*",
     "fastify": "^5.3.2",
+    "firebase-admin": "^14.6.0",
     "pg": "^8.16.0"
   },
   "devDependencies": {

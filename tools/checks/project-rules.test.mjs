@@ -73,8 +73,34 @@ test('client-db: a client app must not depend on a database library', () => {
 test('firestore-import: no Firebase data products in code', () => {
   good('firestore-import', { 'apps/api/a.ts': "import { getAuth } from 'firebase-admin/auth';\n" });
   bad('firestore-import', { 'apps/api/a.ts': "import { getFirestore } from 'firebase-admin/firestore';\n" });
+  good('firestore-import', { 'apps/staff-web/a.ts': "import { getAuth } from 'firebase/auth';\n" });
+  bad('firestore-import', { 'apps/staff-web/a.ts': "import { getAnalytics } from 'firebase/analytics';\n" });
+  bad('firestore-import', { 'apps/staff-web/a.tsx': "import { getStorage } from 'firebase/storage';\n" });
+  bad('firestore-import', { 'apps/api/a.ts': "import { getDatabase } from 'firebase-admin/database';\n" });
   bad('firestore-import', { 'apps/api/a.ts': 'const db = admin.firestore();\n' });
   bad('firestore-import', { 'apps/mobile/lib/a.dart': "import 'package:cloud_firestore/cloud_firestore.dart';\n" });
+});
+
+test('google-signin: sign-in is by phone code only (ADR-0023)', () => {
+  good('google-signin', { 'apps/staff-web/a.ts': "import { PhoneAuthProvider } from '@firebase/auth';\n" });
+  good('google-signin', { 'apps/mobile/lib/a.dart': "import 'package:firebase_auth/firebase_auth.dart';\n" });
+  bad('google-signin', { 'apps/staff-web/a.ts': "import { GoogleAuthProvider } from 'firebase/auth';\n" });
+  bad('google-signin', { 'apps/staff-web/a.tsx': 'const p = new GoogleAuthProvider();\n' });
+  bad('google-signin', { 'apps/staff-web/a.ts': 'await signInWithPopup(auth, provider);\n' });
+  bad('google-signin', { 'apps/staff-web/a.ts': 'await signInWithRedirect(auth, provider);\n' });
+  bad('google-signin', { 'apps/mobile/lib/a.dart': 'final c = GoogleAuthProvider.credential(idToken: t);\n' });
+  bad('google-signin', { 'apps/mobile/lib/a.dart': "import 'package:google_sign_in/google_sign_in.dart';\n" });
+  bad('google-signin', { 'packages/x/a.ts': 'const g = GoogleAuthProvider.credential(token);\n' });
+  bad('google-signin', { 'apps/staff-web/a.ts': "import {\n  GoogleAuthProvider,\n} from 'firebase/auth';\n" });
+  bad('google-signin', { 'apps/staff-web/a.ts': "import { signInWithPopup } from 'firebase/auth';\n" });
+  bad('google-signin', { 'apps/staff-web/a.ts': 'const f = signInWithPopup;\n' });
+  bad('google-signin', { 'apps/staff-web/a.ts': 'type T = typeof GoogleAuthProvider;\n' });
+  bad('google-signin', { 'apps/staff-web/a.js': "const { GoogleAuthProvider } = require('firebase/auth');\n" });
+  bad('google-signin', { 'apps/staff-web/a.ts': "const p = new OAuthProvider('google.com');\n" });
+  bad('google-signin', { 'apps/staff-web/a.tsx': "import { GoogleLogin } from '@react-oauth/google';\n" });
+  good('google-signin', { 'apps/staff-web/a.ts': "// no GoogleAuthProvider here\nconst p = new PhoneAuthProvider(auth);\n" });
+  good('google-signin', { 'apps/staff-web/test/firebase_auth.test.ts': 'const banned = /GoogleAuthProvider|signInWithPopup/;\n' });
+  bad('google-signin', { 'apps/staff-web/test/other.test.ts': 'const banned = /GoogleAuthProvider|signInWithPopup/;\n' });
 });
 
 test('money-float: money is never a floating point value', () => {

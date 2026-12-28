@@ -130,9 +130,22 @@ function clientDb(root, add) {
 
 // ADR-0002, ADR-0004: Firebase is for sign-in only
 function firestoreImport(root, add) {
-  const pattern = /firebase-admin\/(firestore|database|storage)|firebase\/(firestore|database|storage)|package:(cloud_firestore|firebase_database|firebase_storage)\/|\badmin\.(firestore|database|storage)\s*\(/;
+  const pattern = /firebase-admin\/(firestore|database|storage)|firebase\/(firestore|database|storage|analytics)|package:(cloud_firestore|firebase_database|firebase_storage)\/|\badmin\.(firestore|database|storage)\s*\(/;
   eachLine(root, codeFiles(root, /\.(ts|tsx|js|mjs|dart)$/), (line, f, n) => {
     if (pattern.test(line)) add('error', 'firestore-import', `Firebase data product used on line ${n}`, f);
+  });
+}
+
+// ADR-0023, ADR-0002: sign-in is by phone code only; no Google or other OAuth sign-in
+function googleSignin(root, add) {
+  // Bare tokens on any non-comment line, so multi-line imports, references and require() are caught.
+  const pattern = /\bGoogleAuthProvider\b|\bsignInWith(Popup|Redirect)\b|\bOAuthProvider\s*\(\s*['"]google\.com|@react-oauth\/google|package:google_sign_in\/|\bGoogleSignIn\s*\(/;
+  // The only exception: the staff-web test that proves these names are banned and names them in a regex.
+  const exempt = 'apps/staff-web/test/firebase_auth.test.ts';
+  const files = codeFiles(root, /\.(ts|tsx|js|mjs|dart)$/).filter((f) => f !== exempt);
+  eachLine(root, files, (line, f, n) => {
+    if (/^\s*(\/\/|\/\*|\*)/.test(line)) return;
+    if (pattern.test(line)) add('error', 'google-signin', `Google or pop-up sign-in used on line ${n}; sign-in is by phone code only`, f);
   });
 }
 
@@ -181,6 +194,7 @@ export function runProjectRules(root, config = {}) {
   hubFresh(root, config, add);
   clientDb(root, add);
   firestoreImport(root, add);
+  googleSignin(root, add);
   moneyFloat(root, add);
   rtlPhysical(root, add);
   personalData(root, add);
