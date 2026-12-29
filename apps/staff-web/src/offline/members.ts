@@ -63,6 +63,13 @@ export function inviteStateLabel(status: InviteView['status'], locale: Locale): 
 }
 
 /** The vice-president count that counts against the limit: active members plus pending invites. */
+/** The vice-president count line, for example "Vice presidents: 0 of 2 allowed". */
+export function vicePresidentLine(count: number, locale: Locale): string {
+  return locale === 'ur'
+    ? `نائب صدر: زیادہ سے زیادہ ${MAX_VICE_PRESIDENTS} میں سے ${count}`
+    : `Vice presidents: ${count} of ${MAX_VICE_PRESIDENTS} allowed`;
+}
+
 export function vicePresidentCount(members: MemberView[], invites: InviteView[]): number {
   return (
     members.filter((m) => m.active && m.role === 'vice_president').length +

@@ -2,6 +2,7 @@ import type { Locale } from '@hmsjd/i18n';
 import { useEffect, useRef, useState } from 'react';
 import {
   canSeeVerification,
+  canSubmitForReview,
   checkingStatusText,
   DOCUMENT_KINDS,
   DOCUMENT_TYPES,
@@ -27,9 +28,10 @@ const TEXT = {
     'جب تک یہ مسجد تصدیق شدہ نہیں ہوتی، عوامی صفحہ روکا ہوا ہے۔',
   ],
   kind: ['Document type', 'دستاویز کی قسم'],
-  file: ['Choose a file', 'فائل منتخب کریں'],
+  file: ['Add a document', 'دستاویز شامل کریں'],
+  needDocument: ['Add at least one document, then submit.', 'کم از کم ایک دستاویز شامل کریں، پھر بھیجیں۔'],
+  retry: ['Try again', 'دوبارہ کوشش کریں'],
   limits: ['JPEG, PNG, WebP or PDF, up to 5 MB.', 'JPEG، PNG، WebP یا PDF، زیادہ سے زیادہ 5 ایم بی۔'],
-  upload: ['Upload', 'اپ لوڈ کریں'],
   uploaded: ['Uploaded documents', 'اپ لوڈ شدہ دستاویزات'],
   submit: ['Submit for review', 'جائزے کے لیے بھیجیں'],
   resubmit: ['Submit again', 'دوبارہ بھیجیں'],
@@ -38,7 +40,7 @@ const TEXT = {
     'Documents are sent straight to the server and are not kept on this phone.',
     'دستاویزات سیدھی سرور کو بھیجی جاتی ہیں اور اس فون پر محفوظ نہیں رہتیں۔',
   ],
-  working: ['Please wait…', 'براہ کرم انتظار کریں…'],
+  working: ['Uploading…', 'اپ لوڈ ہو رہا ہے…'],
 } as const;
 
 const KIND_LABEL: Record<DocumentKind, [string, string]> = {
@@ -113,11 +115,14 @@ export function VerificationCard({
     if (r.ok) setView(r.verification);
   }
 
-  function choose(next: File | null) {
+  /** A chosen file is checked and uploaded at once; there is no separate Upload step. */
+  async function pick(next: File | null) {
     setMessage('');
-    if (next && next.size > MAX_DOCUMENT_BYTES) return fail('FILE_TOO_LARGE');
-    if (next && !(DOCUMENT_TYPES as readonly string[]).includes(next.type)) return fail('UNSUPPORTED_MEDIA_TYPE');
+    if (!next) return setFile(null);
+    if (next.size > MAX_DOCUMENT_BYTES) return fail('FILE_TOO_LARGE');
+    if (!(DOCUMENT_TYPES as readonly string[]).includes(next.type)) return fail('UNSUPPORTED_MEDIA_TYPE');
     setFile(next);
+    await upload(next);
   }
   function clearFile() {
     setFile(null);
@@ -134,11 +139,19 @@ export function VerificationCard({
     return false;
   }
 
-  async function upload() {
-    if (!file || !isOnline()) return;
+  /** On failure the file stays chosen, with the same key, so Try again never stores it twice. */
+  async function upload(chosen: File | null = file) {
+    if (!chosen || !isOnline()) return;
     setBusy(true);
     setMessage('');
-    const r = await uploadVerificationDocument(baseUrl, session, kind, file, fetch, keys.current.keyFor(kind, file));
+    const r = await uploadVerificationDocument(
+      baseUrl,
+      session,
+      kind,
+      chosen,
+      fetch,
+      keys.current.keyFor(kind, chosen),
+    );
     setBusy(false);
     if (!r.ok) return setMessage(verificationMessage(r.reason, locale));
     clearFile();
@@ -187,19 +200,29 @@ export function VerificationCard({
               type="file"
               className="field-input"
               accept={DOCUMENT_TYPES.join(',')}
-              onChange={(e) => choose(e.target.files?.[0] ?? null)}
+              onChange={(e) => void pick(e.target.files?.[0] ?? null)}
             />
             <p className="hint">{w('limits')}</p>
           </div>
-          <button type="button" className="btn" disabled={busy || !file} onClick={() => void upload()}>
-            {busy ? w('working') : w('upload')}
-          </button>
+          {busy && file && (
+            <p role="status" className="center-text">
+              {w('working')}
+            </p>
+          )}
+          {!busy && file && message && (
+            <button type="button" className="btn" onClick={() => void upload()}>
+              {w('retry')}
+            </button>
+          )}
           {view && view.documents.length > 0 && (
             <div>
               <p className="eyebrow">{w('uploaded')}</p>
               <ul className="plain-list">
                 {view.documents.map((d) => (
-                  <li key={d.id}>{KIND_LABEL[d.kind]?.[locale === 'ur' ? 1 : 0] ?? d.kind}</li>
+                  <li key={d.id}>
+                    <span aria-hidden="true">✓ </span>
+                    {KIND_LABEL[d.kind]?.[locale === 'ur' ? 1 : 0] ?? d.kind}
+                  </li>
                 ))}
               </ul>
             </div>
@@ -209,9 +232,17 @@ export function VerificationCard({
               {w('waiting')}
             </p>
           ) : (
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submit()}>
-              {current === 'rejected' ? w('resubmit') : w('submit')}
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!canSubmitForReview({ documentCount: view?.documents.length ?? 0, busy, waiting })}
+                onClick={() => void submit()}
+              >
+                {current === 'rejected' ? w('resubmit') : w('submit')}
+              </button>
+              {(view?.documents.length ?? 0) === 0 && <p className="hint center-text">{w('needDocument')}</p>}
+            </>
           )}
           <p className="hint center-text">{w('privacy')}</p>
         </>

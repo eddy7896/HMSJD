@@ -11,7 +11,6 @@ import {
   inviteMember,
   inviteStateLabel,
   listMembers,
-  MAX_VICE_PRESIDENTS,
   type MemberView,
   memberMessage,
   revokeMember,
@@ -20,6 +19,7 @@ import {
   smsLink,
   updateInvite,
   vicePresidentCount,
+  vicePresidentLine,
   whatsappLink,
 } from '../offline/members.ts';
 import type { Session } from '../offline/session.ts';
@@ -27,7 +27,8 @@ import { StatusChip } from './AppChrome.tsx';
 
 const TEXT = {
   title: ['Members', 'اراکین'],
-  limit: ['Vice presidents', 'نائب صدر'],
+  invitePerson: ['Invite someone', 'کسی کو مدعو کریں'],
+  close: ['Close', 'بند کریں'],
   phone: ['Mobile number', 'موبائل نمبر'],
   role: ['Role', 'کردار'],
   approves: ['Can approve vouchers', 'واؤچر منظور کر سکتا ہے'],
@@ -38,7 +39,7 @@ const TEXT = {
   whatsapp: ['Send on WhatsApp', 'واٹس ایپ پر بھیجیں'],
   sms: ['Send by SMS', 'ایس ایم ایس سے بھیجیں'],
   done: ['Done', 'ہو گیا'],
-  active: ['Members', 'اراکین'],
+  active: ['Current members', 'موجودہ اراکین'],
   invites: ['Invitations', 'دعوتیں'],
   none: ['Nobody yet.', 'ابھی کوئی نہیں۔'],
   member: ['Member', 'رکن'],
@@ -84,6 +85,8 @@ export function MembersPanel({
   const [error, setError] = useState('');
   // Errors from the list actions (remove, cancel, toggle) show next to the list, not inside the invite form.
   const [listError, setListError] = useState('');
+  // The invite form stays folded away: the people already in the masjid come first.
+  const [formOpen, setFormOpen] = useState(false);
   const [sent, setSent] = useState<{ phone: string; role: string } | null>(null);
 
   async function refresh() {
@@ -131,6 +134,7 @@ export function MembersPanel({
     if (ok) {
       setSent({ phone: e164, role });
       setPhone('');
+      setFormOpen(false);
     }
   }
 
@@ -143,49 +147,7 @@ export function MembersPanel({
   return (
     <section className="card">
       <h2>{w('title')}</h2>
-      <p className="hint">{w('hint')}</p>
-      <p>
-        {w('limit')}: {vp} / {MAX_VICE_PRESIDENTS}
-      </p>
-
-      <form onSubmit={submit} className="field-group">
-        <label htmlFor="member-phone">{w('phone')}</label>
-        <input
-          id="member-phone"
-          className="field-input"
-          type="tel"
-          inputMode="numeric"
-          autoComplete="off"
-          dir="ltr"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
-        <label htmlFor="member-role">{w('role')}</label>
-        <select
-          id="member-role"
-          className="field-input"
-          value={role}
-          onChange={(e) => setRole(e.target.value as InviteRole)}
-        >
-          {INVITE_ROLES.map((r) => (
-            <option key={r} value={r}>
-              {roleLabel(r, locale)}
-            </option>
-          ))}
-        </select>
-        {showVoucherToggle(role) ? (
-          <label className="check-row">
-            <input type="checkbox" checked={approves} onChange={(e) => setApproves(e.target.checked)} />
-            {w('approves')}
-          </label>
-        ) : (
-          role === 'vice_president' && <p className="hint">{w('vpApproves')}</p>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" className="btn btn-primary btn-large" disabled={busy || !phone.trim()}>
-          {busy ? w('working') : w('add')}
-        </button>
-      </form>
+      <p>{vicePresidentLine(vp, locale)}</p>
 
       {sent && session.institutionName && (
         <div className="field-group">
@@ -281,6 +243,55 @@ export function MembersPanel({
             );
           })}
         </ul>
+      )}
+
+      {formOpen ? (
+        <form onSubmit={submit} className="field-group">
+          <p className="hint">{w('hint')}</p>
+          <label htmlFor="member-phone">{w('phone')}</label>
+          <input
+            id="member-phone"
+            className="field-input"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="off"
+            dir="ltr"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <label htmlFor="member-role">{w('role')}</label>
+          <select
+            id="member-role"
+            className="field-input"
+            value={role}
+            onChange={(e) => setRole(e.target.value as InviteRole)}
+          >
+            {INVITE_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {roleLabel(r, locale)}
+              </option>
+            ))}
+          </select>
+          {showVoucherToggle(role) ? (
+            <label className="check-row">
+              <input type="checkbox" checked={approves} onChange={(e) => setApproves(e.target.checked)} />
+              {w('approves')}
+            </label>
+          ) : (
+            role === 'vice_president' && <p className="hint">{w('vpApproves')}</p>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <button type="submit" className="btn btn-primary btn-large" disabled={busy || !phone.trim()}>
+            {busy ? w('working') : w('add')}
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => setFormOpen(false)}>
+            {w('close')}
+          </button>
+        </form>
+      ) : (
+        <button type="button" className="btn btn-primary btn-large" onClick={() => setFormOpen(true)}>
+          {w('invitePerson')}
+        </button>
       )}
     </section>
   );

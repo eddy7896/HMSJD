@@ -16,6 +16,7 @@ import {
   smsLink,
   updateInvite,
   vicePresidentCount,
+  vicePresidentLine,
   whatsappLink,
 } from '../src/offline/members.ts';
 import { resolveAppUrl } from '../src/config.ts';
@@ -202,4 +203,10 @@ test('revoked invites are labelled Revoked, cancelled ones Cancelled, in both la
 test('canManageMembers follows the manage_members right', () => {
   const src = readFileSync(new URL('../src/offline/members.ts', import.meta.url), 'utf8');
   assert.match(src, /hasRight\(role \?\? '', 'manage_members'\)/);
+});
+
+test('the vice-president line says how many are allowed', () => {
+  assert.equal(vicePresidentLine(0, 'en'), 'Vice presidents: 0 of 2 allowed');
+  assert.equal(vicePresidentLine(2, 'en'), 'Vice presidents: 2 of 2 allowed');
+  assert.match(vicePresidentLine(1, 'ur'), /2/);
 });

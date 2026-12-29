@@ -179,6 +179,14 @@ export function resolveVerificationStatus(
   return null;
 }
 
+/**
+ * Submit needs at least one uploaded document, and nothing in flight. A masjid already waiting for review does
+ * not submit again.
+ */
+export function canSubmitForReview(input: { documentCount: number; busy: boolean; waiting: boolean }): boolean {
+  return input.documentCount > 0 && !input.busy && !input.waiting;
+}
+
 export const checkingStatusText = (locale: Locale): string => ['Checking status…', 'حالت دیکھی جا رہی ہے…'][ur(locale)];
 
 /** The public page stays on hold until the masjid is verified. */

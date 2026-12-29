@@ -121,11 +121,14 @@ export async function claimInvites(
 
 /**
  * Whether the PIN card and the work tabs may show. With real sign-in they need a masjid: a signed-out or
- * no-masjid person must never record money into a queue that would never sync (rule 6). Only demo mode (no
- * phone sign-in configured) keeps the sample account.
+ * no-masjid person must never record money into a queue that would never sync (rule 6). A signed-in person with
+ * no masjid sees only the register card, in demo mode too. Only demo mode with nobody signed in (no phone sign-in
+ * configured) keeps the sample account.
  */
 export function canShowWork(hasPhoneAuth: boolean, session: Session | null): boolean {
-  return !hasPhoneAuth || Boolean(session?.institutionId);
+  // Signed in with no masjid (real or dev sign-in): only the register card shows, never the sample account.
+  if (session) return Boolean(session.institutionId);
+  return !hasPhoneAuth;
 }
 
 /**
