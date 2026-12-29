@@ -17,6 +17,9 @@ Tasks are in [phase0_plan.md](phase0_plan.md).
 | P1-3a | Funds, opening balances, ledger, reversal: server | L | E-FIN | P1-1 | done |
 | P1-3b | *Chanda* recording and sync queue | L | E-SYNC, E-FIN | P1-2b, P1-3a | done |
 | P1-3c | Shareable receipt, Hijri date display | M | Receipt shows number after sync; Hijri method chosen first | P1-3b | done |
+| P1-4a | Sign-in and registration: API (pending masjid, invites, vice president, verification documents, owner decision, Firebase ID-token verifier) | L | E-AUTH, E-TEN; production refuses test tokens | P1-1 | done |
+| P1-4b | Sign-in and registration: staff-web (phone code, Register, Verification card, Members) | L | E-AUTH, E-I18N; unit-tested | P1-4a | done |
+| P1-4c | Connect a real Firebase project; emulator and phone pass | M | A real code signs in on a phone; no Google sign-in | P1-4b, Owner | todo |
 
 ## Phase 2: cash and spending
 | ID | Task | Size | Acceptance | Depends on | Status |
