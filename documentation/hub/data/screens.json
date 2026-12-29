@@ -179,7 +179,9 @@
       "status": "built",
       "pr": "#62",
       "task": "P1-1",
-      "images": {},
+      "images": {
+        "en": "screens/v5/register.jpg"
+      },
       "device": "phone"
     },
     {
@@ -190,7 +192,9 @@
       "status": "built",
       "pr": "#62",
       "task": "P1-1",
-      "images": {},
+      "images": {
+        "en": "screens/v5/verification.jpg"
+      },
       "device": "phone"
     },
     {
@@ -201,7 +205,9 @@
       "status": "built",
       "pr": "#62",
       "task": "P1-1",
-      "images": {},
+      "images": {
+        "en": "screens/v5/members.jpg"
+      },
       "device": "phone"
     }
   ]

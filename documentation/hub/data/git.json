@@ -2,8 +2,8 @@
   "readAt": "2026-12-29",
   "status": [
     {
-      "tone": "ok",
-      "text": "Pull requests 1 to 64 are merged into main; none are open."
+      "text": "Pull requests 1 to 68 are merged into main; #69 (hub screens) is open.",
+      "tone": "ok"
     },
     {
       "tone": "bad",
@@ -23,12 +23,47 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests up to 64)",
+      "purpose": "Releasable code (includes pull requests up to 68)",
       "ahead": "",
       "behind": ""
     }
   ],
   "ledger": [
+    {
+      "branch": "chore/shared/hub-signin-screens",
+      "pr": "#69",
+      "state": "open",
+      "task": "",
+      "title": "chore(hub): screens for Register, Verification and Members; git facts after #68"
+    },
+    {
+      "branch": "chore/shared/hub-screens-built",
+      "pr": "#68",
+      "state": "merged",
+      "task": "",
+      "title": "chore(hub): screens show as built, info text up to date"
+    },
+    {
+      "branch": "chore/shared/plan-signin-tasks",
+      "pr": "#67",
+      "state": "merged",
+      "task": "",
+      "title": "chore(shared): add the sign-in tasks P1-4a to P1-4c to the plan"
+    },
+    {
+      "branch": "fix/api/serial-pg-tests",
+      "pr": "#66",
+      "state": "merged",
+      "task": "",
+      "title": "fix(api): run API test files one at a time so the Postgres suites do not race on role creation"
+    },
+    {
+      "branch": "docs/shared/hub-refresh-signin-merged",
+      "pr": "#65",
+      "state": "merged",
+      "task": "",
+      "title": "docs: hub git data and status after PRs #57 and #62 to #64 merged"
+    },
     {
       "pr": "#64",
       "title": "fix(staff-web): phone-width review fixes (file input, Urdu settings card, ledger names, approvals, member rows, sign-in)",
