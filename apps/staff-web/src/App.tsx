@@ -825,7 +825,7 @@ export function App() {
         languageLabel={locale === 'en' ? t('ur', 'lang.urdu') : t('en', 'lang.english')}
         onLanguage={() => setLocale((prev) => (prev === 'en' ? 'ur' : 'en'))}
         onBell={() => setActiveTab('home')}
-        compact={unlocked}
+        compact={unlocked || Boolean(session && !session.institutionId)}
       />
 
       {phoneAuth && !session && <SignIn locale={locale} auth={phoneAuth} onSignedIn={handlePhoneSignedIn} />}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canSeeVerification,
+  canSubmitForReview,
   checkingStatusText,
   fetchVerification,
   MAX_DOCUMENT_BYTES,
@@ -198,4 +199,11 @@ test('M3/M5: the upload key is stable across retries and rotates on a new file o
   assert.notEqual(k.keyFor('other', b), otherKind);
   k.reset();
   assert.notEqual(k.keyFor('other', b), otherKind);
+});
+
+test('submit for review needs an uploaded document and nothing in flight or already waiting', () => {
+  assert.equal(canSubmitForReview({ documentCount: 0, busy: false, waiting: false }), false);
+  assert.equal(canSubmitForReview({ documentCount: 1, busy: false, waiting: false }), true);
+  assert.equal(canSubmitForReview({ documentCount: 1, busy: true, waiting: false }), false);
+  assert.equal(canSubmitForReview({ documentCount: 2, busy: false, waiting: true }), false);
 });

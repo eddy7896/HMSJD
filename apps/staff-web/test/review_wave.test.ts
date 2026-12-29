@@ -14,6 +14,9 @@ test('C1: with real sign-in the work tabs need a masjid; demo mode keeps the sam
   assert.equal(canShowWork(true, noMasjid), false);
   assert.equal(canShowWork(true, member), true);
   assert.equal(canShowWork(false, null), true);
+  // A dev sign-in with no masjid (the demo's register path) also sees only the register card.
+  assert.equal(canShowWork(false, noMasjid), false);
+  assert.equal(canShowWork(false, member), true);
 });
 
 test('C1: the PIN card and work tabs are gated, and the queue view follows the account', () => {
