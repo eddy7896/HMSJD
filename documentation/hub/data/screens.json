@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-29",
   "items": [
     {
       "id": "home",
       "app": "Staff app",
       "title": "Home",
       "note": "Slim header, today's date with Hijri, action cards for what needs you (could not be sent, vouchers and transfers to approve, corrections for the president, waiting to send; calm 'All clear' otherwise), six service tiles, four-item bottom bar",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#53",
       "task": "P1-3b",
       "images": {
@@ -19,7 +19,7 @@
       "app": "Staff app",
       "title": "Sign in",
       "note": "Phone-code sign-in (Firebase Auth, six-digit code, resend after 30 s, English and Urdu) is built against the Firebase emulator path and unit tests; real Firebase is not connected. Built, not yet reviewed on a phone. The dev form stays for the demo.",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#62",
       "task": "P1-1",
       "images": {
@@ -32,7 +32,7 @@
       "app": "Staff app",
       "title": "Households by lane",
       "note": "Enter and find households, offline",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#14, #51",
       "task": "P1-2b",
       "images": {
@@ -45,7 +45,7 @@
       "app": "Staff app",
       "title": "Record chanda",
       "note": "Search a household by name, lane or house (chip with Change, or walk-in), large amount with quick chips, one Save, 'Saved offline' toast, Share receipt. Add household sits behind '+ New household'",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#53",
       "task": "P1-3b",
       "images": {
@@ -58,7 +58,7 @@
       "app": "Staff app",
       "title": "Funds and ledger",
       "note": "Fund balances, the ledger, reversals and opening balances; the treasurer proposes, the president approves (online only)",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#37, #51",
       "task": "P1-3a",
       "images": {
@@ -71,7 +71,7 @@
       "app": "Staff app",
       "title": "Cash count",
       "note": "Denominations, two witnesses with drawn signatures, and a saved-counts history",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#21, #35, #51",
       "task": "P2-1",
       "images": {
@@ -84,7 +84,7 @@
       "app": "Staff app",
       "title": "New voucher",
       "note": "Expense with bill photo capture, offline",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#25, #29, #51",
       "task": "P2-4",
       "images": {
@@ -97,7 +97,7 @@
       "app": "Staff app",
       "title": "Approvals",
       "note": "Approve or reject vouchers; voucher detail with approvals, edit and money-returned; transfers have their own tab",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#25, #27, #35, #45, #51",
       "task": "P2-4",
       "images": {
@@ -110,7 +110,7 @@
       "app": "Staff app",
       "title": "Sync status",
       "note": "Waiting count and Send now; items that need attention stay visible",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#14, #23, #51",
       "task": "P1-3b",
       "images": {
@@ -123,7 +123,7 @@
       "app": "Staff app",
       "title": "Monthly report",
       "note": "Real monthly totals from the server, QR code to the public page, A4 print with fund names, and the president's approve-and-publish with revisions",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#20, #38, #42, #45, #51",
       "task": "P3-1",
       "images": {
@@ -136,7 +136,7 @@
       "app": "Public page",
       "title": "Published month",
       "note": "Approved monthly totals, English and Urdu; Zakat, Sadaqat, Fitr and Imdad show as one Welfare funds line (R-6)",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#18, #42, #45, #46, #51",
       "task": "P3-3",
       "images": {
@@ -154,7 +154,7 @@
       },
       "note": "Create, list and approve fund transfers (two approvals)",
       "pr": "#27, #51",
-      "status": "open-pr",
+      "status": "built",
       "task": "P2-5",
       "title": "Fund transfers"
     },
@@ -163,7 +163,7 @@
       "app": "Staff app",
       "title": "Mosque settings",
       "note": "Voucher two-approval amount and Hijri day adjustment; only the president can change them",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#35, #51",
       "task": "P2-2",
       "images": {
@@ -176,7 +176,7 @@
       "app": "Staff app",
       "title": "Register your masjid",
       "note": "A signed-in person with no masjid enters the masjid name and town and becomes president of a pending masjid (online only). Built, not yet reviewed on a phone.",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#62",
       "task": "P1-1",
       "images": {},
@@ -187,7 +187,7 @@
       "app": "Staff app",
       "title": "Verification card",
       "note": "The president uploads proof documents and submits; the card shows pending, verified or rejected with the reason. Documents are held in memory until uploaded, never saved on the phone. Built, not yet reviewed on a phone.",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#62",
       "task": "P1-1",
       "images": {},
@@ -198,7 +198,7 @@
       "app": "Staff app",
       "title": "Members",
       "note": "President only, under Funds: pre-set roles (treasurer, vice president, committee), invite by phone, edit or cancel an invite, send by WhatsApp or SMS from the president's own phone, revoke a member. Built, not yet reviewed on a phone.",
-      "status": "open-pr",
+      "status": "built",
       "pr": "#62",
       "task": "P1-1",
       "images": {},
