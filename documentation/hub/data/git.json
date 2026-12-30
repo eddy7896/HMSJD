@@ -2,7 +2,7 @@
   "readAt": "2026-12-29",
   "status": [
     {
-      "text": "Pull requests 1 to 68 are merged into main; #69 (hub screens) is open.",
+      "text": "Pull requests 1 to 70 are merged into main; the next one (verification list marker and hub pictures) is open.",
       "tone": "ok"
     },
     {
@@ -23,12 +23,33 @@
     {
       "name": "main",
       "owner": "owner",
-      "purpose": "Releasable code (includes pull requests up to 68)",
+      "purpose": "Releasable code (includes pull requests up to 70)",
       "ahead": "",
       "behind": ""
     }
   ],
   "ledger": [
+    {
+      "branch": "fix/staff-web/verification-list-marker",
+      "pr": "#71",
+      "state": "open",
+      "task": "",
+      "title": "fix(staff-web): no double marker on uploaded documents; hub pictures of the polished sign-in screens"
+    },
+    {
+      "branch": "feat/staff-web/register-verification-members-polish",
+      "pr": "#70",
+      "state": "merged",
+      "task": "",
+      "title": "feat(staff-web): register on its own screen, auto-upload verification documents, members list first"
+    },
+    {
+      "branch": "chore/shared/hub-signin-screens",
+      "pr": "#69",
+      "state": "merged",
+      "task": "",
+      "title": "chore(hub): screens for Register, Verification and Members; git facts after #68"
+    },
     {
       "branch": "chore/shared/hub-signin-screens",
       "pr": "#69",
