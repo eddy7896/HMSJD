@@ -1,7 +1,7 @@
 # Module: Operations
 
 Purpose: the plan for operations.
-Status: plan; incident runbook and restore drill procedure drafted in [runbook.md](../runbook.md), unverified and never run (2026-12-11).
+Status: plan; incident runbook and restore drill procedure drafted in [runbook.md](../runbook.md), unverified and never run (drill made concrete 2026-12-30).
 
 ## What the owner asked for
 Run, back up and restore production.

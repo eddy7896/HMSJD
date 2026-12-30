@@ -1,7 +1,7 @@
 # Runbook: incidents and restore drills
 
 Purpose: what the owner does when something breaks, and how a restore is practised.
-Status: draft written 2026-12-11 for task P4-3. **Nothing here has been run.** There is no server, backup tool or storage account yet, so every step that names one is a placeholder to fill in during P4-1 and P4-2. Rules: [ADR-0012](decisions/ADR-0012-secrets-environments-deployment.md), [ADR-0015](decisions/ADR-0015-operations-backups.md), [ADR-0011](decisions/ADR-0011-privacy-data-protection.md), [ADR-0008](decisions/ADR-0008-offline-sync.md).
+Status: draft written 2026-12-11 for task P4-3; restore drill made concrete 2026-12-30. **Nothing here has been run.** There is no server, backup tool or storage account yet, so every step that names one is a placeholder to fill in during P4-1 and P4-2. Rules: [ADR-0012](decisions/ADR-0012-secrets-environments-deployment.md), [ADR-0015](decisions/ADR-0015-operations-backups.md), [ADR-0011](decisions/ADR-0011-privacy-data-protection.md), [ADR-0008](decisions/ADR-0008-offline-sync.md).
 
 ## Targets
 - Lose at most 1 hour of server data.
@@ -86,25 +86,43 @@ The real Firebase project is not connected to this code yet (unverified: nothing
 - Capture the time, the request ID and the screen. Stop changes. Check disk space, memory and the last deployment. If it began right after a deployment, roll back to the previous tag (ADR-0012: deploys are by hand from a tag, so the previous tag is the rollback).
 
 ## Restore drill
-Run before the pilot and then monthly (ADR-0015 item 4). The aim is a measured number, not a pass or fail feeling.
+Run before the pilot and then monthly (ADR-0015 item 4). The aim is a measured number, not a pass or fail feeling. **Drafted 2026-12-30; never run.** The backup tool is chosen in P4-1 (ADR-0015 item 1), so steps 2 to 4 name what must be restored, not the command. Part B gives a laptop rehearsal with plain `pg_dump` that can be tried now.
 
-1. **Pick the point to restore to** (the latest backup, then once a quarter an earlier one).
-2. **Prepare a clean machine** with no access to production secrets except those the real restore would use.
-3. **Restore the database** from backup and its change log. Record the start time.
-4. **Restore the bill photos** from the versioned store into a separate area.
-5. **Start the API against the restored data** and check:
-   - `GET /api/v1/health` answers.
-   - A known mosque's fund balances match the last published monthly totals.
-   - The ledger has no gap: the newest entry is no more than 1 hour older than the moment the restore point was meant to cover.
-   - A known bill photo opens for a role that may read it, and does not open for one that may not.
-   - Another mosque's data is not visible from the first mosque's account (isolation, ADR-0001).
-6. **Record the result** in the table below: total time from start to a working API, and how much data was lost.
-7. **Fix what the drill found** before calling it done. A drill that found nothing wrong the first time is suspicious: check that it really restored from the backup and not from a live copy.
+### Part A: the real drill (needs P4-1 and P4-2)
+Write the start time first, then the time at each step. Do it on a **clean machine** that holds no production data and only the secrets a real restore would have (from the password manager copy, not from the live server).
 
-Pass: restored within 1 day, at most 1 hour of data lost, all checks above true.
+1. **Pick the restore point.** Monthly: the newest backup plus change log. Each quarter: an earlier point in time (for example "yesterday 14:30"), to prove point-in-time recovery works. Write the exact target time down.
+2. **Create the roles first.** Roles live outside one database's dump. `hmsjd_api` and `hmsjd_public` must exist before the restore, or the grants and row-level-security policies cannot attach. Either restore the cluster's roles from the backup, or create just the two roles by hand with the statements at the top of `apps/api/migrations/0001_init.sql` (decide in P4-1 which one the tool supports; record it here). Do not run the migrations on the empty database and restore over it: the tables would already exist.
+3. **Restore the database** to the restore point. Note the time it finished.
+4. **Restore the bill photos** from the versioned store into a separate area. Check the count against the `voucher.bill_photo_ref` values (step 6, check 6).
+5. **Start the API against the restored database** with `NODE_ENV=production`, then run the checks below. Run them as the API's own database user unless the check says otherwise: that user is subject to row-level security, the owner is not.
+6. **Checks** (all must be true):
+   1. `GET /api/v1/health` answers.
+   2. **Migrations all present.** `npm run migrate` (owner connection) on the restored database prints `Database is up to date.` The `schema_migration` table came back with the data, so a migration listed as applied there but missing in the schema, or the reverse, is a failure.
+   3. **No ledger gap.** As the owner role: `SELECT max(received_at) FROM ledger_entry;` is at most 1 hour before the restore target time. If the mosque was quiet, compare with `max(created_at)` of `audit_event` as well; one of them must be recent enough, and the drill record says which.
+   4. **Balances agree.** For one mosque with a closed, published month: opening balance plus the sum of `ledger_entry.amount_paise` per fund up to the month end equals the `published_report.totals` for that month (newest revision). Money is integer paise; any difference of even 1 is a failure.
+   5. **Append-only still holds.** As the API user, `UPDATE ledger_entry SET amount_paise = amount_paise WHERE false;` must fail with a permission error, and the same for `DELETE` on `audit_event` and `published_report`. Check with `SELECT tgname FROM pg_trigger WHERE tgname IN ('ledger_entry_append_only','published_report_append_only');` that both triggers exist. A restore that drops grants or triggers is a failed restore even if the data is there.
+   6. **Bill photos.** Pick one approved voucher: its `bill_photo_ref` opens for a role allowed to read it (ADR-0021) and is refused for one that is not. Count of stored photos is not less than the count of distinct `bill_photo_ref` values.
+   7. **Isolation.** With a staff token of mosque A, no row of mosque B is returned from `/funds`, `/ledger` or the Members list, and `SELECT count(*) FROM ledger_entry` as the API user with no `app.institution_id` set returns 0 (ADR-0001).
+   8. **A new write works.** Record one test chanda entry in a made-up mosque and read it back, so you know the restored database accepts writes and the idempotency table still blocks a repeat of the same key.
+7. **Record the result** in the table below: total time from the first step to a working API (check 1), data lost (target time minus the newest ledger or audit time found in check 3), and each check's result.
+8. **Fix what the drill found** before calling it done. A drill that found nothing wrong the first time is suspicious: check that it really restored from the backup and not from a live copy (for example, stop the live database first, or restore on a machine that cannot reach it).
+
+Pass: restored within 1 day, at most 1 hour of data lost, all eight checks true.
+
+### Part B: laptop rehearsal (try now; proves the checks, not the backups)
+This proves the checks above work and shows what a restore loses. It does **not** prove the backup tool, the 15-minute change log, encryption or the off-server storage (P4-1 and P4-2). Use only the made-up data of the local database (rule 10).
+1. `docker compose up -d postgres`, `npm run migrate`, then put some made-up data in with `npm run test:pg` or the demo's API against it.
+2. Take a dump: `pg_dump --format=custom --file=drill.dump "$DATABASE_URL"` (write the file outside the repository; it is not committed).
+3. Create a second, empty database in the same container, create the two roles there (`hmsjd_api`, `hmsjd_public`, as in `apps/api/migrations/0001_init.sql`), then `pg_restore --no-owner --dbname=<new database> drill.dump`.
+4. Run checks 2 to 5, 7 and 8 against the new database. Check 6 needs the bill photo store, so skip it and say so.
+5. Try the failure on purpose once: restore **without** creating the roles first, and note what breaks. This is the lesson of step 2 in Part A.
+6. Record it in the drill table with "rehearsal, laptop" as the restore point and **no** pass for the real drill.
+
+Unverified: this rehearsal has not been run. No Docker or PostgreSQL client tools are installed on the machine where this was written, so the exact `pg_restore` messages are not known; fix the steps after the first run.
 
 ### Drill record
-| Date | Restore point | Time to a working API | Data lost | Checks passed | Problems found | By |
+| Date | Restore point | Time to a working API | Data lost | Checks passed (of 8) | Problems found | By |
 |---|---|---|---|---|---|---|
 | (none yet) | | | | | | |
 
@@ -119,4 +137,5 @@ After an incident write three lines: what went wrong, what fixed it, what change
 - Commands for the real VPS, containers, backup tool and storage (P4-1, P4-2). The backup tool is not chosen.
 - Alert wiring: backup late or failed, and the outside "is it up" check (ADR-0015 item 5).
 - The lawyer's advice on breach notice (P4-5).
-- A first real drill with measured times (P4-3 acceptance).
+- A first real drill with measured times (P4-3 acceptance), and a first run of the laptop rehearsal (Part B) to correct the steps.
+- Choose in P4-1 how the roles are restored (Part A step 2) and the point-in-time command for step 3.
